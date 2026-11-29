@@ -23,6 +23,7 @@ const { announcementStatus, readAnnouncementStatus } = await import("../src/lib/
 const { bannerVersion } = await import("../src/lib/announcement-shared");
 const { AnnouncementStatusProvider } = await import("../src/app/(app)/announcement-status");
 const { AnnouncementBanner } = await import("../src/app/(app)/announcement-banner");
+const { AnnouncementLink } = await import("../src/app/(app)/announcement-link");
 
 const at = (time: string) => new Date(`2026-11-29T${time}Z`);
 const banner = { id: 7, title: { "zh-Hant": "中文標題", en: "English title" }, updatedAt: at("10:00:00") };
@@ -82,3 +83,22 @@ describe("header banner", () => {
     expect(render({ unread: true, banner: null })).toBe("");
   });
 });
+
+describe("header entry", () => {
+  const render = (unread: boolean) =>
+    renderToStaticMarkup(<AnnouncementStatusProvider initial={{ unread, banner: null }} renderId="r1"><AnnouncementLink /></AnnouncementStatusProvider>);
+
+  it("always links to the announcements page, named for assistive technology", () => {
+    const html = render(false);
+    expect(html).toContain('href="/announcements"');
+    expect(html).toContain('aria-label="公告"');
+    expect(html).not.toContain("studio-announcement-link-dot");
+  });
+
+  it("shows one dot, and says so in its name, when something is unread", () => {
+    const html = render(true);
+    expect(html.match(/studio-announcement-link-dot/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="公告 (有新公告)"');
+  });
+});
+

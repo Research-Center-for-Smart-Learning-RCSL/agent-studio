@@ -10,6 +10,7 @@ import { organizations, projects } from "@/db/schema";
 import { announcementStatus } from "@/lib/announcement-status";
 import { dismissedCookie } from "@/lib/announcement-shared";
 import { AnnouncementBanner } from "./announcement-banner";
+import { AnnouncementLink } from "./announcement-link";
 import { AnnouncementStatusProvider } from "./announcement-status";
 import { AppSidebar, type SidebarKey } from "./app-sidebar";
 import { AppSound } from "./app-sound";
@@ -42,6 +43,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <div className="studio-header-inner">
               {scopeProjects.length > 0 && <ScopeFilter projects={scopeProjects} userEmail={user.email} />}
               <div className="studio-account">
+                <AnnouncementLink />
                 <LanguageSelect />
                 <span className="studio-email" title={user.email}>{user.email}</span>
                 <form
