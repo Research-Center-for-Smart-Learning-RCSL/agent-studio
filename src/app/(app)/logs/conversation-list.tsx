@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Empty, Spin, Table, type TableColumnsType } from "antd";
 import { useI18n } from "@/lib/i18n-client";
-import { agentWhere, wallClock } from "@/lib/logs-format";
+import { agentWhere, isRobotEndpoint, wallClock } from "@/lib/logs-format";
 import type { ConversationSummary } from "@/lib/logs-types";
 import { ConversationExport } from "./export-control";
 import { usePagedLogs } from "./logs-client";
@@ -134,7 +134,7 @@ export function ConversationList({ pane = false, selected = null }: { pane?: boo
             rowSelection={{ selectedRowKeys: checked, onChange: (keys) => setChecked(keys.map(String).slice(0, 200)) }}
             dataSource={list.items}
             scroll={pane ? undefined : { x: "max-content" }}
-            rowClassName={(row) => [row.endpoint === "robot" ? styles.robotRow : "", row.conversation === selected ? styles.selectedRow : ""].filter(Boolean).join(" ")}
+            rowClassName={(row) => [isRobotEndpoint(row.endpoint) ? styles.robotRow : "", row.conversation === selected ? styles.selectedRow : ""].filter(Boolean).join(" ")}
             onRow={(row) => rowOpen(hrefOf(row))}
             columns={columns}
           />

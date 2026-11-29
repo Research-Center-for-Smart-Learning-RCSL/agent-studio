@@ -126,6 +126,42 @@ describe("fetchAgentUsage", () => {
     expect(events().filter((e) => e.event === "logs_scope_failed").map((e) => e.reason)).toEqual(["http 503", "socket hang up"]);
   });
 
+  it("reads the agent list once when requests arrive together on a cold cache", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    agentList = async () => { await gate; return new Response("[]", { status: 200 }); };
+    const pending = [fetchAgentUsage(user(), agent()), fetchAgentUsage(user(), agent()), fetchAgentUsage(user(), agent())];
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(agentListCalls).toHaveLength(1);
+    release();
+    await Promise.all(pending);
+    expect(calls).toHaveLength(3);
+    expect(agentListCalls).toHaveLength(1);
+  });
+
+  it("keeps using the last good agent list when a refresh fails, and says so", async () => {
+    const a = agent();
+    agentRows = [{ id: a.id, projectId: "p1" }];
+    agentList = () => new Response(JSON.stringify([{ prompt_id: a.id, org: "Org", project: "proj-1" }]), { status: 200 });
+    vi.useFakeTimers();
+    try {
+      await fetchAgentUsage(user(), a);
+      expect(decodeScope(calls[0].headers)).toEqual([["Org", "Proj 1"], ["Org", "proj-1"]]);
+      vi.setSystemTime(Date.now() + 301_000);
+      agentList = () => new Response("down", { status: 503 });
+      await fetchAgentUsage(user(), a);
+      expect(decodeScope(calls[1].headers)).toEqual([["Org", "Proj 1"], ["Org", "proj-1"]]);
+      expect(events().filter((e) => e.event === "logs_scope_failed").map((e) => e.reason)).toEqual(["http 503"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not ask for the agent list for a member who reads no project", async () => {
+    await fetchAgentUsage(user({ projectRoles: new Map() }), agent());
+    expect(agentListCalls).toHaveLength(0);
+  });
+
   it("leaves an administrator unfiltered, so turns of unlisted agents are counted", async () => {
     await fetchAgentUsage(user({ isAdmin: true }), agent());
     const { headers } = calls[0];

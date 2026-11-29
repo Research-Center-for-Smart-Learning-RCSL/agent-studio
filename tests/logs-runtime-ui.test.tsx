@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { emptyFilters } from "../src/lib/logs-format";
+import { emptyFilters, isRobotEndpoint, runtimeChoice, runtimePatch } from "../src/lib/logs-format";
 
 vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("../src/app/(app)/logs/logs-client", () => ({
@@ -46,5 +46,24 @@ describe("runtime switch in the filter bar", () => {
     expect(selected(bar("robot"))).toContain("實體機器人");
     expect(selected(bar("web"))).toContain("網頁");
     expect(selected(bar("web"))).not.toContain("全部");
+  });
+
+  it("marks all when the address holds a value that names no runtime", () => {
+    for (const value of ["Robot", "garbage", "all"]) expect(selected(bar(value))).toContain("全部");
+  });
+
+  it("clears the filter for all, so the address carries no runtime", () => {
+    expect(runtimePatch("all")).toEqual({ runtime: "" });
+    expect(runtimePatch("robot")).toEqual({ runtime: "robot" });
+    expect(runtimePatch("web")).toEqual({ runtime: "web" });
+    expect(runtimePatch("anything else")).toEqual({ runtime: "" });
+    expect(["", "robot", "web", "nonsense"].map(runtimeChoice)).toEqual(["all", "robot", "web", "all"]);
+  });
+});
+
+describe("robot rows", () => {
+  it("are told by the endpoint alone: robot is a robot, every other endpoint and none is not", () => {
+    expect(isRobotEndpoint("robot")).toBe(true);
+    for (const endpoint of ["chat_v2", "tablet", "", null, undefined]) expect(isRobotEndpoint(endpoint)).toBe(false);
   });
 });
