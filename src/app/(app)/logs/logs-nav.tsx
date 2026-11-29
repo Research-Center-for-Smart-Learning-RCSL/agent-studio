@@ -16,7 +16,6 @@ export function LogsNav({ isAdmin }: { isAdmin: boolean }) {
     { key: "bookmarks", href: "/logs/bookmarks", label: t("書籤") },
     { key: "exports", href: "/logs/exports", label: t("匯出") },
     { key: "analytics", href: "/logs/analytics", label: t("分析"), adminOnly: true },
-    { key: "feedback", href: "/logs/feedback", label: t("意見板") },
     { key: "health", href: "/logs/health", label: t("擷取狀態"), adminOnly: true },
   ];
   const visible = items.filter((item) => isAdmin || !item.adminOnly);
