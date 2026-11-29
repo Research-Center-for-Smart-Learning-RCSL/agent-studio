@@ -617,7 +617,8 @@
     "前往下載最新 App": "Go to the latest app download",
     "平板使用的最新 App。": "The latest app for tablets.",
     "平板": "Tablet",
-    "Agent 設定好之後，可以在下列環境執行。": "Once an agent is set up, it can be run in the environments below."
+    "Agent 設定好之後，可以在下列環境執行。": "Once an agent is set up, it can be run in the environments below.",
+    "App 下載": "App downloads"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1237,6 +1238,7 @@
     "前往下載最新 App": "Przejdź do pobrania najnowszej aplikacji",
     "平板使用的最新 App。": "Najnowsza aplikacja na tablety.",
     "平板": "Tablet",
-    "Agent 設定好之後，可以在下列環境執行。": "Po skonfigurowaniu agenta można go uruchomić w poniższych środowiskach."
+    "Agent 設定好之後，可以在下列環境執行。": "Po skonfigurowaniu agenta można go uruchomić w poniższych środowiskach.",
+    "App 下載": "Pobieranie aplikacji"
   }
 }

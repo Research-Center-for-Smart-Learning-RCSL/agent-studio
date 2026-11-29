@@ -13,6 +13,17 @@
   list-style: none;
 }
 
+.apps {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: #e9eff3;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+}
+
+.appsTitle { margin: 0; color: var(--studio-muted); font-size: 14px; }
+
 .card {
   display: flex;
   flex-direction: column;

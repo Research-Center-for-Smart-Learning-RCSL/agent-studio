@@ -15,6 +15,16 @@ describe("runtimes page", () => {
     expect(html.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(3);
   });
 
+  it("puts the robot and the tablet together under one App heading, apart from the website", async () => {
+    const html = renderToStaticMarkup(await RuntimesPage());
+    const apps = /<section[^>]*aria-labelledby="runtime-apps"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(apps).toContain("App 下載");
+    expect(apps).toContain("1e_Z1lfUA1RbBJIp3W76rLKRnIzrgPgFj");
+    expect(apps).toContain("1kN_NsrdOsK422Fc94Mub6qCW6QZG_4xm");
+    expect(apps).not.toContain("agent.rcsl.online");
+    expect(html).toContain("agent.rcsl.online");
+  });
+
   it("tells the robot and the tablet apart", async () => {
     const html = renderToStaticMarkup(await RuntimesPage());
     expect(html).toContain("實體機器人");
