@@ -22,6 +22,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     .orderBy(asc(organizations.name), asc(organizations.id), asc(projects.name), asc(projects.id));
   const items: { key: SidebarKey; label: string }[] = [
     { key: "agents", label: "Agents" },
+    { key: "runtimes", label: t("執行環境") },
     ...(logsConfigured() ? [{ key: "logs" as const, label: "Logs" }] : []),
     ...(canOpenAdmin(user) ? [{ key: "admin" as const, label: t("管理") }] : []),
   ];

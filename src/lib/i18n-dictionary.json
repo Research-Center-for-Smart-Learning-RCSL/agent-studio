@@ -610,7 +610,17 @@
     "你有未儲存的修改，離開這一頁會捨棄它們。": "You have unsaved changes. Leaving this page discards them.",
     "起始版本": "From version",
     "目標版本": "To version",
-    "篩選": "Filters"
+    "篩選": "Filters",
+    "在瀏覽器直接執行 Agent。來源選擇「Studio」，就能使用在這裡建立的 Agent。": "Run agents directly in the browser. Choose \"Studio\" as the source to use the agents created here.",
+    "開啟網站": "Open site",
+    "實體機器人使用的最新 App。": "The latest app for physical robots.",
+    "前往下載最新 App": "Go to the latest app download",
+    "平板使用的最新 App。": "The latest app for tablets.",
+    "平板": "Tablet",
+    "Agent 設定好之後，可以在下列環境執行。": "Once an agent is set up, it can be run in the environments below.",
+    "最近更新": "Recent updates",
+    "agent.rcsl.online 的來源選項新增 Studio。": "agent.rcsl.online now offers Studio as a source.",
+    "修正：school.rcsl.online 來源執行失敗。": "Fixed: runs from the school.rcsl.online source failing."
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1223,6 +1233,16 @@
     "你有未儲存的修改，離開這一頁會捨棄它們。": "Masz niezapisane zmiany. Wyjście z tej strony je odrzuci.",
     "起始版本": "Z wersji",
     "目標版本": "Do wersji",
-    "篩選": "Filtry"
+    "篩選": "Filtry",
+    "在瀏覽器直接執行 Agent。來源選擇「Studio」，就能使用在這裡建立的 Agent。": "Uruchamiaj agentów bezpośrednio w przeglądarce. Wybierz źródło „Studio”, aby używać agentów utworzonych tutaj.",
+    "開啟網站": "Otwórz stronę",
+    "實體機器人使用的最新 App。": "Najnowsza aplikacja dla fizycznych robotów.",
+    "前往下載最新 App": "Przejdź do pobrania najnowszej aplikacji",
+    "平板使用的最新 App。": "Najnowsza aplikacja na tablety.",
+    "平板": "Tablet",
+    "Agent 設定好之後，可以在下列環境執行。": "Po skonfigurowaniu agenta można go uruchomić w poniższych środowiskach.",
+    "最近更新": "Ostatnie zmiany",
+    "agent.rcsl.online 的來源選項新增 Studio。": "agent.rcsl.online oferuje teraz Studio jako źródło.",
+    "修正：school.rcsl.online 來源執行失敗。": "Naprawiono: błąd uruchamiania ze źródła school.rcsl.online."
   }
 }

@@ -1,0 +1,24 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../src/lib/authz", () => ({ requireUser: async () => ({ email: "a@example.test" }) }));
+vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string) => key }));
+
+const { default: RuntimesPage } = await import("../src/app/(app)/runtimes/page");
+
+describe("runtimes page", () => {
+  it("lists the website and both app download folders as links that open in a new tab", async () => {
+    const html = renderToStaticMarkup(await RuntimesPage());
+    expect(html).toContain('href="https://agent.rcsl.online"');
+    expect(html).toContain('href="https://drive.google.com/drive/folders/1e_Z1lfUA1RbBJIp3W76rLKRnIzrgPgFj?usp=sharing"');
+    expect(html).toContain('href="https://drive.google.com/drive/folders/1kN_NsrdOsK422Fc94Mub6qCW6QZG_4xm?usp=sharing"');
+    expect(html.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(3);
+  });
+
+  it("tells the robot and the tablet apart", async () => {
+    const html = renderToStaticMarkup(await RuntimesPage());
+    expect(html).toContain("實體機器人");
+    expect(html).toContain("平板");
+    expect(html).toContain("2026/11/29");
+  });
+});
