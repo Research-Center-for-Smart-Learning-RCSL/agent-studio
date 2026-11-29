@@ -91,14 +91,16 @@ describe("header entry", () => {
   it("always links to the announcements page, named for assistive technology", () => {
     const html = render(false);
     expect(html).toContain('href="/announcements"');
-    expect(html).toContain('aria-label="公告"');
+    expect(html).toContain("系統公告");
     expect(html).not.toContain("studio-announcement-link-dot");
+    // The visible text already names the link; the icon inside is hidden from assistive technology.
+    expect(/<a[^>]*aria-label/.test(html)).toBe(false);
   });
 
   it("shows one dot, and says so in its name, when something is unread", () => {
     const html = render(true);
     expect(html.match(/studio-announcement-link-dot/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="公告 (有新公告)"');
+    expect(html).toContain('aria-label="系統公告 (有新公告)"');
   });
 });
 

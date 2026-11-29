@@ -29,7 +29,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const status = await announcementStatus(user.email, await getLocale(), (await cookies()).get(dismissedCookie)?.value);
   const items: { key: SidebarKey; label: string }[] = [
     { key: "agents", label: "Agents" },
-    { key: "announcements", label: t("公告") },
     { key: "runtimes", label: t("執行環境") },
     ...(logsConfigured() ? [{ key: "logs" as const, label: "Logs" }] : []),
     ...(canOpenAdmin(user) ? [{ key: "admin" as const, label: t("管理") }] : []),

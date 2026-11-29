@@ -509,7 +509,6 @@
     "匯出範圍：{0}。會匯出所有符合的紀錄，不只畫面上已載入的；最多 10 萬筆。": "Export scope: {0}. All matching records are exported, not just those loaded on screen; up to 100,000 records.",
     "匯出這段對話": "Export this conversation",
     "只包含你自己在逐輪紀錄與對話上寫的筆記；筆記是私人的，其他人的筆記不會出現在檔案裡。": "Includes only the notes you wrote yourself on turns and conversations. Notes are private, so other people's notes never appear in the file.",
-    "可下載至 {0}（台北時間）": "Available until {0} (Taipei time)",
     "對話標題「{0}」": "Conversation title \"{0}\"",
     "已加入匯出佇列。": "Added to the export queue.",
     "已勾選附上筆記": "My notes requested",
@@ -619,8 +618,6 @@
     "平板": "Tablet",
     "Agent 設定好之後，可以在下列環境執行。": "Once an agent is set up, it can be run in the environments below.",
     "App 下載": "App downloads",
-    "公告": "Announcements",
-    "（台北時間）": "(Taipei time)",
     "目前沒有公告。": "There are no announcements.",
     "更新於": "Updated",
     "繁體中文（必填）": "Traditional Chinese (required)",
@@ -647,7 +644,10 @@
     "繁體中文": "Traditional Chinese",
     "繁體中文的標題與內文為必填，才能儲存。": "The title and text in Traditional Chinese are required before saving.",
     "放棄尚未儲存的內容？": "Discard what has not been saved?",
-    "放棄": "Discard"
+    "放棄": "Discard",
+    "（台北時間，UTC+8）": "(Taipei time, UTC+8)",
+    "可下載至 {0}（台北時間，UTC+8）": "Available until {0} (Taipei time, UTC+8)",
+    "系統公告": "System announcements"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1159,7 +1159,6 @@
     "匯出範圍：{0}。會匯出所有符合的紀錄，不只畫面上已載入的；最多 10 萬筆。": "Zakres eksportu: {0}. Eksportowane są wszystkie pasujące rekordy, nie tylko załadowane na ekranie; do 100 000 rekordów.",
     "匯出這段對話": "Eksportuj tę rozmowę",
     "只包含你自己在逐輪紀錄與對話上寫的筆記；筆記是私人的，其他人的筆記不會出現在檔案裡。": "Zawiera tylko notatki napisane przez Ciebie przy turach i rozmowach. Notatki są prywatne, więc cudze notatki nigdy nie trafiają do pliku.",
-    "可下載至 {0}（台北時間）": "Dostępne do {0} (czas tajpejski)",
     "對話標題「{0}」": "Tytuł rozmowy \"{0}\"",
     "已加入匯出佇列。": "Dodano do kolejki eksportu.",
     "已勾選附上筆記": "Dołączono moje notatki",
@@ -1269,8 +1268,6 @@
     "平板": "Tablet",
     "Agent 設定好之後，可以在下列環境執行。": "Po skonfigurowaniu agenta można go uruchomić w poniższych środowiskach.",
     "App 下載": "Pobieranie aplikacji",
-    "公告": "Ogłoszenia",
-    "（台北時間）": "(czas w Tajpej)",
     "目前沒有公告。": "Brak ogłoszeń.",
     "更新於": "Zaktualizowano",
     "繁體中文（必填）": "Chiński tradycyjny (wymagane)",
@@ -1297,6 +1294,9 @@
     "繁體中文": "chiński tradycyjny",
     "繁體中文的標題與內文為必填，才能儲存。": "Tytuł i treść w języku chińskim tradycyjnym są wymagane do zapisania.",
     "放棄尚未儲存的內容？": "Odrzucić niezapisane zmiany?",
-    "放棄": "Odrzuć"
+    "放棄": "Odrzuć",
+    "（台北時間，UTC+8）": "(czas w Tajpej, UTC+8)",
+    "可下載至 {0}（台北時間，UTC+8）": "Dostępne do {0} (czas w Tajpej, UTC+8)",
+    "系統公告": "Ogłoszenia systemowe"
   }
 }

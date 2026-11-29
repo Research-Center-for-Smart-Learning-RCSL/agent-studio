@@ -103,23 +103,27 @@ a {
 
 .studio-announcement-link {
   position: relative;
-  display: inline-grid;
+  display: inline-flex;
   flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding-inline: 8px;
   border-radius: 8px;
   color: var(--studio-muted);
-  font-size: 18px;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
 }
+.studio-announcement-link-icon { position: relative; display: inline-grid; font-size: 15px; }
 .studio-announcement-link:hover { background: #f1f4f6; color: var(--studio-ink); }
 .studio-announcement-link-dot {
   position: absolute;
-  top: 4px;
-  inset-inline-end: 4px;
+  top: -3px;
+  inset-inline-end: -4px;
   box-sizing: border-box;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border: 2px solid #fff;
   border-radius: 50%;
   background: #d64545;
@@ -1045,24 +1049,6 @@ a {
   cursor: pointer;
 }
 
-.studio-nav a { position: relative; }
-.studio-nav-dot { flex: none; width: 8px; height: 8px; margin-inline-start: auto; border-radius: 50%; background: #d64545; }
-.studio-sidebar.is-collapsed .studio-nav-dot { position: absolute; top: 7px; inset-inline-end: 9px; margin: 0; }
-.studio-menu-button.has-dot::after {
-  content: "";
-  position: absolute;
-  top: 5px;
-  inset-inline-end: 5px;
-  box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #d64545;
-}
-
-/* The phone drawer always shows labels, so a collapsed desktop rail's pinned dot goes back in line. */
 @media (max-width: 860px) {
-  .studio-sidebar.is-collapsed .studio-nav-dot { position: static; margin-inline-start: auto; }
-  .studio-announcement-link { width: 44px; height: 44px; }
+  .studio-announcement-link { min-height: 44px; }
 }
