@@ -20,7 +20,7 @@ type Entry = {
 type Summary = { source: string; event: string; total: number; failures: number };
 type Result = { rows: Entry[]; hasMore: boolean; summary: Summary[] };
 
-const events = ["request", "request_error", "action_failed", "logs_usage_failed", "device_request"];
+const events = ["request", "request_error", "action_failed", "logs_usage_failed", "logs_scope_failed", "device_request"];
 
 function statusColor(status: number | null) {
   if (status === null) return undefined;

@@ -1,18 +1,59 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { organizations, projects } from "@/db/schema";
+import { agents, organizations, projects } from "@/db/schema";
 import type { CurrentUser } from "@/lib/authz";
 import { parseUsageTurns, summarizeUsage, TtlCache, usagePageSize, usageWindowDays, type AgentUsage } from "@/lib/agent-usage";
 import { env } from "@/lib/env";
 import { logEvent } from "@/lib/request-log";
-import { encodeScope, logsCaller, maxScopeHeaderLength, type ScopeFilterInput } from "@/lib/logs-scope";
+import {
+  encodeScope, logsCaller, maxScopeHeaderLength, parseLogsAgents, projectAliases, readsEverything,
+  type LogsAgentRef, type ScopeAliases, type ScopeFilterInput, type ScopeProject,
+} from "@/lib/logs-scope";
 
 export function logsConfigured(): boolean {
   return Boolean(env.logsApi && env.logsServiceToken);
 }
 
 export class LogsScopeTooLarge extends Error {}
+
+const aliasTimeoutMs = 3000;
+const aliasHitMs = 300_000;
+// A failure is remembered briefly so that a stalled Logs does not delay every request.
+const aliasMissMs = 30_000;
+let aliasSources: { until: number; logsAgents: LogsAgentRef[]; agentProject: Map<string, string> } | null = null;
+
+/** Forgets the cached agent lists, so a test starts from nothing. */
+export function resetScopeAliasCache() {
+  aliasSources = null;
+}
+
+/**
+ * The other spellings Logs holds for the given projects. Logs names projects as it captured them while Studio keeps
+ * the RCSL registry's names, and the two can differ in case or punctuation; see `projectAliases`. Empty when Logs
+ * cannot be asked, which leaves the scope as it was before aliases existed.
+ */
+async function scopeAliases(projectRows: ScopeProject[], token: string, email: string): Promise<ScopeAliases> {
+  if (!aliasSources || aliasSources.until <= Date.now()) {
+    try {
+      const response = await fetch(`${env.logsApi}/v1/agents`, {
+        headers: { "x-studio-token": token, "x-studio-user": email, "x-studio-admin": "1", "accept-encoding": "identity" },
+        redirect: "manual",
+        cache: "no-store",
+        signal: AbortSignal.timeout(aliasTimeoutMs),
+      });
+      if (!response.ok) throw new Error(`http ${response.status}`);
+      const logsAgents = parseLogsAgents(await response.json());
+      if (!logsAgents) throw new Error("unexpected_body");
+      const owned = await db.select({ id: agents.id, projectId: agents.projectId }).from(agents);
+      aliasSources = { until: Date.now() + aliasHitMs, logsAgents, agentProject: new Map(owned.map((row) => [row.id, row.projectId])) };
+    } catch (error) {
+      logEvent("logs_scope_failed", { reason: error instanceof Error ? error.message : typeof error });
+      aliasSources = { until: Date.now() + aliasMissMs, logsAgents: [], agentProject: new Map() };
+    }
+  }
+  return projectAliases({ projects: projectRows, agentProject: aliasSources.agentProject, logsAgents: aliasSources.logsAgents });
+}
 
 /** The headers that tell Logs who is asking and which projects they may read. */
 export async function logsHeaders(user: CurrentUser, filter: ScopeFilterInput, path: string): Promise<Headers> {
@@ -23,12 +64,14 @@ export async function logsHeaders(user: CurrentUser, filter: ScopeFilterInput, p
     .from(projects)
     .innerJoin(organizations, eq(organizations.id, projects.organizationId))
     .orderBy(asc(organizations.name), asc(projects.name));
+  const unrestricted = readsEverything({ isAdmin: user.isAdmin, filter, path });
   const caller = logsCaller({
     isAdmin: user.isAdmin,
     projects: rows,
     readable: user.isAdmin ? null : new Set(user.projectRoles.keys()),
     filter,
     path,
+    aliases: unrestricted ? undefined : await scopeAliases(rows, token, user.email),
   });
   const headers = new Headers({ "x-studio-token": token, "x-studio-user": user.email });
   if (caller.kind === "admin") {

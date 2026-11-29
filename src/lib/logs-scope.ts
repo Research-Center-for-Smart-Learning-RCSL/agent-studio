@@ -7,6 +7,68 @@ export type LogsCaller =
   | { kind: "admin" }
   | { kind: "scoped"; pairs: [string, string][] };
 
+/** One agent as the Logs agent list names it: Logs records the organization and project spelling it captured. */
+export type LogsAgentRef = { promptId: string; org: string; project: string };
+
+/** Other spellings Logs holds for a Studio project, by Studio project id. */
+export type ScopeAliases = ReadonlyMap<string, readonly [string, string][]>;
+
+const pairKey = (organization: string, project: string) => `${organization}\u0000${project}`;
+
+/** A name reduced to its letters and digits, case folded: the rule the RCSL backend uses to match project titles. */
+export function nameKey(text: string): string {
+  return [...text.toLowerCase()].filter((ch) => /[\p{L}\p{N}]/u.test(ch)).join("");
+}
+
+/**
+ * The spellings under which Logs holds a Studio project's agents when they differ from Studio's name, for example
+ * "AI-based Research" in Logs for "AI_Based Research" in Studio. Logs matches a scope by exact names, so without these
+ * a project's history is unreachable once the project is selected.
+ *
+ * A spelling counts only when all of these hold, so an alias can never reach another project's turns: Logs names it for
+ * an agent that Studio keeps in this project; it is not the exact organization and name of any Studio project; and
+ * it differs from this project's organization and name only in case and punctuation.
+ */
+export function projectAliases(input: {
+  projects: readonly ScopeProject[];
+  /** Studio's agent id to the id of the project that holds it. */
+  agentProject: ReadonlyMap<string, string>;
+  logsAgents: readonly LogsAgentRef[];
+}): Map<string, [string, string][]> {
+  const byId = new Map(input.projects.map((project) => [project.id, project]));
+  const exact = new Set(input.projects.map((project) => pairKey(project.organizationName, project.name)));
+  const found = new Map<string, Map<string, [string, string]>>();
+  for (const ref of input.logsAgents) {
+    const owner = byId.get(input.agentProject.get(ref.promptId) ?? "");
+    if (!owner || exact.has(pairKey(ref.org, ref.project))) continue;
+    const projectKey = nameKey(owner.name);
+    if (!projectKey || nameKey(ref.project) !== projectKey || nameKey(ref.org) !== nameKey(owner.organizationName)) continue;
+    const spellings = found.get(owner.id) ?? new Map<string, [string, string]>();
+    spellings.set(pairKey(ref.org, ref.project), [ref.org, ref.project]);
+    found.set(owner.id, spellings);
+  }
+  return new Map([...found].map(([id, spellings]) => [id, [...spellings.values()]]));
+}
+
+/** The agents of Logs' agent list, or null when the body is not that list. */
+export function parseLogsAgents(body: unknown): LogsAgentRef[] | null {
+  if (!Array.isArray(body)) return null;
+  const refs: LogsAgentRef[] = [];
+  for (const item of body) {
+    if (typeof item !== "object" || item === null) return null;
+    const { prompt_id: promptId, org, project } = item as Record<string, unknown>;
+    if (typeof promptId !== "string" || typeof org !== "string" || typeof project !== "string") continue;
+    refs.push({ promptId, org, project });
+  }
+  return refs;
+}
+
+/** Whether a caller reads every project with no scope: an administrator with no filter, or on a view that adds up all projects. */
+export function readsEverything(input: { isAdmin: boolean; filter: ScopeFilterInput; path: string }): boolean {
+  const filtered = Boolean(input.filter.organization || input.filter.project);
+  return input.isAdmin && (!filtered || needsAdmin(input.path));
+}
+
 /** Paths whose answer adds up every project; only a Studio administrator may read them, and the project filter does not narrow them. */
 const unrestrictedPrefixes = ["v1/analytics", "v1/admin"];
 
@@ -26,16 +88,18 @@ export function logsCaller(input: {
   readable: ReadonlySet<string> | null;
   filter: ScopeFilterInput;
   path: string;
+  /** Other spellings Logs holds for a project; added to the pairs of every project that is let through. */
+  aliases?: ScopeAliases;
 }): LogsCaller {
-  const { isAdmin, projects, readable, filter, path } = input;
-  const filtered = Boolean(filter.organization || filter.project);
-  if (isAdmin && (!filtered || needsAdmin(path))) return { kind: "admin" };
+  const { isAdmin, projects, readable, filter, path, aliases } = input;
+  if (readsEverything({ isAdmin, filter, path })) return { kind: "admin" };
   const pairs = new Map<string, [string, string]>();
   for (const project of projects) {
     if (readable && !readable.has(project.id)) continue;
     if (filter.organization && project.organizationId !== filter.organization) continue;
     if (filter.project && project.id !== filter.project) continue;
-    pairs.set(`${project.organizationName}\u0000${project.name}`, [project.organizationName, project.name]);
+    pairs.set(pairKey(project.organizationName, project.name), [project.organizationName, project.name]);
+    for (const alias of aliases?.get(project.id) ?? []) pairs.set(pairKey(alias[0], alias[1]), [alias[0], alias[1]]);
   }
   return { kind: "scoped", pairs: [...pairs.values()] };
 }

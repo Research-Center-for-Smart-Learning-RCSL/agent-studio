@@ -3,7 +3,7 @@ export type LogRange = keyof typeof logRanges;
 export const logPageSize = 100;
 
 /** Events whose very existence means something went wrong, whatever their status. */
-export const failureEvents = ["request_error", "action_failed", "logs_usage_failed"] as const;
+export const failureEvents = ["request_error", "action_failed", "logs_usage_failed", "logs_scope_failed"] as const;
 
 export type LogQuery = {
   source: "all" | "studio" | "backend";

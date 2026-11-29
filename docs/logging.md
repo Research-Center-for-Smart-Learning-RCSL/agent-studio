@@ -12,6 +12,8 @@ Studio writes one JSON object per line to the container's output, so `docker log
 
 `logs_usage_failed` is written when the recent-use line of an agent page could not be read from Logs. `reason` is `http` (with the `status` Logs answered, for example 401 after a wrong service token), `unexpected_body`, a JavaScript error name such as `TimeoutError` (Logs did not answer within 3 seconds), or `scope_too_large`. The page itself is unaffected; only the line is left out.
 
+`logs_scope_failed` is written when Studio could not read Logs' agent list to find other spellings of a project name (see `docs/logs-integration.md`). `reason` is `http <status>`, `unexpected_body`, or the error message of a failed call such as a timeout. Logs pages keep working with Studio's own project names, so a project whose name Logs spells differently shows no turns while this happens; it is retried after 30 seconds.
+
 Pages and static assets are not logged as requests; only their errors are, through `request_error`.
 
 ## Database errors

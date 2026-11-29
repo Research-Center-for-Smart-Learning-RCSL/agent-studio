@@ -6,13 +6,19 @@ const rows = [
 ];
 
 vi.mock("server-only", () => ({}));
+// The agents Studio keeps, as the alias lookup reads them; the projects query goes through innerJoin.
+let agentRows: { id: string; projectId: string }[] = [];
 vi.mock("@/db/client", () => ({
-  db: { select: () => ({ from: () => ({ innerJoin: () => ({ orderBy: async () => rows }) }) }) },
+  db: {
+    select: () => ({
+      from: () => Object.assign(Promise.resolve(agentRows), { innerJoin: () => ({ orderBy: async () => rows }) }),
+    }),
+  },
 }));
 vi.mock("@/lib/env", () => ({ env: { logsApi: "http://logs.test", logsServiceToken: "service-token" } }));
 
 import { setLogSink } from "../src/lib/request-log";
-import { fetchAgentUsage } from "../src/lib/logs";
+import { fetchAgentUsage, resetScopeAliasCache } from "../src/lib/logs";
 import type { CurrentUser } from "../src/lib/authz";
 
 const lines: string[] = [];
@@ -32,14 +38,25 @@ const user = (over: Partial<CurrentUser> = {}): CurrentUser => ({
 const page = (items: unknown[]) => new Response(JSON.stringify({ items }), { status: 200 });
 
 const calls: { url: URL; headers: Headers }[] = [];
+const agentListCalls: { headers: Headers }[] = [];
 let respond: () => Response | Promise<Response> = () => page([]);
+let agentList: () => Response | Promise<Response> = () => new Response("[]", { status: 200 });
 
 beforeEach(() => {
   lines.length = 0;
   calls.length = 0;
+  agentListCalls.length = 0;
+  agentRows = [];
   respond = () => page([]);
+  agentList = () => new Response("[]", { status: 200 });
+  resetScopeAliasCache();
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    calls.push({ url: new URL(url), headers: new Headers(init.headers) });
+    const target = new URL(url);
+    if (target.pathname === "/v1/agents") {
+      agentListCalls.push({ headers: new Headers(init.headers) });
+      return agentList();
+    }
+    calls.push({ url: target, headers: new Headers(init.headers) });
     return respond();
   });
 });
@@ -67,6 +84,46 @@ describe("fetchAgentUsage", () => {
     const { headers } = calls[0];
     expect(headers.get("x-studio-admin")).toBeNull();
     expect(decodeScope(headers)).toEqual([["Org", "Proj 1"]]);
+  });
+
+  it("adds the spelling Logs holds for the project's agents to a member's scope", async () => {
+    const a = agent();
+    agentRows = [{ id: a.id, projectId: "p1" }];
+    agentList = () => new Response(JSON.stringify([{ prompt_id: a.id, org: "Org", project: "proj-1", name: "x", version: 1 }]), { status: 200 });
+    await fetchAgentUsage(user(), a);
+    expect(decodeScope(calls[0].headers)).toEqual([["Org", "Proj 1"], ["Org", "proj-1"]]);
+    // The agent list is asked for as the service, not as the user, and carries no filter of its own.
+    expect(agentListCalls[0].headers.get("x-studio-admin")).toBe("1");
+    expect(agentListCalls[0].headers.get("x-studio-token")).toBe("service-token");
+  });
+
+  it("does not take a spelling for an agent that Studio keeps in another project", async () => {
+    const a = agent();
+    agentRows = [{ id: a.id, projectId: "p2" }];
+    agentList = () => new Response(JSON.stringify([{ prompt_id: a.id, org: "Org", project: "proj-1" }]), { status: 200 });
+    await fetchAgentUsage(user(), a);
+    expect(decodeScope(calls[0].headers)).toEqual([["Org", "Proj 1"]]);
+  });
+
+  it("asks for the agent list once for several users within five minutes, and never for an unfiltered administrator", async () => {
+    await fetchAgentUsage(user(), agent());
+    await fetchAgentUsage(user(), agent());
+    expect(agentListCalls).toHaveLength(1);
+    resetScopeAliasCache();
+    agentListCalls.length = 0;
+    await fetchAgentUsage(user({ isAdmin: true }), agent());
+    expect(agentListCalls).toHaveLength(0);
+  });
+
+  it("falls back to Studio's own names and says why when the agent list cannot be read", async () => {
+    agentList = () => new Response("down", { status: 503 });
+    await fetchAgentUsage(user(), agent());
+    expect(decodeScope(calls[0].headers)).toEqual([["Org", "Proj 1"]]);
+    agentList = () => { throw new Error("socket hang up"); };
+    resetScopeAliasCache();
+    await fetchAgentUsage(user(), agent());
+    expect(decodeScope(calls[1].headers)).toEqual([["Org", "Proj 1"]]);
+    expect(events().filter((e) => e.event === "logs_scope_failed").map((e) => e.reason)).toEqual(["http 503", "socket hang up"]);
   });
 
   it("leaves an administrator unfiltered, so turns of unlisted agents are counted", async () => {
