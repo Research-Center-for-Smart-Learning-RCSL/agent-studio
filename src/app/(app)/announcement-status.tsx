@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { dismissedCookie, noAnnouncementStatus, parseAnnouncementStatus, type AnnouncementStatus } from "@/lib/announcement-shared";
+import { currentStatus, dismissedCookie, noAnnouncementStatus, parseAnnouncementStatus, type AnnouncementStatus } from "@/lib/announcement-shared";
 
 type Value = { status: AnnouncementStatus; dismiss: (version: string) => void };
 
@@ -16,27 +16,30 @@ const pollEveryMs = 5 * 60_000;
 /**
  * Holds the unread dot and the header banner. The layout computes them on the server, but a layout is not rendered again
  * while the person moves around the app, so the page asks the server again when the tab regains focus and every few minutes.
+ * `renderId` is different for every server render, which is how a newer render is told apart from an older poll even when
+ * both say the same thing.
  */
-export function AnnouncementStatusProvider({ initial, children }: { initial: AnnouncementStatus; children: ReactNode }) {
-  const initialKey = JSON.stringify(initial);
-  const [polled, setPolled] = useState<{ key: string; status: AnnouncementStatus } | null>(null);
+export function AnnouncementStatusProvider({ initial, renderId, children }: { initial: AnnouncementStatus; renderId: string; children: ReactNode }) {
+  const [polled, setPolled] = useState<{ renderId: string; status: AnnouncementStatus } | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const keyRef = useRef(initialKey);
+  const renderRef = useRef(renderId);
 
   useEffect(() => {
-    keyRef.current = initialKey;
-  }, [initialKey]);
+    renderRef.current = renderId;
+  }, [renderId]);
 
   useEffect(() => {
     let last = Date.now();
     let live = true;
     const load = async () => {
       last = Date.now();
+      // The answer belongs to the render that was current when it was asked for, not to whichever is current when it arrives.
+      const askedDuring = renderRef.current;
       try {
         const response = await fetch("/api/announcements/status", { cache: "no-store", headers: { accept: "application/json" } });
         if (!response.ok) return;
         const status = parseAnnouncementStatus(await response.json());
-        if (live && status) setPolled({ key: keyRef.current, status });
+        if (live && status) setPolled({ renderId: askedDuring, status });
       } catch {
         // Offline or signed out: keep what is shown.
       }
@@ -55,14 +58,12 @@ export function AnnouncementStatusProvider({ initial, children }: { initial: Ann
     };
   }, []);
 
-  // A newer server render (after a save, or after the announcements page marks them read) wins over an older poll.
-  const base = polled && polled.key === initialKey ? polled.status : initial;
-  const status = base.banner && base.banner.version === dismissed ? { ...base, banner: null } : base;
   const value: Value = {
-    status,
+    status: currentStatus({ initial, renderId, polled, dismissed }),
     dismiss: (version) => {
       // A cookie, not local storage, so the server leaves the banner out and a closed one never flashes on a reload.
-      document.cookie = `${dismissedCookie}=${version}; path=/; max-age=31536000; samesite=lax`;
+      const secure = window.location.protocol === "https:" ? "; secure" : "";
+      document.cookie = `${dismissedCookie}=${version}; path=/; max-age=31536000; samesite=lax${secure}`;
       setDismissed(version);
     },
   };

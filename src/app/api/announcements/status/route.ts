@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/authz";
-import { announcementStatus } from "@/lib/announcement-status";
+import { readAnnouncementStatus } from "@/lib/announcement-status";
+import { logEvent, shortMessage } from "@/lib/request-log";
 import { dismissedCookie } from "@/lib/announcement-shared";
 import { getLocale } from "@/lib/i18n-server";
 
@@ -9,6 +10,12 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
   const dismissed = (await cookies()).get(dismissedCookie)?.value;
-  const status = await announcementStatus(user.email, await getLocale(), dismissed);
-  return Response.json(status, { headers: { "Cache-Control": "no-store" } });
+  try {
+    const status = await readAnnouncementStatus(user.email, await getLocale(), dismissed);
+    return Response.json(status, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    // An error, not an empty answer: the page keeps what it shows instead of hiding a banner for one bad moment.
+    logEvent("announcement_status_failed", { message: shortMessage(error) });
+    return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
 }

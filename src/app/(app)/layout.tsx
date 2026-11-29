@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     ...(canOpenAdmin(user) ? [{ key: "admin" as const, label: t("管理") }] : []),
   ];
   return (
-    <AnnouncementStatusProvider initial={status}>
+    <AnnouncementStatusProvider initial={status} renderId={crypto.randomUUID()}>
       <div className="studio-shell">
         <AppSidebar items={items} />
         <div className="studio-body">

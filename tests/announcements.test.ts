@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bannerVersion, parseAnnouncementStatus } from "../src/lib/announcement-shared";
+import { bannerVersion, currentStatus, parseAnnouncementStatus } from "../src/lib/announcement-shared";
 import { changedAt, hasUnread, latestChange, maxAnnouncementBody, maxAnnouncementId, maxAnnouncementTitle, parseAnnouncement, pickText, sameText, wasUpdated } from "../src/lib/announcements";
 
 const valid = { title: { "zh-Hant": "標題" }, body: { "zh-Hant": "內文" }, banner: false };
@@ -102,6 +102,29 @@ describe("announcement status shared with the browser", () => {
     expect(a).toMatch(/^[0-9-]+$/);
     expect(bannerVersion(3, new Date("2026-11-29T10:05:00Z"))).not.toBe(a);
     expect(bannerVersion(4, new Date("2026-11-29T10:00:00Z"))).not.toBe(a);
+  });
+});
+
+describe("currentStatus", () => {
+  const quiet = { unread: false, banner: null };
+  const lit = { unread: true, banner: { version: "1-1", text: "x" } };
+
+  it("uses the server render until a poll has answered", () => {
+    expect(currentStatus({ initial: quiet, renderId: "r1", polled: null, dismissed: null })).toEqual(quiet);
+  });
+
+  it("lets a poll made during the current render win", () => {
+    expect(currentStatus({ initial: quiet, renderId: "r1", polled: { renderId: "r1", status: lit }, dismissed: null })).toEqual(lit);
+  });
+
+  it("lets a newer render win over an older poll even when the render says the same thing as the one before", () => {
+    // The dot was lit by a poll, the person opened the page, and the layout rendered again with an identical "nothing" status.
+    expect(currentStatus({ initial: quiet, renderId: "r2", polled: { renderId: "r1", status: lit }, dismissed: null })).toEqual(quiet);
+  });
+
+  it("hides a closed banner but not the dot, and shows an edited one again", () => {
+    expect(currentStatus({ initial: lit, renderId: "r1", polled: null, dismissed: "1-1" })).toEqual({ unread: true, banner: null });
+    expect(currentStatus({ initial: { unread: false, banner: { version: "1-2", text: "x" } }, renderId: "r1", polled: null, dismissed: "1-1" }).banner).not.toBeNull();
   });
 });
 

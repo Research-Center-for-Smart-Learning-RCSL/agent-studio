@@ -52,9 +52,13 @@ export function AnnouncementsTab({ announcements, act }: { announcements: AdminA
   const save = async () => {
     if (!draft) return;
     setBusy(true);
-    const result = await act(saveAnnouncementAction(draft), t("公告已儲存"));
-    setBusy(false);
-    if (result.ok) setDraft(null);
+    try {
+      const result = await act(saveAnnouncementAction(draft), t("公告已儲存"));
+      if (result.ok) setDraft(null);
+    } finally {
+      // Whatever happened, the dialog must be dismissable again.
+      setBusy(false);
+    }
   };
 
   return (

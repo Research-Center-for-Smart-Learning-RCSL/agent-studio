@@ -25,3 +25,18 @@ export function parseAnnouncementStatus(value: unknown): AnnouncementStatus | nu
   const { version, text } = banner as { version?: unknown; text?: unknown };
   return typeof version === "string" && typeof text === "string" ? { unread, banner: { version, text } } : null;
 }
+
+/**
+ * What to show: an answer from a poll counts only while the server render it was asked during is still the latest one,
+ * since a newer render (after a save, or after the page marked announcements read) knows more. A banner the person has
+ * closed in this session stays closed until it is edited.
+ */
+export function currentStatus(state: {
+  initial: AnnouncementStatus;
+  renderId: string;
+  polled: { renderId: string; status: AnnouncementStatus } | null;
+  dismissed: string | null;
+}): AnnouncementStatus {
+  const base = state.polled && state.polled.renderId === state.renderId ? state.polled.status : state.initial;
+  return base.banner && base.banner.version === state.dismissed ? { ...base, banner: null } : base;
+}

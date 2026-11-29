@@ -19,7 +19,7 @@ vi.mock("../src/lib/request-log", () => ({ logEvent: (event: string) => state.lo
 vi.mock("next/link", () => ({ default: ({ children, href, ...rest }: { children: ReactNode; href: string }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
-const { announcementStatus } = await import("../src/lib/announcement-status");
+const { announcementStatus, readAnnouncementStatus } = await import("../src/lib/announcement-status");
 const { bannerVersion } = await import("../src/lib/announcement-shared");
 const { AnnouncementStatusProvider } = await import("../src/app/(app)/announcement-status");
 const { AnnouncementBanner } = await import("../src/app/(app)/announcement-banner");
@@ -55,6 +55,11 @@ describe("announcementStatus", () => {
     expect((await announcementStatus("a@example.test", "en", bannerVersion(7, at("09:00:00")))).banner).not.toBeNull();
   });
 
+  it("lets the endpoint see the failure instead of an empty answer", async () => {
+    state.fail = true;
+    await expect(readAnnouncementStatus("a@example.test", "en", undefined)).rejects.toThrow("database is down");
+  });
+
   it("shows neither, and logs, when the database fails, so every page still opens", async () => {
     state.fail = true;
     expect(await announcementStatus("a@example.test", "en", undefined)).toEqual({ unread: false, banner: null });
@@ -64,7 +69,7 @@ describe("announcementStatus", () => {
 
 describe("header banner", () => {
   const render = (initial: { unread: boolean; banner: { version: string; text: string } | null }) =>
-    renderToStaticMarkup(<AnnouncementStatusProvider initial={initial}><AnnouncementBanner /></AnnouncementStatusProvider>);
+    renderToStaticMarkup(<AnnouncementStatusProvider initial={initial} renderId="r1"><AnnouncementBanner /></AnnouncementStatusProvider>);
 
   it("links to the announcements page with the text and a named close button", () => {
     const html = render({ unread: false, banner: { version: "7-1", text: "11/30 起 Agent 一律在 Studio 編輯" } });

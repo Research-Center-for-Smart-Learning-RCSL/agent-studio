@@ -938,7 +938,6 @@ a {
   .studio-sidebar:not(.is-open) .studio-sidebar-mascot { visibility: hidden; }
   /* The collapsed state belongs to the desktop rail; the phone menu always shows labels. */
   .studio-sidebar.is-collapsed { width: 232px; }
-  .studio-sidebar.is-collapsed .studio-nav-dot { position: static; margin-inline-start: auto; }
   .studio-sidebar.is-collapsed .studio-nav-label,
   .studio-sidebar.is-collapsed .studio-brand-name { display: inline; }
   .studio-sidebar.is-collapsed .studio-brand,
@@ -1036,4 +1035,9 @@ a {
   border: 2px solid #fff;
   border-radius: 50%;
   background: #d64545;
+}
+
+/* The phone drawer always shows labels, so a collapsed desktop rail's pinned dot goes back in line. */
+@media (max-width: 860px) {
+  .studio-sidebar.is-collapsed .studio-nav-dot { position: static; margin-inline-start: auto; }
 }

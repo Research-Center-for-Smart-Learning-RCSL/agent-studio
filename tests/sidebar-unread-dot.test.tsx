@@ -12,7 +12,7 @@ const { AnnouncementStatusProvider } = await import("../src/app/(app)/announceme
 
 const render = (dot: boolean) =>
   renderToStaticMarkup(
-    <AnnouncementStatusProvider initial={{ unread: dot, banner: null }}>
+    <AnnouncementStatusProvider initial={{ unread: dot, banner: null }} renderId="r1">
       <AppSidebar items={[{ key: "agents", label: "Agents" }, { key: "announcements", label: "公告" }, { key: "runtimes", label: "執行環境" }]} />
     </AnnouncementStatusProvider>,
   );
