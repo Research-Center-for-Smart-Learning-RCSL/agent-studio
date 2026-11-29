@@ -49,6 +49,8 @@ export const users = pgTable("users", {
   isAdmin: boolean("is_admin").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Announcements changed after this are unread; null until the person opens the announcements page. */
+  announcementsSeenAt: timestamp("announcements_seen_at", { withTimezone: true }),
 });
 
 export const memberships = pgTable(

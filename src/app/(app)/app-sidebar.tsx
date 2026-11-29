@@ -45,7 +45,7 @@ function usePhone() {
 
 const focusable = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
-export function AppSidebar({ items }: { items: { key: SidebarKey; label: string }[] }) {
+export function AppSidebar({ items }: { items: { key: SidebarKey; label: string; /** Something new to read behind this entry. */ dot?: boolean }[] }) {
   const { t } = useI18n();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
@@ -55,6 +55,7 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string 
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const current = activeKey(pathname);
+  const anyDot = items.some((item) => item.dot);
 
   useEffect(() => {
     try {
@@ -112,8 +113,8 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string 
       <button
         ref={trigger}
         type="button"
-        className="studio-menu-button"
-        aria-label={t("開啟選單")}
+        className={`studio-menu-button${anyDot ? " has-dot" : ""}`}
+        aria-label={anyDot ? `${t("開啟選單")} (${t("有新公告")})` : t("開啟選單")}
         aria-expanded={drawer}
         aria-controls="studio-sidebar"
         onClick={() => setOpen(true)}
@@ -163,10 +164,12 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string 
               href={hrefs[item.key]}
               className={current === item.key ? "is-active" : undefined}
               aria-current={current === item.key ? "page" : undefined}
+              aria-label={item.dot ? `${item.label} (${t("有新公告")})` : undefined}
               title={item.label}
             >
               <span className="studio-nav-icon" aria-hidden="true">{icons[item.key]}</span>
               <span className="studio-nav-label">{item.label}</span>
+              {item.dot && <span className="studio-nav-dot" aria-hidden="true" />}
             </Link>
           ))}
         </nav>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maxAnnouncementBody, maxAnnouncementTitle, parseAnnouncement, pickText, wasUpdated } from "../src/lib/announcements";
+import { changedAt, hasUnread, latestChange, maxAnnouncementBody, maxAnnouncementTitle, parseAnnouncement, pickText, wasUpdated } from "../src/lib/announcements";
 
 const valid = { title: { "zh-Hant": "標題" }, body: { "zh-Hant": "內文" }, banner: false };
 
@@ -39,5 +39,32 @@ describe("wasUpdated", () => {
     const published = new Date("2026-11-29T10:00:00Z");
     expect(wasUpdated(published, new Date("2026-11-29T10:00:59Z"))).toBe(false);
     expect(wasUpdated(published, new Date("2026-11-29T10:01:30Z"))).toBe(true);
+  });
+});
+
+describe("unread announcements", () => {
+  const at = (time: string) => new Date(`2026-11-29T${time}Z`);
+  const row = (published: string, updated = published) => ({ publishedAt: at(published), updatedAt: at(updated) });
+
+  it("counts everything as unread until the first visit, and nothing when there are no announcements", () => {
+    expect(hasUnread([row("10:00:00")], null)).toBe(true);
+    expect(hasUnread([], null)).toBe(false);
+  });
+
+  it("is read once the visit came after the newest change, and unread for anything published after it", () => {
+    expect(hasUnread([row("10:00:00")], at("10:05:00"))).toBe(false);
+    expect(hasUnread([row("10:00:00"), row("10:10:00")], at("10:05:00"))).toBe(true);
+  });
+
+  it("treats a real edit after the visit as unread, but not a quick fix right after publishing", () => {
+    expect(hasUnread([row("10:00:00", "10:30:00")], at("10:05:00"))).toBe(true);
+    expect(hasUnread([row("10:00:00", "10:00:30")], at("10:00:10"))).toBe(false);
+  });
+
+  it("reports the newest change that readers can see", () => {
+    expect(changedAt(row("10:00:00", "10:00:30"))).toEqual(at("10:00:00"));
+    expect(changedAt(row("10:00:00", "10:30:00"))).toEqual(at("10:30:00"));
+    expect(latestChange([row("10:00:00"), row("09:00:00", "11:00:00")])).toEqual(at("11:00:00"));
+    expect(latestChange([])).toBeNull();
   });
 });

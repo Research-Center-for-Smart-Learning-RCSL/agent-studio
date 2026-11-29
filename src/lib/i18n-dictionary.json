@@ -642,7 +642,8 @@
     "找不到這則公告": "That announcement no longer exists",
     "關閉公告": "Close announcement",
     "頁首顯示": "In header",
-    "顯示在頁首（只顯示最新一則，使用者可以關閉）": "Show in the header (only the newest one is shown, and viewers can close it)"
+    "顯示在頁首（只顯示最新一則，使用者可以關閉）": "Show in the header (only the newest one is shown, and viewers can close it)",
+    "有新公告": "New announcement"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1287,6 +1288,7 @@
     "找不到這則公告": "To ogłoszenie już nie istnieje",
     "關閉公告": "Zamknij ogłoszenie",
     "頁首顯示": "W nagłówku",
-    "顯示在頁首（只顯示最新一則，使用者可以關閉）": "Pokaż w nagłówku (widoczne jest tylko najnowsze, a użytkownik może je zamknąć)"
+    "顯示在頁首（只顯示最新一則，使用者可以關閉）": "Pokaż w nagłówku (widoczne jest tylko najnowsze, a użytkownik może je zamknąć)",
+    "有新公告": "Nowe ogłoszenie"
   }
 }

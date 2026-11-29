@@ -377,6 +377,22 @@ export async function saveAnnouncementAction(input: unknown) {
   });
 }
 
+/**
+ * Records that the signed-in person has seen announcements up to `through`, the newest change on the page they were shown.
+ * Never moves backwards and never past now, so an announcement published while the page was open stays unread.
+ */
+export async function markAnnouncementsSeenAction(through: unknown) {
+  return run("markAnnouncementsSeenAction", async () => {
+    const user = await requireUser();
+    const at = z.coerce.date().parse(through);
+    await db
+      .update(users)
+      .set({ announcementsSeenAt: sql`greatest(coalesce(${users.announcementsSeenAt}, 'epoch'::timestamptz), least(${at.toISOString()}::timestamptz, now()))` })
+      .where(eq(users.email, user.email));
+    revalidatePath("/", "layout");
+  });
+}
+
 export async function deleteAnnouncementAction(id: unknown) {
   return run("deleteAnnouncementAction", async () => {
     const admin = await requireAdmin();

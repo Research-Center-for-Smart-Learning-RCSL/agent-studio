@@ -58,3 +58,19 @@ const updateGraceMs = 60_000;
 export function wasUpdated(publishedAt: Date, updatedAt: Date): boolean {
   return updatedAt.getTime() - publishedAt.getTime() > updateGraceMs;
 }
+
+type Timed = { publishedAt: Date; updatedAt: Date };
+
+/** When the announcement last changed for a reader: its publication, or a later edit that counts as an update. */
+export function changedAt(row: Timed): Date {
+  return wasUpdated(row.publishedAt, row.updatedAt) ? row.updatedAt : row.publishedAt;
+}
+
+export function latestChange(rows: readonly Timed[]): Date | null {
+  return rows.reduce<Date | null>((latest, row) => { const at = changedAt(row); return latest && latest >= at ? latest : at; }, null);
+}
+
+/** Whether anything was published or updated after the reader last opened the page; with no visit yet, anything at all is unread. */
+export function hasUnread(rows: readonly Timed[], seenAt: Date | null): boolean {
+  return rows.some((row) => seenAt === null || changedAt(row) > seenAt);
+}

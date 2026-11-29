@@ -1016,3 +1016,18 @@ a {
   color: inherit;
   cursor: pointer;
 }
+
+.studio-nav a { position: relative; }
+.studio-nav-dot { flex: none; width: 8px; height: 8px; margin-inline-start: auto; border-radius: 50%; background: #d64545; }
+.studio-sidebar.is-collapsed .studio-nav-dot { position: absolute; top: 7px; inset-inline-end: 9px; margin: 0; }
+.studio-menu-button.has-dot::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #d64545;
+}

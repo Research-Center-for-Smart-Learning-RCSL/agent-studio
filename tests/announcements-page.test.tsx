@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ rows: [] as unknown[], synced: null as Date | null, locale: "zh-Hant" }));
 
 vi.mock("../src/db/client", () => ({ db: { select: () => ({ from: () => ({ orderBy: async () => state.rows }) }) } }));
+vi.mock("../src/app/actions", () => ({ markAnnouncementsSeenAction: vi.fn() }));
 vi.mock("../src/lib/authz", () => ({ requireUser: async () => ({ email: "a@example.test" }) }));
 vi.mock("../src/lib/platform-sync", () => ({ lastPlatformSync: async () => state.synced }));
 vi.mock("../src/lib/i18n-server", () => ({
@@ -64,5 +65,16 @@ describe("announcements page", () => {
 
   it("says there are no announcements when the list is empty", async () => {
     expect(renderToStaticMarkup(await AnnouncementsPage())).toContain("目前沒有公告。");
+  });
+
+  it("hands the newest shown change to the reader-has-seen marker, and omits it when there is nothing to see", async () => {
+    state.rows = [row(), row({ id: 2, publishedAt: new Date("2026-11-29T05:00:00Z"), updatedAt: new Date("2026-11-29T05:00:00Z") })];
+    // The marker is a client component that renders nothing, so its prop is read from the element tree.
+    const page = await AnnouncementsPage();
+    const marker = (page.props.children as unknown[]).find((child) => child && typeof child === "object" && "props" in (child as object) && "through" in (child as { props: object }).props) as { props: { through: string } } | undefined;
+    expect(marker?.props.through).toBe("2026-11-29T05:00:00.000Z");
+    state.rows = [];
+    const empty = await AnnouncementsPage();
+    expect((empty.props.children as unknown[]).some((child) => child && typeof child === "object" && "props" in (child as object) && "through" in (child as { props: object }).props)).toBe(false);
   });
 });

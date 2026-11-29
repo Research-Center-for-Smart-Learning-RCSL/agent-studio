@@ -1,11 +1,12 @@
 import { desc } from "drizzle-orm";
 import { db } from "@/db/client";
 import { announcements } from "@/db/schema";
-import { pickText, wasUpdated } from "@/lib/announcements";
+import { latestChange, pickText, wasUpdated } from "@/lib/announcements";
 import { requireUser } from "@/lib/authz";
 import { formatTaipei } from "@/lib/format-time";
 import { getLocale, getTranslator } from "@/lib/i18n-server";
 import { lastPlatformSync } from "@/lib/platform-sync";
+import { AnnouncementsSeen } from "./announcements-seen";
 import styles from "./announcements.module.css";
 
 export default async function AnnouncementsPage() {
@@ -15,8 +16,10 @@ export default async function AnnouncementsPage() {
     db.select().from(announcements).orderBy(desc(announcements.publishedAt), desc(announcements.id)),
     lastPlatformSync(),
   ]);
+  const through = latestChange(rows);
   return (
     <section className={styles.page}>
+      {through && <AnnouncementsSeen through={through.toISOString()} />}
       <h1 className={styles.title}>{t("公告")}</h1>
       <section className={styles.sync} aria-labelledby="announcement-sync">
         <h2 id="announcement-sync" className={styles.syncTitle}>{t("Agent 內容最後同步時間")}</h2>
