@@ -27,14 +27,6 @@ export default async function RuntimesPage() {
           </li>
         ))}
       </ul>
-      <div className={styles.updates}>
-        <h2 className={styles.updatesTitle}>{t("最近更新")}</h2>
-        <p className={styles.date}>2026/11/29</p>
-        <ul>
-          <li>{t("agent.rcsl.online 的來源選項新增 Studio。")}</li>
-          <li>{t("修正：school.rcsl.online 來源執行失敗。")}</li>
-        </ul>
-      </div>
     </section>
   );
 }

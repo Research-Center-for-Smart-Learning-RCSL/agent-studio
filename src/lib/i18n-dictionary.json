@@ -617,10 +617,7 @@
     "前往下載最新 App": "Go to the latest app download",
     "平板使用的最新 App。": "The latest app for tablets.",
     "平板": "Tablet",
-    "Agent 設定好之後，可以在下列環境執行。": "Once an agent is set up, it can be run in the environments below.",
-    "最近更新": "Recent updates",
-    "agent.rcsl.online 的來源選項新增 Studio。": "agent.rcsl.online now offers Studio as a source.",
-    "修正：school.rcsl.online 來源執行失敗。": "Fixed: runs from the school.rcsl.online source failing."
+    "Agent 設定好之後，可以在下列環境執行。": "Once an agent is set up, it can be run in the environments below."
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1240,9 +1237,6 @@
     "前往下載最新 App": "Przejdź do pobrania najnowszej aplikacji",
     "平板使用的最新 App。": "Najnowsza aplikacja na tablety.",
     "平板": "Tablet",
-    "Agent 設定好之後，可以在下列環境執行。": "Po skonfigurowaniu agenta można go uruchomić w poniższych środowiskach.",
-    "最近更新": "Ostatnie zmiany",
-    "agent.rcsl.online 的來源選項新增 Studio。": "agent.rcsl.online oferuje teraz Studio jako źródło.",
-    "修正：school.rcsl.online 來源執行失敗。": "Naprawiono: błąd uruchamiania ze źródła school.rcsl.online."
+    "Agent 設定好之後，可以在下列環境執行。": "Po skonfigurowaniu agenta można go uruchomić w poniższych środowiskach."
   }
 }
