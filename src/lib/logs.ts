@@ -23,6 +23,11 @@ const aliasHitMs = 300_000;
 const aliasMissMs = 30_000;
 let aliasSources: { until: number; logsAgents: LogsAgentRef[]; agentProject: Map<string, string> } | null = null;
 
+/** Forgets the cached agent lists, so a test starts from nothing. */
+export function resetScopeAliasCache() {
+  aliasSources = null;
+}
+
 /**
  * The other spellings Logs holds for the given projects. Logs names projects as it captured them while Studio keeps
  * the RCSL registry's names, and the two can differ in case or punctuation; see `projectAliases`. Empty when Logs
