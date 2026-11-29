@@ -3,11 +3,14 @@ import { getLocale, getTranslator } from "@/lib/i18n-server";
 import { signOut } from "@/auth";
 import { canOpenAdmin, requireUser } from "@/lib/authz";
 import { logsConfigured } from "@/lib/logs";
-import { asc, desc, eq, gt, inArray } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { announcements, organizations, projects, users } from "@/db/schema";
-import { hasUnread, pickText } from "@/lib/announcements";
+import { organizations, projects } from "@/db/schema";
+import { announcementStatus } from "@/lib/announcement-status";
+import { dismissedCookie } from "@/lib/announcement-shared";
 import { AnnouncementBanner } from "./announcement-banner";
+import { AnnouncementStatusProvider } from "./announcement-status";
 import { AppSidebar, type SidebarKey } from "./app-sidebar";
 import { AppSound } from "./app-sound";
 import { ScopeFilter } from "./scope-filter";
@@ -22,56 +25,41 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     .innerJoin(organizations, eq(organizations.id, projects.organizationId))
     .where(visibleProjectIds ? inArray(projects.id, visibleProjectIds) : undefined)
     .orderBy(asc(organizations.name), asc(organizations.id), asc(projects.name), asc(projects.id));
-  const [[banner], [me]] = await Promise.all([
-    db
-      .select({ id: announcements.id, title: announcements.title, updatedAt: announcements.updatedAt })
-      .from(announcements)
-      .where(eq(announcements.banner, true))
-      .orderBy(desc(announcements.publishedAt), desc(announcements.id))
-      .limit(1),
-    db.select({ seenAt: users.announcementsSeenAt }).from(users).where(eq(users.email, user.email)),
-  ]);
-  const seenAt = me?.seenAt ?? null;
-  // Only announcements touched since the last visit can be unread, so the list read stays short.
-  const recent = await db
-    .select({ publishedAt: announcements.publishedAt, updatedAt: announcements.updatedAt })
-    .from(announcements)
-    .where(seenAt ? gt(announcements.updatedAt, seenAt) : undefined)
-    .limit(50);
-  const unreadAnnouncements = hasUnread(recent, seenAt);
-  const bannerText = banner ? pickText(banner.title, await getLocale()) : "";
-  const items: { key: SidebarKey; label: string; dot?: boolean }[] = [
+  const status = await announcementStatus(user.email, await getLocale(), (await cookies()).get(dismissedCookie)?.value);
+  const items: { key: SidebarKey; label: string }[] = [
     { key: "agents", label: "Agents" },
-    { key: "announcements", label: t("公告"), dot: unreadAnnouncements },
+    { key: "announcements", label: t("公告") },
     { key: "runtimes", label: t("執行環境") },
     ...(logsConfigured() ? [{ key: "logs" as const, label: "Logs" }] : []),
     ...(canOpenAdmin(user) ? [{ key: "admin" as const, label: t("管理") }] : []),
   ];
   return (
-    <div className="studio-shell">
-      <AppSidebar items={items} />
-      <div className="studio-body">
-        <header className="studio-header">
-          <div className="studio-header-inner">
-            {scopeProjects.length > 0 && <ScopeFilter projects={scopeProjects} userEmail={user.email} />}
-            <div className="studio-account">
-              <LanguageSelect />
-              <span className="studio-email" title={user.email}>{user.email}</span>
-              <form
-                action={async () => {
-                  "use server";
-                  await signOut({ redirectTo: "/login" });
-                }}
-              >
-                <button className="studio-button" type="submit">{t("登出")}</button>
-              </form>
+    <AnnouncementStatusProvider initial={status}>
+      <div className="studio-shell">
+        <AppSidebar items={items} />
+        <div className="studio-body">
+          <header className="studio-header">
+            <div className="studio-header-inner">
+              {scopeProjects.length > 0 && <ScopeFilter projects={scopeProjects} userEmail={user.email} />}
+              <div className="studio-account">
+                <LanguageSelect />
+                <span className="studio-email" title={user.email}>{user.email}</span>
+                <form
+                  action={async () => {
+                    "use server";
+                    await signOut({ redirectTo: "/login" });
+                  }}
+                >
+                  <button className="studio-button" type="submit">{t("登出")}</button>
+                </form>
+              </div>
             </div>
-          </div>
-        </header>
-        {banner && bannerText && <AnnouncementBanner version={`${banner.id}:${banner.updatedAt.toISOString()}`} text={bannerText} />}
-        <main className="studio-main">{children}</main>
-        <AppSound />
+          </header>
+          <AnnouncementBanner />
+          <main className="studio-main">{children}</main>
+          <AppSound />
+        </div>
       </div>
-    </div>
+    </AnnouncementStatusProvider>
   );
 }

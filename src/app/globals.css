@@ -938,6 +938,7 @@ a {
   .studio-sidebar:not(.is-open) .studio-sidebar-mascot { visibility: hidden; }
   /* The collapsed state belongs to the desktop rail; the phone menu always shows labels. */
   .studio-sidebar.is-collapsed { width: 232px; }
+  .studio-sidebar.is-collapsed .studio-nav-dot { position: static; margin-inline-start: auto; }
   .studio-sidebar.is-collapsed .studio-nav-label,
   .studio-sidebar.is-collapsed .studio-brand-name { display: inline; }
   .studio-sidebar.is-collapsed .studio-brand,
@@ -978,16 +979,20 @@ a {
 }
 
 .studio-announcement {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  box-sizing: border-box;
-  padding: 8px clamp(16px, 4vw, 36px);
   background: #fff4d6;
   border-bottom: 1px solid #e8d49a;
   color: #5a4100;
   font-size: 14px;
   line-height: 1.45;
+}
+.studio-announcement-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(100%, 1328px);
+  margin-inline: auto;
+  padding: 8px clamp(16px, 4vw, 36px);
 }
 .studio-announcement-icon { flex: none; margin-block-start: 3px; }
 .studio-announcement-text {
@@ -1003,14 +1008,14 @@ a {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-/* A 44px target, with negative margins so the strip itself stays one text line tall. */
+/* A 44px target that fills the strip's own padding, so nothing of it sits under the sticky top bar. */
 .studio-announcement-close {
   flex: none;
   display: inline-grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  margin: -12px -12px -12px 0;
+  margin: -8px -12px -8px 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -1025,8 +1030,9 @@ a {
   position: absolute;
   top: 5px;
   inset-inline-end: 5px;
-  width: 10px;
-  height: 10px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
   border: 2px solid #fff;
   border-radius: 50%;
   background: #d64545;

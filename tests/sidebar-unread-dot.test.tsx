@@ -8,10 +8,13 @@ vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string) =>
 vi.mock("../src/app/(app)/sidebar-robots", () => ({ SidebarRobots: () => null }));
 
 const { AppSidebar } = await import("../src/app/(app)/app-sidebar");
+const { AnnouncementStatusProvider } = await import("../src/app/(app)/announcement-status");
 
 const render = (dot: boolean) =>
   renderToStaticMarkup(
-    <AppSidebar items={[{ key: "agents", label: "Agents" }, { key: "announcements", label: "公告", dot }, { key: "runtimes", label: "執行環境" }]} />,
+    <AnnouncementStatusProvider initial={{ unread: dot, banner: null }}>
+      <AppSidebar items={[{ key: "agents", label: "Agents" }, { key: "announcements", label: "公告" }, { key: "runtimes", label: "執行環境" }]} />
+    </AnnouncementStatusProvider>,
   );
 
 describe("sidebar unread dot", () => {

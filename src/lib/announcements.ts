@@ -6,6 +6,8 @@ export type LocalizedText = Partial<Record<Locale, string>>;
 
 export const maxAnnouncementTitle = 120;
 export const maxAnnouncementBody = 4000;
+/** The largest value of the integer id column; anything above it can only fail inside the database. */
+export const maxAnnouncementId = 2_147_483_647;
 
 export const announcementLocales: readonly Locale[] = ["zh-Hant", "en", "pl"];
 
@@ -23,7 +25,7 @@ function localized(label: "標題" | "內文", max: number) {
 }
 
 const announcementSchema = z.object({
-  id: z.number().int().positive().optional(),
+  id: z.number().int().positive().max(maxAnnouncementId).optional(),
   title: localized("標題", maxAnnouncementTitle),
   body: localized("內文", maxAnnouncementBody),
   banner: z.boolean(),
@@ -45,6 +47,11 @@ export function parseAnnouncement(input: unknown): AnnouncementInput {
   if (!parsed.success) throw new Error(parsed.error.issues[0].message);
   const { id, title, body, banner } = parsed.data;
   return { id, title: compact(title), body: compact(body), banner };
+}
+
+/** Whether two texts hold the same words in every language, whatever order their keys came back in. */
+export function sameText(a: LocalizedText, b: LocalizedText): boolean {
+  return announcementLocales.every((locale) => (a[locale] ?? "") === (b[locale] ?? ""));
 }
 
 /** The text in the viewer's language, or the Traditional Chinese source when that translation is missing. */

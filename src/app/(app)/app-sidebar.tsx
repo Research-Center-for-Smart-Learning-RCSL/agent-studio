@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AppstoreOutlined, CloseOutlined, NotificationOutlined, FileSearchOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlayCircleOutlined, SettingOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
+import { useAnnouncementStatus } from "./announcement-status";
 import { SidebarRobots } from "./sidebar-robots";
 
 export type SidebarKey = "agents" | "announcements" | "runtimes" | "logs" | "admin";
@@ -45,7 +46,7 @@ function usePhone() {
 
 const focusable = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
-export function AppSidebar({ items }: { items: { key: SidebarKey; label: string; /** Something new to read behind this entry. */ dot?: boolean }[] }) {
+export function AppSidebar({ items }: { items: { key: SidebarKey; label: string }[] }) {
   const { t } = useI18n();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
@@ -55,7 +56,9 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string;
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const current = activeKey(pathname);
-  const anyDot = items.some((item) => item.dot);
+  const { status } = useAnnouncementStatus();
+  const hasDot = (key: SidebarKey) => key === "announcements" && status.unread;
+  const anyDot = items.some((item) => hasDot(item.key));
 
   useEffect(() => {
     try {
@@ -164,12 +167,12 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string;
               href={hrefs[item.key]}
               className={current === item.key ? "is-active" : undefined}
               aria-current={current === item.key ? "page" : undefined}
-              aria-label={item.dot ? `${item.label} (${t("有新公告")})` : undefined}
+              aria-label={hasDot(item.key) ? `${item.label} (${t("有新公告")})` : undefined}
               title={item.label}
             >
               <span className="studio-nav-icon" aria-hidden="true">{icons[item.key]}</span>
               <span className="studio-nav-label">{item.label}</span>
-              {item.dot && <span className="studio-nav-dot" aria-hidden="true" />}
+              {hasDot(item.key) && <span className="studio-nav-dot" aria-hidden="true" />}
             </Link>
           ))}
         </nav>

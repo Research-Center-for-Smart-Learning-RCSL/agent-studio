@@ -1,49 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { CloseOutlined, NotificationOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
-
-const storageKey = "agent-studio:announcement-dismissed";
+import { useAnnouncementStatus } from "./announcement-status";
 
 /**
- * The newest header announcement, right under the top bar. Closing it is remembered per announcement and per edit,
- * so an edited announcement shows again. It is rendered on the server and hidden after mount, so a viewer who has
- * not closed it never sees it pop in.
+ * The newest header announcement, right under the top bar. Closing it is remembered for that announcement and that
+ * edit of it, so an edited announcement shows again; see AnnouncementStatusProvider.
  */
-export function AnnouncementBanner({ version, text }: { version: string; text: string }) {
+export function AnnouncementBanner() {
   const { t } = useI18n();
-  const [hidden, setHidden] = useState(false);
+  const { status, dismiss } = useAnnouncementStatus();
+  const banner = status.banner;
+  const shown = banner !== null;
 
+  // Screens that size themselves from the space under the top bar (the Logs split view) measure it only on resize.
   useEffect(() => {
-    try {
-      if (localStorage.getItem(storageKey) === version) queueMicrotask(() => setHidden(true));
-    } catch {
-      // Storage can be blocked; the banner then stays until the page is reloaded.
-    }
-  }, [version]);
+    window.dispatchEvent(new Event("resize"));
+  }, [shown]);
 
-  if (hidden) return null;
+  if (!banner) return null;
   return (
     <div className="studio-announcement" role="region" aria-label={t("公告")}>
-      <NotificationOutlined className="studio-announcement-icon" aria-hidden="true" />
-      <Link className="studio-announcement-text" href="/announcements">{text}</Link>
-      <button
-        type="button"
-        className="studio-announcement-close"
-        aria-label={t("關閉公告")}
-        onClick={() => {
-          try {
-            localStorage.setItem(storageKey, version);
-          } catch {
-            // Closing still works for this page view.
-          }
-          setHidden(true);
-        }}
-      >
-        <CloseOutlined aria-hidden="true" />
-      </button>
+      <div className="studio-announcement-inner">
+        <NotificationOutlined className="studio-announcement-icon" aria-hidden="true" />
+        <Link className="studio-announcement-text" href="/announcements" title={banner.text}>{banner.text}</Link>
+        <button type="button" className="studio-announcement-close" aria-label={t("關閉公告")} onClick={() => dismiss(banner.version)}>
+          <CloseOutlined aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

@@ -620,10 +620,7 @@
     "Agent 設定好之後，可以在下列環境執行。": "Once an agent is set up, it can be run in the environments below.",
     "App 下載": "App downloads",
     "公告": "Announcements",
-    "Agent 內容最後同步時間": "Agents last synced",
     "（台北時間）": "(Taipei time)",
-    "尚未從 OpenAI 平台同步": "Not synced from the OpenAI platform yet",
-    "這是最近一次從 OpenAI 平台複製 Agent 內容的時間。每個 Agent 自己的匯入時間，可在它的版本紀錄中查看。": "This is when agent content was last copied from the OpenAI platform. The import time of each agent is shown in its version history.",
     "目前沒有公告。": "There are no announcements.",
     "更新於": "Updated",
     "繁體中文（必填）": "Traditional Chinese (required)",
@@ -634,7 +631,7 @@
     "編輯公告": "Edit announcement",
     "刪除公告「{0}」？": "Delete the announcement \"{0}\"?",
     "標題": "Title",
-    "內文": "Text",
+    "內文": "Body",
     "標題（繁體中文）不可空白": "The title (Traditional Chinese) is required",
     "內文（繁體中文）不可空白": "The text (Traditional Chinese) is required",
     "標題過長": "The title is too long",
@@ -643,7 +640,14 @@
     "關閉公告": "Close announcement",
     "頁首顯示": "In header",
     "顯示在頁首（只顯示最新一則，使用者可以關閉）": "Show in the header (only the newest one is shown, and viewers can close it)",
-    "有新公告": "New announcement"
+    "有新公告": "new announcement",
+    "最近一次從 OpenAI 平台匯入": "Last import from the OpenAI platform",
+    "尚未從 OpenAI 平台匯入": "Nothing has been imported from the OpenAI platform yet",
+    "這是最新一個從 OpenAI 平台匯入的 Agent 版本的時間。每個 Agent 自己的匯入時間，可在它的版本紀錄中查看。": "This is when the newest agent version was imported from the OpenAI platform. The import time of each agent is shown in its version history.",
+    "繁體中文": "Traditional Chinese",
+    "繁體中文的標題與內文為必填，才能儲存。": "The title and text in Traditional Chinese are required before saving.",
+    "放棄尚未儲存的內容？": "Discard what has not been saved?",
+    "放棄": "Discard"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1266,10 +1270,7 @@
     "Agent 設定好之後，可以在下列環境執行。": "Po skonfigurowaniu agenta można go uruchomić w poniższych środowiskach.",
     "App 下載": "Pobieranie aplikacji",
     "公告": "Ogłoszenia",
-    "Agent 內容最後同步時間": "Ostatnia synchronizacja agentów",
-    "（台北時間）": "(czas tajpejski)",
-    "尚未從 OpenAI 平台同步": "Jeszcze nie zsynchronizowano z platformą OpenAI",
-    "這是最近一次從 OpenAI 平台複製 Agent 內容的時間。每個 Agent 自己的匯入時間，可在它的版本紀錄中查看。": "To czas ostatniego skopiowania treści agentów z platformy OpenAI. Czas importu każdego agenta widać w jego historii wersji.",
+    "（台北時間）": "(czas w Tajpej)",
     "目前沒有公告。": "Brak ogłoszeń.",
     "更新於": "Zaktualizowano",
     "繁體中文（必填）": "Chiński tradycyjny (wymagane)",
@@ -1289,6 +1290,13 @@
     "關閉公告": "Zamknij ogłoszenie",
     "頁首顯示": "W nagłówku",
     "顯示在頁首（只顯示最新一則，使用者可以關閉）": "Pokaż w nagłówku (widoczne jest tylko najnowsze, a użytkownik może je zamknąć)",
-    "有新公告": "Nowe ogłoszenie"
+    "有新公告": "nowe ogłoszenie",
+    "最近一次從 OpenAI 平台匯入": "Ostatni import z platformy OpenAI",
+    "尚未從 OpenAI 平台匯入": "Nic nie zaimportowano jeszcze z platformy OpenAI",
+    "這是最新一個從 OpenAI 平台匯入的 Agent 版本的時間。每個 Agent 自己的匯入時間，可在它的版本紀錄中查看。": "To czas zaimportowania najnowszej wersji agenta z platformy OpenAI. Czas importu każdego agenta widać w jego historii wersji.",
+    "繁體中文": "chiński tradycyjny",
+    "繁體中文的標題與內文為必填，才能儲存。": "Tytuł i treść w języku chińskim tradycyjnym są wymagane do zapisania.",
+    "放棄尚未儲存的內容？": "Odrzucić niezapisane zmiany?",
+    "放棄": "Odrzuć"
   }
 }

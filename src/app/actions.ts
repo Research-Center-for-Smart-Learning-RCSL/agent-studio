@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { announcements, auditEvents, memberships, modelPresets, projects, secrets, users, type SecretGrant } from "@/db/schema";
 import { agentSettingsSchema } from "@/lib/agent-settings";
-import { parseAnnouncement } from "@/lib/announcements";
+import { maxAnnouncementId, parseAnnouncement, sameText } from "@/lib/announcements";
 import {
   createAgent,
   getAgent,
@@ -357,12 +357,19 @@ export async function saveAnnouncementAction(input: unknown) {
       if (id === undefined) {
         [{ id: savedId }] = await tx.insert(announcements).values({ title, body, banner, updatedBy: admin.email }).returning({ id: announcements.id });
       } else {
-        const updated = await tx
-          .update(announcements)
-          .set({ title, body, banner, updatedBy: admin.email, updatedAt: new Date() })
+        // Locked, so two administrators saving the same announcement take turns instead of mixing their fields.
+        const [existing] = await tx
+          .select({ title: announcements.title, body: announcements.body })
+          .from(announcements)
           .where(eq(announcements.id, id))
-          .returning({ id: announcements.id });
-        if (!updated.length) throw new Error("找不到這則公告");
+          .for("update");
+        if (!existing) throw new Error("找不到這則公告");
+        // Saving without changing a word, or only switching the banner, is not news: it must not light everyone's dot.
+        const wordsChanged = !sameText(existing.title, title) || !sameText(existing.body, body);
+        await tx
+          .update(announcements)
+          .set(wordsChanged ? { title, body, banner, updatedBy: admin.email, updatedAt: sql`now()` } : { banner })
+          .where(eq(announcements.id, id));
         savedId = id;
       }
       await tx.insert(auditEvents).values({
@@ -384,19 +391,22 @@ export async function saveAnnouncementAction(input: unknown) {
 export async function markAnnouncementsSeenAction(through: unknown) {
   return run("markAnnouncementsSeenAction", async () => {
     const user = await requireUser();
-    const at = z.coerce.date().parse(through);
-    await db
+    const at = new Date(z.iso.datetime().parse(through));
+    const next = sql`greatest(coalesce(${users.announcementsSeenAt}, 'epoch'::timestamptz), least(${at.toISOString()}::timestamptz, now()))`;
+    // Touches the row, and refreshes every page, only when the time really moves.
+    const moved = await db
       .update(users)
-      .set({ announcementsSeenAt: sql`greatest(coalesce(${users.announcementsSeenAt}, 'epoch'::timestamptz), least(${at.toISOString()}::timestamptz, now()))` })
-      .where(eq(users.email, user.email));
-    revalidatePath("/", "layout");
+      .set({ announcementsSeenAt: next })
+      .where(and(eq(users.email, user.email), sql`${users.announcementsSeenAt} is distinct from ${next}`))
+      .returning({ email: users.email });
+    if (moved.length) revalidatePath("/", "layout");
   });
 }
 
 export async function deleteAnnouncementAction(id: unknown) {
   return run("deleteAnnouncementAction", async () => {
     const admin = await requireAdmin();
-    const announcementId = z.number().int().positive().parse(id);
+    const announcementId = z.number().int().positive().max(maxAnnouncementId).parse(id);
     await db.transaction(async (tx) => {
       const removed = await tx.delete(announcements).where(eq(announcements.id, announcementId)).returning({ title: announcements.title });
       if (!removed.length) throw new Error("找不到這則公告");

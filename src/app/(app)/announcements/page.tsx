@@ -22,13 +22,13 @@ export default async function AnnouncementsPage() {
       {through && <AnnouncementsSeen through={through.toISOString()} />}
       <h1 className={styles.title}>{t("公告")}</h1>
       <section className={styles.sync} aria-labelledby="announcement-sync">
-        <h2 id="announcement-sync" className={styles.syncTitle}>{t("Agent 內容最後同步時間")}</h2>
+        <h2 id="announcement-sync" className={styles.syncTitle}>{t("最近一次從 OpenAI 平台匯入")}</h2>
         {synced ? (
           <p className={styles.syncTime}><time dateTime={synced.toISOString()}>{formatTaipei(synced, locale, false)}</time> <span className={styles.zone}>{t("（台北時間）")}</span></p>
         ) : (
-          <p className={styles.syncTime}>{t("尚未從 OpenAI 平台同步")}</p>
+          <p className={styles.syncTime}>{t("尚未從 OpenAI 平台匯入")}</p>
         )}
-        <p className={styles.syncNote}>{t("這是最近一次從 OpenAI 平台複製 Agent 內容的時間。每個 Agent 自己的匯入時間，可在它的版本紀錄中查看。")}</p>
+        <p className={styles.syncNote}>{t("這是最新一個從 OpenAI 平台匯入的 Agent 版本的時間。每個 Agent 自己的匯入時間，可在它的版本紀錄中查看。")}</p>
       </section>
       {rows.length === 0 ? (
         <p className={styles.empty}>{t("目前沒有公告。")}</p>
