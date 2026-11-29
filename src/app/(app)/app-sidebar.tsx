@@ -3,26 +3,23 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AppstoreOutlined, CloseOutlined, NotificationOutlined, FileSearchOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlayCircleOutlined, SettingOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, CloseOutlined, FileSearchOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlayCircleOutlined, SettingOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
-import { useAnnouncementStatus } from "./announcement-status";
 import { SidebarRobots } from "./sidebar-robots";
 
-export type SidebarKey = "agents" | "announcements" | "runtimes" | "logs" | "admin";
+export type SidebarKey = "agents" | "runtimes" | "logs" | "admin";
 
 const icons: Record<SidebarKey, ReactNode> = {
   agents: <AppstoreOutlined />,
-  announcements: <NotificationOutlined />,
   runtimes: <PlayCircleOutlined />,
   logs: <FileSearchOutlined />,
   admin: <SettingOutlined />,
 };
 
-const hrefs: Record<SidebarKey, string> = { agents: "/", announcements: "/announcements", runtimes: "/runtimes", logs: "/logs", admin: "/admin" };
+const hrefs: Record<SidebarKey, string> = { agents: "/", runtimes: "/runtimes", logs: "/logs", admin: "/admin" };
 
 function activeKey(pathname: string): SidebarKey | undefined {
   if (pathname === "/" || pathname.startsWith("/agents")) return "agents";
-  if (pathname.startsWith("/announcements")) return "announcements";
   if (pathname.startsWith("/runtimes")) return "runtimes";
   if (pathname.startsWith("/logs")) return "logs";
   if (pathname.startsWith("/admin")) return "admin";
@@ -56,9 +53,6 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string 
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const current = activeKey(pathname);
-  const { status } = useAnnouncementStatus();
-  const hasDot = (key: SidebarKey) => key === "announcements" && status.unread;
-  const anyDot = items.some((item) => hasDot(item.key));
 
   useEffect(() => {
     try {
@@ -116,8 +110,8 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string 
       <button
         ref={trigger}
         type="button"
-        className={`studio-menu-button${anyDot ? " has-dot" : ""}`}
-        aria-label={anyDot ? `${t("開啟選單")} (${t("有新公告")})` : t("開啟選單")}
+        className="studio-menu-button"
+        aria-label={t("開啟選單")}
         aria-expanded={drawer}
         aria-controls="studio-sidebar"
         onClick={() => setOpen(true)}
@@ -167,12 +161,10 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string 
               href={hrefs[item.key]}
               className={current === item.key ? "is-active" : undefined}
               aria-current={current === item.key ? "page" : undefined}
-              aria-label={hasDot(item.key) ? `${item.label} (${t("有新公告")})` : undefined}
               title={item.label}
             >
               <span className="studio-nav-icon" aria-hidden="true">{icons[item.key]}</span>
               <span className="studio-nav-label">{item.label}</span>
-              {hasDot(item.key) && <span className="studio-nav-dot" aria-hidden="true" />}
             </Link>
           ))}
         </nav>

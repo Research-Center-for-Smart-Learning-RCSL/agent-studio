@@ -60,7 +60,7 @@ export function AdminPanel(props: Props) {
         items={[
           { key: "members", label: t("成員與權限"), children: <Members {...props} /> },
           { key: "secrets", label: t("憑證"), children: <Secrets {...props} /> },
-          ...(props.isAdmin ? [{ key: "announcements", label: t("公告"), children: <Announcements {...props} /> }] : []),
+          ...(props.isAdmin ? [{ key: "announcements", label: t("系統公告"), children: <Announcements {...props} /> }] : []),
           ...(props.isAdmin ? [{ key: "models", label: t("模型"), children: <ModelPresets key={JSON.stringify(props.modelPresets)} {...props} /> }] : []),
           ...(props.isAdmin ? [{ key: "sync", label: t("RCSL 同步"), children: <Sync {...props} /> }] : []),
           { key: "audit", label: t("操作紀錄"), children: <Audit {...props} /> },

@@ -23,7 +23,7 @@ export function AnnouncementBanner() {
 
   if (!banner) return null;
   return (
-    <div className="studio-announcement" role="region" aria-label={t("公告")}>
+    <div className="studio-announcement" role="region" aria-label={t("系統公告")}>
       <div className="studio-announcement-inner">
         <NotificationOutlined className="studio-announcement-icon" aria-hidden="true" />
         <Link className="studio-announcement-text" href="/announcements" title={banner.text}>{banner.text}</Link>

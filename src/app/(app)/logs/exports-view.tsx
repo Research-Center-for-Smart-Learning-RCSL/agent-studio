@@ -112,7 +112,7 @@ function Row({ job, robotName, onChanged }: { job: ExportJob; robotName: (serial
             <a href={`/api/logs/v1/exports/${encodeURIComponent(job.id)}/file`} download>{t("下載")}</a>
           </>
         )}
-        {job.status === "done" && job.expires_at && <span className={styles.sub}>{t("可下載至 {0}（台北時間）", [wallClock(job.expires_at)])}</span>}
+        {job.status === "done" && job.expires_at && <span className={styles.sub}>{t("可下載至 {0}（台北時間，UTC+8）", [wallClock(job.expires_at)])}</span>}
         {job.status === "done" && !job.file_available && <span className={styles.failed}>{t("檔案已失效或無法取得。")}</span>}
         {(job.status === "failed" || (job.status === "done" && !job.file_available)) && (
           <button type="button" disabled={retry === "busy"} onClick={() => void requestAgain()}>{t("以相同條件重新匯出")}</button>

@@ -20,11 +20,11 @@ export default async function AnnouncementsPage() {
   return (
     <section className={styles.page}>
       {through && <AnnouncementsSeen through={through.toISOString()} />}
-      <h1 className={styles.title}>{t("公告")}</h1>
+      <h1 className={styles.title}>{t("系統公告")}</h1>
       <section className={styles.sync} aria-labelledby="announcement-sync">
         <h2 id="announcement-sync" className={styles.syncTitle}>{t("最近一次從 OpenAI 平台匯入")}</h2>
         {synced ? (
-          <p className={styles.syncTime}><time dateTime={synced.toISOString()}>{formatTaipei(synced, locale, false)}</time> <span className={styles.zone}>{t("（台北時間）")}</span></p>
+          <p className={styles.syncTime}><time dateTime={synced.toISOString()}>{formatTaipei(synced, locale, false)}</time> <span className={styles.zone}>{t("（台北時間，UTC+8）")}</span></p>
         ) : (
           <p className={styles.syncTime}>{t("尚未從 OpenAI 平台匯入")}</p>
         )}
@@ -41,7 +41,8 @@ export default async function AnnouncementsPage() {
                 <time dateTime={row.publishedAt.toISOString()}>{formatTaipei(row.publishedAt, locale, false)}</time>
                 {wasUpdated(row.publishedAt, row.updatedAt) && (
                   <> · {t("更新於")} <time dateTime={row.updatedAt.toISOString()}>{formatTaipei(row.updatedAt, locale, false)}</time></>
-                )}
+                )}{" "}
+                <span className={styles.zone}>{t("（台北時間，UTC+8）")}</span>
               </p>
               <p className={styles.body}>{pickText(row.body, locale)}</p>
             </li>
