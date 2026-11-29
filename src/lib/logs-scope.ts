@@ -25,9 +25,12 @@ export function nameKey(text: string): string {
  * "AI-based Research" in Logs for "AI_Based Research" in Studio. Logs matches a scope by exact names, so without these
  * a project's history is unreachable once the project is selected.
  *
- * A spelling counts only when all of these hold, so an alias can never reach another project's turns: Logs names it for
- * an agent that Studio keeps in this project; it is not the exact organization and name of any Studio project; and
- * it differs from this project's organization and name only in case and punctuation.
+ * A spelling counts only when all of these hold: Logs names it for an agent that Studio keeps in this project; it is
+ * not the exact organization and name of any Studio project; it differs from this project's organization and name only
+ * in case and punctuation; no other Studio project has the same organization and name under that rule; and Logs files
+ * no agent of another Studio project under it. An alias grants a whole Logs project, so these checks keep it from
+ * reaching another Studio project's turns. Agents that Studio does not know at all cannot be told apart and still share
+ * the spelling.
  */
 export function projectAliases(input: {
   projects: readonly ScopeProject[];
@@ -37,12 +40,29 @@ export function projectAliases(input: {
 }): Map<string, [string, string][]> {
   const byId = new Map(input.projects.map((project) => [project.id, project]));
   const exact = new Set(input.projects.map((project) => pairKey(project.organizationName, project.name)));
+  const keyOf = (orgName: string, name: string) => `${nameKey(orgName)}\u0000${nameKey(name)}`;
+  const sameKeyCount = new Map<string, number>();
+  for (const project of input.projects) {
+    const key = keyOf(project.organizationName, project.name);
+    sameKeyCount.set(key, (sameKeyCount.get(key) ?? 0) + 1);
+  }
+  const ownersOfSpelling = new Map<string, Set<string>>();
+  for (const ref of input.logsAgents) {
+    const ownerId = input.agentProject.get(ref.promptId);
+    if (!ownerId) continue;
+    const key = pairKey(ref.org, ref.project);
+    ownersOfSpelling.set(key, (ownersOfSpelling.get(key) ?? new Set<string>()).add(ownerId));
+  }
   const found = new Map<string, Map<string, [string, string]>>();
   for (const ref of input.logsAgents) {
     const owner = byId.get(input.agentProject.get(ref.promptId) ?? "");
     if (!owner || exact.has(pairKey(ref.org, ref.project))) continue;
     const projectKey = nameKey(owner.name);
-    if (!projectKey || nameKey(ref.project) !== projectKey || nameKey(ref.org) !== nameKey(owner.organizationName)) continue;
+    const orgKey = nameKey(owner.organizationName);
+    if (!projectKey || !orgKey || nameKey(ref.project) !== projectKey || nameKey(ref.org) !== orgKey) continue;
+    if (sameKeyCount.get(keyOf(owner.organizationName, owner.name)) !== 1) continue;
+    const owners = ownersOfSpelling.get(pairKey(ref.org, ref.project));
+    if (owners && [...owners].some((id) => id !== owner.id)) continue;
     const spellings = found.get(owner.id) ?? new Map<string, [string, string]>();
     spellings.set(pairKey(ref.org, ref.project), [ref.org, ref.project]);
     found.set(owner.id, spellings);
@@ -114,7 +134,7 @@ export const maxScopeHeaderLength = 6000;
 
 /**
  * The upstream path for a client-supplied one, or null when it may not be
- * forwarded: only the versioned API, never sign-in or health. The segments
+ * forwarded: only the versioned API, never sign-in, health or the feedback board. The segments
  * arrive decoded, so each is encoded again on the way out; a segment such as
  * "%2e%2e" then reaches Logs as literal text instead of a dot segment.
  */
@@ -122,6 +142,7 @@ export function forwardablePath(segments: string[]): string | null {
   const unsafe = (s: string) => s === "" || s === "." || s === ".." || [...s].some((c) => c === "/" || c === String.fromCharCode(92) || c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
   if (segments.length === 0 || segments.some(unsafe)) return null;
   if (segments[0] !== "v1" || segments.length < 2) return null;
-  if (segments[1] === "health" || segments[1] === "auth") return null;
+  // The feedback board has no page in Studio, so it is not reachable through the proxy either.
+  if (segments[1] === "health" || segments[1] === "auth" || segments[1] === "feedback") return null;
   return segments.map(encodeURIComponent).join("/");
 }

@@ -21,11 +21,35 @@ const aliasTimeoutMs = 3000;
 const aliasHitMs = 300_000;
 // A failure is remembered briefly so that a stalled Logs does not delay every request.
 const aliasMissMs = 30_000;
-let aliasSources: { until: number; logsAgents: LogsAgentRef[]; agentProject: Map<string, string> } | null = null;
+type AliasSources = { until: number; logsAgents: LogsAgentRef[]; agentProject: Map<string, string> };
+let aliasSources: AliasSources | null = null;
+// Requests that arrive while the lists are being read wait for that one read instead of starting their own.
+let aliasLoading: Promise<AliasSources> | null = null;
 
 /** Forgets the cached agent lists, so a test starts from nothing. */
 export function resetScopeAliasCache() {
   aliasSources = null;
+  aliasLoading = null;
+}
+
+async function loadAliasSources(token: string, email: string): Promise<AliasSources> {
+  try {
+    const response = await fetch(`${env.logsApi}/v1/agents`, {
+      headers: { "x-studio-token": token, "x-studio-user": email, "x-studio-admin": "1", "accept-encoding": "identity" },
+      redirect: "manual",
+      cache: "no-store",
+      signal: AbortSignal.timeout(aliasTimeoutMs),
+    });
+    if (!response.ok) throw new Error(`http ${response.status}`);
+    const logsAgents = parseLogsAgents(await response.json());
+    if (!logsAgents) throw new Error("unexpected_body");
+    const owned = await db.select({ id: agents.id, projectId: agents.projectId }).from(agents);
+    return { until: Date.now() + aliasHitMs, logsAgents, agentProject: new Map(owned.map((row) => [row.id, row.projectId])) };
+  } catch (error) {
+    logEvent("logs_scope_failed", { reason: error instanceof Error ? error.message : typeof error });
+    // The last good lists stay in use: they can only name spellings that still pass the checks against fresh project rows.
+    return { until: Date.now() + aliasMissMs, logsAgents: aliasSources?.logsAgents ?? [], agentProject: aliasSources?.agentProject ?? new Map() };
+  }
 }
 
 /**
@@ -35,22 +59,10 @@ export function resetScopeAliasCache() {
  */
 async function scopeAliases(projectRows: ScopeProject[], token: string, email: string): Promise<ScopeAliases> {
   if (!aliasSources || aliasSources.until <= Date.now()) {
-    try {
-      const response = await fetch(`${env.logsApi}/v1/agents`, {
-        headers: { "x-studio-token": token, "x-studio-user": email, "x-studio-admin": "1", "accept-encoding": "identity" },
-        redirect: "manual",
-        cache: "no-store",
-        signal: AbortSignal.timeout(aliasTimeoutMs),
-      });
-      if (!response.ok) throw new Error(`http ${response.status}`);
-      const logsAgents = parseLogsAgents(await response.json());
-      if (!logsAgents) throw new Error("unexpected_body");
-      const owned = await db.select({ id: agents.id, projectId: agents.projectId }).from(agents);
-      aliasSources = { until: Date.now() + aliasHitMs, logsAgents, agentProject: new Map(owned.map((row) => [row.id, row.projectId])) };
-    } catch (error) {
-      logEvent("logs_scope_failed", { reason: error instanceof Error ? error.message : typeof error });
-      aliasSources = { until: Date.now() + aliasMissMs, logsAgents: [], agentProject: new Map() };
-    }
+    const loading = (aliasLoading ??= loadAliasSources(token, email).finally(() => {
+      aliasLoading = null;
+    }));
+    aliasSources = await loading;
   }
   return projectAliases({ projects: projectRows, agentProject: aliasSources.agentProject, logsAgents: aliasSources.logsAgents });
 }
@@ -71,7 +83,8 @@ export async function logsHeaders(user: CurrentUser, filter: ScopeFilterInput, p
     readable: user.isAdmin ? null : new Set(user.projectRoles.keys()),
     filter,
     path,
-    aliases: unrestricted ? undefined : await scopeAliases(rows, token, user.email),
+    // A member who reads no project has nothing to add a spelling to.
+    aliases: unrestricted || user.projectRoles.size === 0 ? undefined : await scopeAliases(rows, token, user.email),
   });
   const headers = new Headers({ "x-studio-token": token, "x-studio-user": user.email });
   if (caller.kind === "admin") {

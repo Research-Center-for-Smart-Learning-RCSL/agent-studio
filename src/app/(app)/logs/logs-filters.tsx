@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Checkbox, Input, Segmented, Select } from "antd";
 import { GlobalOutlined, RobotOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
-import { badRange, emptyFilters, filterParams, type ListFilters } from "@/lib/logs-format";
+import { badRange, emptyFilters, filterParams, runtimeChoice, runtimePatch, type ListFilters } from "@/lib/logs-format";
 import { useLogsResource } from "./logs-client";
 import { SearchSyntaxHelp } from "./logs-ui";
 import styles from "./logs.module.css";
@@ -121,8 +121,8 @@ export function FilterBar({ filters, set, reset, bad, showStatus = false, showKi
         <Segmented
           className={styles.runtimeSwitch}
           aria-label={t("執行環境")}
-          value={filters.runtime || "all"}
-          onChange={(runtime) => set({ runtime: runtime === "all" ? "" : String(runtime) })}
+          value={runtimeChoice(filters.runtime)}
+          onChange={(choice) => set(runtimePatch(String(choice)))}
           options={[
             { value: "all", label: t("全部") },
             { value: "robot", label: <span><RobotOutlined /> {t("實體機器人")}</span> },

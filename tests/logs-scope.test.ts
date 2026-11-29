@@ -71,6 +71,13 @@ describe("forwardablePath", () => {
     expect(forwardablePath(["v1", "conversations", "conv_1", "turns"])).toBe("v1/conversations/conv_1/turns");
   });
 
+  it("never forwards sign-in, health or the feedback board", () => {
+    expect(forwardablePath(["v1", "auth", "login"])).toBeNull();
+    expect(forwardablePath(["v1", "health"])).toBeNull();
+    expect(forwardablePath(["v1", "feedback"])).toBeNull();
+    expect(forwardablePath(["v1", "feedback", "fb_1", "replies"])).toBeNull();
+  });
+
   it("encodes each segment again so a dot segment cannot be smuggled in", () => {
     const sent = forwardablePath(["v1", "%2e%2e", "auth", "login"]);
     expect(sent).toBe("v1/%252e%252e/auth/login");
@@ -141,6 +148,30 @@ describe("projectAliases", () => {
     // pmpt_b is Kindergarten's in Studio; Logs files it under a spelling of the first project's name.
     expect(aliases([{ promptId: "pmpt_b", org, project: "AI-based Research" }]).size).toBe(0);
     expect(aliases([{ promptId: "pmpt_unknown", org, project: "AI-based Research" }]).size).toBe(0);
+  });
+
+  it("names nothing when another Studio project of the organization has the same name apart from case and punctuation", () => {
+    const twin: ScopeProject[] = [...studio, { id: "p5", name: "AI Based Research", organizationId: "o1", organizationName: org }];
+    expect(aliases([{ promptId: "pmpt_a", org, project: "AI-based Research" }], twin).size).toBe(0);
+    // The same name in another organization is a different project.
+    const elsewhere: ScopeProject[] = [...studio, { id: "p6", name: "AI Based Research", organizationId: "o2", organizationName: "Other Group" }];
+    expect(aliases([{ promptId: "pmpt_a", org, project: "AI-based Research" }], elsewhere).size).toBe(1);
+  });
+
+  it("names nothing when Logs files an agent of another Studio project under the same spelling", () => {
+    const refs: LogsAgentRef[] = [
+      { promptId: "pmpt_a", org, project: "AI-based Research" },
+      { promptId: "pmpt_b", org, project: "AI-based Research" },
+    ];
+    expect(aliases(refs).size).toBe(0);
+    // An agent Studio does not know says nothing about ownership, so it does not block the spelling.
+    expect(aliases([refs[0], { promptId: "pmpt_gone", org, project: "AI-based Research" }]).size).toBe(1);
+  });
+
+  it("never names a project whose organization name has no letters or digits", () => {
+    const odd: ScopeProject[] = [{ id: "p9", name: "Research", organizationId: "o9", organizationName: "---" }];
+    const map = projectAliases({ projects: odd, agentProject: new Map([["pmpt_z", "p9"]]), logsAgents: [{ promptId: "pmpt_z", org: "___", project: "research" }] });
+    expect(map.size).toBe(0);
   });
 
   it("never names a project whose name has no letters or digits", () => {

@@ -164,6 +164,19 @@ export function highlightParts(text: string, terms: string[]): { text: string; m
 export type ListFilters = { q: string; runtime: string; robot: string; prompt: string; bookmarked: string; since: string; until: string; status: string; kind: string };
 export const emptyFilters: ListFilters = { q: "", runtime: "", robot: "", prompt: "", bookmarked: "", since: "", until: "", status: "", kind: "" };
 
+/** The runtime switch's chosen option for the value in the address; a value that names no runtime reads as all, as the query does. */
+export function runtimeChoice(value: string): "all" | "robot" | "web" {
+  return value === "robot" || value === "web" ? value : "all";
+}
+
+/** The filter change for a chosen option; "all" clears the filter so the address carries no runtime. */
+export function runtimePatch(choice: string): { runtime: string } {
+  return { runtime: choice === "robot" || choice === "web" ? choice : "" };
+}
+
+/** Whether a record comes from a physical robot; every other endpoint is shown as web. */
+export const isRobotEndpoint = (endpoint: string | null | undefined) => endpoint === "robot";
+
 const day = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The API query for the filters a list page holds; an unreadable date is left out rather than sent. */
