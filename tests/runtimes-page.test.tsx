@@ -19,6 +19,6 @@ describe("runtimes page", () => {
     const html = renderToStaticMarkup(await RuntimesPage());
     expect(html).toContain("實體機器人");
     expect(html).toContain("平板");
-    expect(html).toContain("2026/11/29");
+    expect(html).not.toContain("最近更新");
   });
 });
