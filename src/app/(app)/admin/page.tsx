@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { asc, desc, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, memberships, modelPresets, organizations, projects, secrets, users } from "@/db/schema";
+import { announcements, auditEvents, memberships, modelPresets, organizations, projects, secrets, users } from "@/db/schema";
 import { canOpenAdmin, requireUser } from "@/lib/authz";
 import { credentialGranted, mcpCredentialReferences } from "@/lib/mcp-credentials";
 import { AdminPanel } from "./admin-panel";
@@ -73,6 +73,8 @@ export default async function AdminPage() {
     ? await db.select({ model: modelPresets.model, costly: modelPresets.costly }).from(modelPresets).orderBy(asc(modelPresets.position))
     : [];
 
+  const announcementRows = user.isAdmin ? await db.select().from(announcements).orderBy(desc(announcements.publishedAt), desc(announcements.id)) : [];
+
   return (
     <AdminPanel
       me={user.email}
@@ -92,6 +94,7 @@ export default async function AdminPage() {
       mcpWithoutSecret={mcpWithoutSecret}
       unapprovedReferences={unapprovedReferences}
       modelPresets={presetRows}
+      announcements={announcementRows.map((a) => ({ id: a.id, title: a.title, body: a.body, banner: a.banner, publishedAt: a.publishedAt.toISOString(), updatedAt: a.updatedAt.toISOString() }))}
     />
   );
 }

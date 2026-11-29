@@ -3,23 +3,25 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AppstoreOutlined, CloseOutlined, FileSearchOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlayCircleOutlined, SettingOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, CloseOutlined, NotificationOutlined, FileSearchOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlayCircleOutlined, SettingOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { SidebarRobots } from "./sidebar-robots";
 
-export type SidebarKey = "agents" | "runtimes" | "logs" | "admin";
+export type SidebarKey = "agents" | "announcements" | "runtimes" | "logs" | "admin";
 
 const icons: Record<SidebarKey, ReactNode> = {
   agents: <AppstoreOutlined />,
+  announcements: <NotificationOutlined />,
   runtimes: <PlayCircleOutlined />,
   logs: <FileSearchOutlined />,
   admin: <SettingOutlined />,
 };
 
-const hrefs: Record<SidebarKey, string> = { agents: "/", runtimes: "/runtimes", logs: "/logs", admin: "/admin" };
+const hrefs: Record<SidebarKey, string> = { agents: "/", announcements: "/announcements", runtimes: "/runtimes", logs: "/logs", admin: "/admin" };
 
 function activeKey(pathname: string): SidebarKey | undefined {
   if (pathname === "/" || pathname.startsWith("/agents")) return "agents";
+  if (pathname.startsWith("/announcements")) return "announcements";
   if (pathname.startsWith("/runtimes")) return "runtimes";
   if (pathname.startsWith("/logs")) return "logs";
   if (pathname.startsWith("/admin")) return "admin";

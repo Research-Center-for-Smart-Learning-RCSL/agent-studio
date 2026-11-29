@@ -1,11 +1,13 @@
 import { LanguageSelect } from "@/lib/i18n-client";
-import { getTranslator } from "@/lib/i18n-server";
+import { getLocale, getTranslator } from "@/lib/i18n-server";
 import { signOut } from "@/auth";
 import { canOpenAdmin, requireUser } from "@/lib/authz";
 import { logsConfigured } from "@/lib/logs";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { organizations, projects } from "@/db/schema";
+import { announcements, organizations, projects } from "@/db/schema";
+import { pickText } from "@/lib/announcements";
+import { AnnouncementBanner } from "./announcement-banner";
 import { AppSidebar, type SidebarKey } from "./app-sidebar";
 import { AppSound } from "./app-sound";
 import { ScopeFilter } from "./scope-filter";
@@ -20,8 +22,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     .innerJoin(organizations, eq(organizations.id, projects.organizationId))
     .where(visibleProjectIds ? inArray(projects.id, visibleProjectIds) : undefined)
     .orderBy(asc(organizations.name), asc(organizations.id), asc(projects.name), asc(projects.id));
+  const [banner] = await db
+    .select({ id: announcements.id, title: announcements.title, updatedAt: announcements.updatedAt })
+    .from(announcements)
+    .where(eq(announcements.banner, true))
+    .orderBy(desc(announcements.publishedAt), desc(announcements.id))
+    .limit(1);
+  const bannerText = banner ? pickText(banner.title, await getLocale()) : "";
   const items: { key: SidebarKey; label: string }[] = [
     { key: "agents", label: "Agents" },
+    { key: "announcements", label: t("公告") },
     { key: "runtimes", label: t("執行環境") },
     ...(logsConfigured() ? [{ key: "logs" as const, label: "Logs" }] : []),
     ...(canOpenAdmin(user) ? [{ key: "admin" as const, label: t("管理") }] : []),
@@ -47,6 +57,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </div>
           </div>
         </header>
+        {banner && bannerText && <AnnouncementBanner version={`${banner.id}:${banner.updatedAt.toISOString()}`} text={bannerText} />}
         <main className="studio-main">{children}</main>
         <AppSound />
       </div>

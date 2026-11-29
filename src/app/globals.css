@@ -976,3 +976,43 @@ a {
   }
   .studio-drawer-close:focus-visible { outline: 2px solid #547b9b; outline-offset: 2px; }
 }
+
+.studio-announcement {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 8px clamp(16px, 4vw, 36px);
+  background: #fff4d6;
+  border-bottom: 1px solid #e8d49a;
+  color: #5a4100;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.studio-announcement-icon { flex: none; margin-block-start: 3px; }
+.studio-announcement-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* A 44px target, with negative margins so the strip itself stays one text line tall. */
+.studio-announcement-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -12px -12px -12px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

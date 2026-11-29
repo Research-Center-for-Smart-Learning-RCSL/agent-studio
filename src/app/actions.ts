@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { auditEvents, memberships, modelPresets, projects, secrets, users, type SecretGrant } from "@/db/schema";
+import { announcements, auditEvents, memberships, modelPresets, projects, secrets, users, type SecretGrant } from "@/db/schema";
 import { agentSettingsSchema } from "@/lib/agent-settings";
+import { parseAnnouncement } from "@/lib/announcements";
 import {
   createAgent,
   getAgent,
@@ -343,6 +344,55 @@ export async function setSecretGrantAction(name: string, input: SecretGrant, ena
       });
     });
     revalidatePath("/admin");
+  });
+}
+
+/** Creates an announcement, or replaces the text of the one whose id is submitted. */
+export async function saveAnnouncementAction(input: unknown) {
+  return run("saveAnnouncementAction", async () => {
+    const admin = await requireAdmin();
+    const { id, title, body, banner } = parseAnnouncement(input);
+    await db.transaction(async (tx) => {
+      let savedId: number;
+      if (id === undefined) {
+        [{ id: savedId }] = await tx.insert(announcements).values({ title, body, banner, updatedBy: admin.email }).returning({ id: announcements.id });
+      } else {
+        const updated = await tx
+          .update(announcements)
+          .set({ title, body, banner, updatedBy: admin.email, updatedAt: new Date() })
+          .where(eq(announcements.id, id))
+          .returning({ id: announcements.id });
+        if (!updated.length) throw new Error("找不到這則公告");
+        savedId = id;
+      }
+      await tx.insert(auditEvents).values({
+        actor: admin.email,
+        action: id === undefined ? "announcement.create" : "announcement.update",
+        targetType: "announcement",
+        targetId: String(savedId),
+        detail: { title: title["zh-Hant"] },
+      });
+    });
+    revalidatePath("/", "layout");
+  });
+}
+
+export async function deleteAnnouncementAction(id: unknown) {
+  return run("deleteAnnouncementAction", async () => {
+    const admin = await requireAdmin();
+    const announcementId = z.number().int().positive().parse(id);
+    await db.transaction(async (tx) => {
+      const removed = await tx.delete(announcements).where(eq(announcements.id, announcementId)).returning({ title: announcements.title });
+      if (!removed.length) throw new Error("找不到這則公告");
+      await tx.insert(auditEvents).values({
+        actor: admin.email,
+        action: "announcement.delete",
+        targetType: "announcement",
+        targetId: String(announcementId),
+        detail: { title: removed[0].title["zh-Hant"] ?? null },
+      });
+    });
+    revalidatePath("/", "layout");
   });
 }
 
