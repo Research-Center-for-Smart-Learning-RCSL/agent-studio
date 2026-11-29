@@ -5,7 +5,8 @@ import { formatTaipei } from "@/lib/format-time";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Form, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Drawer, Form, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tabs, Tag, Typography } from "antd";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import type { SecretGrant } from "@/db/schema";
 import { maxModelPresets, type ModelPreset } from "@/lib/models";
 import styles from "./admin-panel.module.css";
@@ -89,19 +90,84 @@ function Members(props: Props) {
   const scope = Form.useWatch("scope", form) ?? "organization";
   const orgName = new Map(props.organizations.map((o) => [o.id, o.name]));
   const projectName = new Map(props.projects.map((p) => [p.id, `${orgName.get(p.organizationId)} / ${p.name}`]));
+  // On a phone each member is a card and the authorization form opens on demand, so the list stays in view while it is reviewed.
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [grantOpen, setGrantOpen] = useState(false);
+  // Each cell names its column for the phone card, where the header row is hidden.
+  const labelled = (title: string) => ({ onCell: () => ({ "data-label": title }) as React.HTMLAttributes<HTMLElement> });
+
+  const grantFormBody = (
+    <Form
+      className={styles.form}
+      form={form}
+      layout="inline"
+      size="small"
+      initialValues={{ scope: "organization", role: "editor" }}
+      onFinish={async (values) => {
+        const r = await act(addMembershipAction(values), t("已授權"));
+        if (r.ok) {
+          form.resetFields(["email", "scopeId"]);
+          setGrantOpen(false);
+        }
+      }}
+    >
+      <Form.Item name="email" className={styles.field} rules={[{ required: true, type: "email" }]}>
+        <Input aria-label={t("Google 帳號 email")} placeholder={t("Google 帳號 email")} />
+      </Form.Item>
+      <Form.Item name="scope">
+        <Radio.Group
+          options={[
+            { value: "organization", label: t("整個組織") },
+            { value: "project", label: t("單一專案") },
+          ]}
+          onChange={() => { form.setFieldValue("scopeId", undefined); form.setFieldValue("role", "editor"); }}
+        />
+      </Form.Item>
+      <Form.Item name="scopeId" className={styles.scope} rules={[{ required: true }]}>
+        <Select
+          aria-label={scope === "organization" ? t("選擇組織") : t("選擇專案")}
+          popupMatchSelectWidth={phone ? true : 480}
+          classNames={{ popup: { root: "admin-scope-dropdown" } }}
+          showSearch={{ optionFilterProp: "label" }}
+          placeholder={scope === "organization" ? t("選擇組織") : t("選擇專案")}
+          options={
+            scope === "organization"
+              ? props.organizations.map((o) => ({ value: o.id, label: o.name }))
+              : props.projects.map((p) => ({ value: p.id, label: projectName.get(p.id) }))
+          }
+        />
+      </Form.Item>
+      <Form.Item name="role">
+        <Radio.Group
+          optionType="button"
+          buttonStyle="solid"
+          options={[
+            { value: "editor", label: t("可編輯") },
+            { value: "viewer", label: t("只能檢視") },
+            // Managing is over a whole organization, so it is offered only with that scope.
+            ...(scope === "organization" ? [{ value: "manager", label: t("組織管理者") }] : []),
+          ]}
+        />
+      </Form.Item>
+      <Button type="primary" htmlType="submit">
+        {t("授權")}</Button>
+    </Form>
+  );
 
   return (
     <div className={styles.stack}>
       <Table
-        scroll={{ x: 720 }}
+        className={styles.membersTable}
+        scroll={phone ? undefined : { x: 720 }}
         rowKey="email"
         size="small"
         dataSource={props.users}
         pagination={false}
         columns={[
-          { title: t("帳號"), dataIndex: "email", render: (e: string, u) => <Space orientation="vertical" size={0}>{e}<Typography.Text type="secondary" style={{ fontSize: 12 }}>{u.name}</Typography.Text></Space> },
+          { title: t("帳號"), dataIndex: "email", ...labelled(""), render: (e: string, u) => <Space orientation="vertical" size={0}>{e}<Typography.Text type="secondary" style={{ fontSize: 12 }}>{u.name}</Typography.Text></Space> },
           {
             title: t("權限"),
+            ...labelled(t("權限")),
             // Memberships wrap onto new lines: a person with many would otherwise stretch the table far to the right.
             render: (_, u) => (
               <Space wrap size={[4, 6]} className={styles.memberships}>
@@ -125,73 +191,32 @@ function Members(props: Props) {
           },
           ...(props.isAdmin ? [{
             title: t("管理員"),
+            ...labelled(t("管理員")),
             width: 90,
             render: (_: unknown, u: Props["users"][number]) => (
               <Switch size="small" checked={u.isAdmin} disabled={u.email === props.me} onChange={(on) => act(setAdminAction(u.email, on))} />
             ),
           }] : []),
-          { title: t("最近登入"), width: 170, render: (_, u) => time(u.lastSeenAt, locale) },
-          ...(props.isAdmin ? [{ title: t("操作"), width: 80, render: (_: unknown, u: Props["users"][number]) => u.email === props.me ? null : (
+          { title: t("最近登入"), ...labelled(t("最近登入")), width: 170, render: (_, u) => time(u.lastSeenAt, locale) },
+          ...(props.isAdmin ? [{ title: t("操作"), ...labelled(""), width: 80, render: (_: unknown, u: Props["users"][number]) => u.email === props.me ? null : (
             <Popconfirm title={t("刪除 {0}？", [u.email])} description={t("此帳號的所有組織及專案權限也會移除；再次登入會重新建立帳號；環境設定中的管理員仍會自動取得管理員權限。")} okText={t("刪除")} cancelText={t("取消")} onConfirm={() => act(deleteUserAction(u.email), t("帳號已刪除"))}>
               <Button size="small" type="link" danger>{t("刪除")}</Button>
             </Popconfirm>
           ) }] : []),
         ]}
       />
-      <Card size="small" title={t("授權")} className={`${styles.card} ${styles.dockCard}`}>
-        <Form
-          className={styles.form}
-          form={form}
-          layout="inline"
-          size="small"
-          initialValues={{ scope: "organization", role: "editor" }}
-          onFinish={async (values) => {
-            const r = await act(addMembershipAction(values), t("已授權"));
-            if (r.ok) form.resetFields(["email", "scopeId"]);
-          }}
-        >
-          <Form.Item name="email" className={styles.field} rules={[{ required: true, type: "email" }]}>
-            <Input aria-label={t("Google 帳號 email")} placeholder={t("Google 帳號 email")} />
-          </Form.Item>
-          <Form.Item name="scope">
-            <Radio.Group
-              options={[
-                { value: "organization", label: t("整個組織") },
-                { value: "project", label: t("單一專案") },
-              ]}
-              onChange={() => { form.setFieldValue("scopeId", undefined); form.setFieldValue("role", "editor"); }}
-            />
-          </Form.Item>
-          <Form.Item name="scopeId" className={styles.scope} rules={[{ required: true }]}>
-            <Select
-              aria-label={scope === "organization" ? t("選擇組織") : t("選擇專案")}
-              popupMatchSelectWidth={480}
-              classNames={{ popup: { root: "admin-scope-dropdown" } }}
-              showSearch={{ optionFilterProp: "label" }}
-              placeholder={scope === "organization" ? t("選擇組織") : t("選擇專案")}
-              options={
-                scope === "organization"
-                  ? props.organizations.map((o) => ({ value: o.id, label: o.name }))
-                  : props.projects.map((p) => ({ value: p.id, label: projectName.get(p.id) }))
-              }
-            />
-          </Form.Item>
-          <Form.Item name="role">
-            <Radio.Group
-              optionType="button"
-              buttonStyle="solid"
-              options={[
-                { value: "editor", label: t("可編輯") },
-                { value: "viewer", label: t("只能檢視") },
-                // Managing is over a whole organization, so it is offered only with that scope.
-                ...(scope === "organization" ? [{ value: "manager", label: t("組織管理者") }] : []),
-              ]}
-            />
-          </Form.Item>
-          <Button type="primary" htmlType="submit">
-            {t("授權")}</Button>
-        </Form>
-      </Card>
+      {phone ? (
+        <>
+          <Button type="primary" size="large" block onClick={() => setGrantOpen(true)}>+ {t("授權")}</Button>
+          <Drawer title={t("授權")} placement="bottom" size="auto" open={grantOpen} onClose={() => setGrantOpen(false)}>
+            <div className={`${styles.page} ${styles.drawerForm}`}>{grantFormBody}</div>
+          </Drawer>
+        </>
+      ) : (
+        <Card size="small" title={t("授權")} className={`${styles.card} ${styles.dockCard}`}>
+          {grantFormBody}
+        </Card>
+      )}
     </div>
   );
 }

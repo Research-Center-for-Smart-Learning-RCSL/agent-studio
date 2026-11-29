@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Empty, Spin, Table, type TableColumnsType } from "antd";
 import { useI18n } from "@/lib/i18n-client";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { agentWhere, isRobotEndpoint, wallClock } from "@/lib/logs-format";
 import type { ConversationSummary } from "@/lib/logs-types";
 import { ConversationExport } from "./export-control";
@@ -18,6 +19,9 @@ import { conversationHref } from "./turn-card";
 export function ConversationList({ pane = false, selected = null }: { pane?: boolean; selected?: string | null }) {
   const { t } = useI18n();
   const router = useRouter();
+  // A phone gets the same one-cell rows as the side pane: the full table is far wider than the screen.
+  const phone = useMediaQuery(PHONE_QUERY);
+  const compact = pane || phone;
   const search = listSearchOf(useSearchParams());
   // Switching between records replaces the entry, so Back does not step through every conversation looked at.
   const replace = selected !== null;
@@ -45,7 +49,7 @@ export function ConversationList({ pane = false, selected = null }: { pane?: boo
     event.preventDefault();
     router.replace(hrefOf(list.items[next]), { scroll: false });
   };
-  const columns: TableColumnsType<ConversationSummary> = pane
+  const columns: TableColumnsType<ConversationSummary> = compact
     ? [{
       title: t("對話"),
       render: (_: unknown, row) => {
@@ -130,10 +134,10 @@ export function ConversationList({ pane = false, selected = null }: { pane?: boo
             rowKey="conversation"
             size="small"
             pagination={false}
-            showHeader={!pane}
+            showHeader={!compact}
             rowSelection={{ selectedRowKeys: checked, onChange: (keys) => setChecked(keys.map(String).slice(0, 200)) }}
             dataSource={list.items}
-            scroll={pane ? undefined : { x: "max-content" }}
+            scroll={compact ? undefined : { x: "max-content" }}
             rowClassName={(row) => [isRobotEndpoint(row.endpoint) ? styles.robotRow : "", row.conversation === selected ? styles.selectedRow : ""].filter(Boolean).join(" ")}
             onRow={(row) => rowOpen(hrefOf(row))}
             columns={columns}

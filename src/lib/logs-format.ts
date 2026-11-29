@@ -164,6 +164,11 @@ export function highlightParts(text: string, terms: string[]): { text: string; m
 export type ListFilters = { q: string; runtime: string; robot: string; prompt: string; bookmarked: string; since: string; until: string; status: string; kind: string };
 export const emptyFilters: ListFilters = { q: "", runtime: "", robot: "", prompt: "", bookmarked: "", since: "", until: "", status: "", kind: "" };
 
+/** How many of the filters that a phone keeps behind its Filters button are set; search and runtime stay in view. */
+export function hiddenFilterCount(filters: ListFilters): number {
+  return (["robot", "prompt", "bookmarked", "since", "until", "status", "kind"] as const).filter((key) => filters[key] !== "").length;
+}
+
 /** The runtime switch's chosen option for the value in the address; a value that names no runtime reads as all, as the query does. */
 export function runtimeChoice(value: string): "all" | "robot" | "web" {
   return value === "robot" || value === "web" ? value : "all";
