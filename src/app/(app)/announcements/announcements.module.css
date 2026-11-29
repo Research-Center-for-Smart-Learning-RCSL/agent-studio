@@ -1,0 +1,38 @@
+.page { display: grid; gap: 14px; max-width: 760px; min-width: 0; }
+
+.title { margin: 0; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.2; }
+
+.sync {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  background: #e9eff3;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+}
+
+.syncTitle { margin: 0; color: var(--studio-muted); font-size: 14px; }
+.syncTime { margin: 0; font-size: 18px; font-weight: 600; }
+.zone { color: var(--studio-muted); font-size: 13px; font-weight: 400; }
+.syncNote { margin: 0; color: var(--studio-muted); font-size: 13px; }
+
+.list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+
+.card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--studio-border);
+  border-radius: 10px;
+  box-shadow: var(--studio-shadow);
+}
+
+.cardTitle { margin: 0; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.meta { margin: 0; color: var(--studio-muted); font-size: 13px; }
+
+/* Plain text keeps the author's line breaks; long words and addresses wrap instead of widening the phone screen. */
+.body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+
+.empty { margin: 0; color: var(--studio-muted); }

@@ -14,6 +14,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { AgentSettings } from "@/lib/agent-settings";
+import type { LocalizedText } from "@/lib/announcements";
 
 export type { AgentSettings };
 
@@ -48,6 +49,8 @@ export const users = pgTable("users", {
   isAdmin: boolean("is_admin").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Announcements changed after this are unread; null until the person opens the announcements page. */
+  announcementsSeenAt: timestamp("announcements_seen_at", { withTimezone: true }),
 });
 
 export const memberships = pgTable(
@@ -147,6 +150,22 @@ export const auditEvents = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("audit_target_idx").on(t.targetType, t.targetId)],
+);
+
+/** Notices shown on the announcements page; administrators write them in the admin page, in as many languages as they like. */
+export const announcements = pgTable(
+  "announcements",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    title: jsonb("title").$type<LocalizedText>().notNull(),
+    body: jsonb("body").$type<LocalizedText>().notNull(),
+    /** Shown as a strip above every page until a viewer closes it; only the newest such announcement is shown. */
+    banner: boolean("banner").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("announcements_published_idx").on(t.publishedAt)],
 );
 
 /** Models offered in the editor's dropdown, in display order; administrators edit them in the admin page. */

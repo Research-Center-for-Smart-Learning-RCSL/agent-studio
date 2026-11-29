@@ -156,3 +156,23 @@
   }
 }
 
+.announcements { max-width: 720px; }
+
+.announcementList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.announcementRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--studio-border);
+  border-radius: 8px;
+}
+
+.announcementText { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.announcementText strong { overflow-wrap: anywhere; }
+.announcementMeta { color: var(--studio-muted); font-size: 13px; }
+.bannerSwitch { display: flex; align-items: center; gap: 10px; }

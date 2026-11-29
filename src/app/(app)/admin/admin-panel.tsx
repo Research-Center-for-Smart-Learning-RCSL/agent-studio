@@ -11,6 +11,7 @@ import type { SecretGrant } from "@/db/schema";
 import { maxModelPresets, type ModelPreset } from "@/lib/models";
 import styles from "./admin-panel.module.css";
 import { DirectoryRobot } from "../directory-robot";
+import { AnnouncementsTab, type AdminAnnouncement } from "./announcements-tab";
 import { RequestLogsTab } from "./request-logs-tab";
 import {
   addMembershipAction,
@@ -39,6 +40,7 @@ type Props = {
   mcpWithoutSecret: { id: string; name: string; servers: string[] }[];
   unapprovedReferences: { id: string; name: string; projectId: string; serverUrl: string | null; field: string; secret: string }[];
   modelPresets: ModelPreset[];
+  announcements: AdminAnnouncement[];
 };
 
 const time = (value: string | null, locale: string) => (value ? formatTaipei(value, locale) : "-");
@@ -58,6 +60,7 @@ export function AdminPanel(props: Props) {
         items={[
           { key: "members", label: t("成員與權限"), children: <Members {...props} /> },
           { key: "secrets", label: t("憑證"), children: <Secrets {...props} /> },
+          ...(props.isAdmin ? [{ key: "announcements", label: t("公告"), children: <Announcements {...props} /> }] : []),
           ...(props.isAdmin ? [{ key: "models", label: t("模型"), children: <ModelPresets key={JSON.stringify(props.modelPresets)} {...props} /> }] : []),
           ...(props.isAdmin ? [{ key: "sync", label: t("RCSL 同步"), children: <Sync {...props} /> }] : []),
           { key: "audit", label: t("操作紀錄"), children: <Audit {...props} /> },
@@ -81,6 +84,10 @@ function useAction() {
     }
     return r;
   };
+}
+
+function Announcements(props: Props) {
+  return <AnnouncementsTab announcements={props.announcements} act={useAction()} />;
 }
 
 function Members(props: Props) {
