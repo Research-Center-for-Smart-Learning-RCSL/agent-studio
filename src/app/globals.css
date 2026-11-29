@@ -101,6 +101,30 @@ a {
   margin-inline-start: auto;
 }
 
+.studio-announcement-link {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--studio-muted);
+  font-size: 18px;
+}
+.studio-announcement-link:hover { background: #f1f4f6; color: var(--studio-ink); }
+.studio-announcement-link-dot {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #d64545;
+}
+
 .studio-button {
   border-radius: 8px;
   padding: 8px 11px;
@@ -1040,4 +1064,5 @@ a {
 /* The phone drawer always shows labels, so a collapsed desktop rail's pinned dot goes back in line. */
 @media (max-width: 860px) {
   .studio-sidebar.is-collapsed .studio-nav-dot { position: static; margin-inline-start: auto; }
+  .studio-announcement-link { width: 44px; height: 44px; }
 }
