@@ -84,6 +84,7 @@ export function TurnList({ pane = false, selected = null }: { pane?: boolean; se
           pagination={false}
           dataSource={list.items}
           scroll={{ x: "max-content" }}
+          rowClassName={(turn) => turn.endpoint === "robot" ? styles.robotRow : ""}
           onRow={(turn) => rowOpen(hrefOf(turn) ?? null)}
           columns={columns}
         />
@@ -92,7 +93,7 @@ export function TurnList({ pane = false, selected = null }: { pane?: boolean; se
         const href = hrefOf(turn);
         const text = turn.input_text ?? turn.output_text ?? "";
         return (
-          <div key={turn.id} onClick={rowOpen(href ?? null).onClick} className={`${styles.paneRow} ${styles.turnRow}${turn.id === openTurn && turn.conversation === selected ? ` ${styles.selectedRow}` : ""}`}>
+          <div key={turn.id} onClick={rowOpen(href ?? null).onClick} className={`${styles.paneRow} ${styles.turnRow}${turn.endpoint === "robot" ? ` ${styles.robotMark}` : ""}${turn.id === openTurn && turn.conversation === selected ? ` ${styles.selectedRow}` : ""}`}>
             <div className={styles.paneHead}>
               {href ? <Link href={href} replace={replace} scroll={false}>{wallClock(turn.started_at)}</Link> : <time dateTime={turn.started_at}>{wallClock(turn.started_at)}</time>}
               <StatusTag status={turn.status} />

@@ -134,7 +134,7 @@ export function ConversationList({ pane = false, selected = null }: { pane?: boo
             rowSelection={{ selectedRowKeys: checked, onChange: (keys) => setChecked(keys.map(String).slice(0, 200)) }}
             dataSource={list.items}
             scroll={pane ? undefined : { x: "max-content" }}
-            rowClassName={(row) => row.conversation === selected ? styles.selectedRow : ""}
+            rowClassName={(row) => [row.endpoint === "robot" ? styles.robotRow : "", row.conversation === selected ? styles.selectedRow : ""].filter(Boolean).join(" ")}
             onRow={(row) => rowOpen(hrefOf(row))}
             columns={columns}
           />

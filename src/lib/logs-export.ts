@@ -74,7 +74,7 @@ export function describeFilter(filter: Record<string, unknown>, t: Translate, ro
     since: t("起"), until: t("迄"), kind: t("語音種類"),
   };
   const statuses: Record<string, string> = { ok: t("成功"), failed: t("失敗"), no_response: t("無回應") };
-  const runtimes: Record<string, string> = { robot: t("機器人"), web: t("網頁") };
+  const runtimes: Record<string, string> = { robot: t("實體機器人"), web: t("網頁") };
   return Object.entries(filter)
     // The caller's own scope is applied by the server and is not something the person chose.
     .filter(([k, v]) => k !== "scope" && v !== undefined && v !== null && v !== "" && v !== false)

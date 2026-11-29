@@ -194,6 +194,15 @@
   cursor: pointer;
 }
 
+/* A physical robot's rows carry a light blue tint, so they stand apart from web rows at a glance. */
+.robotRow > td {
+  background: #f0f6fc;
+}
+
+.turnRow.robotMark {
+  background: #f0f6fc;
+}
+
 .clickRow:hover > td {
   background: #eef3f6 !important;
 }
