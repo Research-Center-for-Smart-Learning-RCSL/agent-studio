@@ -119,6 +119,7 @@ export function FilterBar({ filters, set, reset, bad, showStatus = false, showKi
       <div className={styles.filters} role="search">
         <CommitInput className={styles.search} allowClear value={filters.q} placeholder={searchPlaceholder} aria-label={t("搜尋")} onCommit={(q) => set({ q })} />
         <Segmented
+          className={styles.runtimeSwitch}
           aria-label={t("執行環境")}
           value={filters.runtime || "all"}
           onChange={(runtime) => set({ runtime: runtime === "all" ? "" : String(runtime) })}
