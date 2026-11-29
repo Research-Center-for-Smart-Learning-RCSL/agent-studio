@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AppstoreOutlined, FileSearchOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, SettingOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, CloseOutlined, FileSearchOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, SettingOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { SidebarRobots } from "./sidebar-robots";
 
@@ -24,12 +24,32 @@ function activeKey(pathname: string): SidebarKey | undefined {
 }
 
 const storageKey = "agent-studio:sidebar-collapsed";
+/** Below this width the sidebar is a drawer over the page (the same breakpoint as the CSS). */
+const PHONE_QUERY = "(max-width: 860px)";
+
+function usePhone() {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(PHONE_QUERY);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
+const focusable = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
 export function AppSidebar({ items }: { items: { key: SidebarKey; label: string }[] }) {
   const { t } = useI18n();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
+  const phone = usePhone();
+  const drawer = phone && open;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const current = activeKey(pathname);
 
   useEffect(() => {
@@ -44,6 +64,39 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string 
     queueMicrotask(() => setOpen(false));
   }, [pathname]);
 
+  // While the drawer is open the page behind it cannot be reached by keyboard or screen reader; it also leaves the tab order
+  // while closed, so Tab does not walk into links that are off screen.
+  useEffect(() => {
+    const body = document.querySelector(".studio-body");
+    if (!drawer) return;
+    body?.setAttribute("inert", "");
+    panel.current?.querySelector<HTMLElement>(".studio-drawer-close")?.focus();
+    return () => body?.removeAttribute("inert");
+  }, [drawer]);
+
+  const wasDrawer = useRef(false);
+  useEffect(() => {
+    // Focus goes back to the button that opened the menu, whichever way it was dismissed.
+    if (wasDrawer.current && !drawer) trigger.current?.focus();
+    wasDrawer.current = drawer;
+  }, [drawer]);
+
+  function onDrawerKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!drawer) return;
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const items = [...(panel.current?.querySelectorAll<HTMLElement>(focusable) ?? [])].filter((el) => el.offsetParent !== null);
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  }
+
   function toggleCollapsed() {
     const next = !collapsed;
     setCollapsed(next);
@@ -53,22 +106,41 @@ export function AppSidebar({ items }: { items: { key: SidebarKey; label: string 
   return (
     <>
       <button
+        ref={trigger}
         type="button"
         className="studio-menu-button"
         aria-label={t("開啟選單")}
-        aria-expanded={open}
+        aria-expanded={drawer}
         aria-controls="studio-sidebar"
         onClick={() => setOpen(true)}
       >
         <MenuOutlined />
       </button>
       {open && <div className="studio-sidebar-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />}
-      <aside id="studio-sidebar" className={`studio-sidebar${collapsed ? " is-collapsed" : ""}${open ? " is-open" : ""}`}>
+      <aside
+        ref={panel}
+        id="studio-sidebar"
+        className={`studio-sidebar${collapsed ? " is-collapsed" : ""}${open ? " is-open" : ""}`}
+        // A closed drawer holds nothing the keyboard or a screen reader should reach; the desktop rail is always available.
+        inert={phone && !open}
+        role={drawer ? "dialog" : undefined}
+        aria-modal={drawer ? true : undefined}
+        aria-label={drawer ? t("主導覽") : undefined}
+        onKeyDown={onDrawerKeyDown}
+      >
         <div className="studio-sidebar-top">
           <Link href="/" className="studio-brand" title="RCSL Agent Studio">
             <span className="studio-mark" aria-hidden="true" />
             <span className="studio-brand-name">RCSL Agent Studio</span>
           </Link>
+          <button
+            type="button"
+            className="studio-drawer-close"
+            aria-label={t("關閉選單")}
+            onClick={() => setOpen(false)}
+          >
+            <CloseOutlined aria-hidden="true" />
+          </button>
           <button
             type="button"
             className="studio-collapse studio-collapse-top"

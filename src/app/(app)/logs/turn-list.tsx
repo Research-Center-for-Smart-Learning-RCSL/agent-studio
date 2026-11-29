@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Empty, Spin, Table, type TableColumnsType } from "antd";
 import { useI18n } from "@/lib/i18n-client";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { isRobotEndpoint, wallClock } from "@/lib/logs-format";
 import type { Turn } from "@/lib/logs-types";
 import { ListExport, useRobotLabel } from "./export-control";
@@ -18,6 +19,8 @@ import { conversationHref } from "./turn-card";
 export function TurnList({ pane = false, selected = null }: { pane?: boolean; selected?: string | null }) {
   const { t } = useI18n();
   const router = useRouter();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const compact = pane || phone;
   const params_ = useSearchParams();
   const search = listSearchOf(params_);
   const openTurn = params_.get("turn");
@@ -77,7 +80,7 @@ export function TurnList({ pane = false, selected = null }: { pane?: boolean; se
       {list.loading && !bad && <Spin />}
       {empty && !bad && <Empty description={t("沒有符合的回合")} />}
       {list.items.length > 0 && !pane && <ListExport filter={turnFilters} robotName={robotName} />}
-      {list.items.length > 0 && !pane && (
+      {list.items.length > 0 && !compact && (
         <Table<Turn>
           rowKey="id"
           size="small"
@@ -89,7 +92,7 @@ export function TurnList({ pane = false, selected = null }: { pane?: boolean; se
           columns={columns}
         />
       )}
-      {pane && list.items.map((turn) => {
+      {compact && list.items.map((turn) => {
         const href = hrefOf(turn);
         const text = turn.input_text ?? turn.output_text ?? "";
         return (

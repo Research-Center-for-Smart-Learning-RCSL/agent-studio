@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { leaveTarget } from "@/lib/leave-guard";
 import Editor from "@monaco-editor/react";
 import { CloudUploadOutlined, CopyOutlined, DiffOutlined, ExclamationCircleOutlined, FileTextOutlined, FullscreenOutlined } from "@ant-design/icons";
 import { Alert, App, Button, Card, Col, Collapse, Dropdown, Form, Input, InputNumber, Modal, Popconfirm, Popover, Row, Select, Space, Switch, Tabs, Tag, Typography } from "antd";
@@ -89,6 +90,10 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
   }, [props.selected]);
   const [draft, setDraft] = useState<Draft>(() => structuredClone(base));
   const [note, setNote] = useState("");
+  // On a phone the note is behind a button, which keeps the save bar to one row of controls.
+  const [noteOpen, setNoteOpen] = useState(false);
+  // The in-app link a click was about to follow while the draft is unsaved.
+  const [leaving, setLeaving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [instructionsFullscreen, setInstructionsFullscreen] = useState(false);
   const [activeTab, setActiveTab] = useState("instructions");
@@ -162,9 +167,34 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  // A link to another page would drop the draft, so it asks first; reload and close are covered by beforeunload above.
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = (event: MouseEvent) => {
+      const anchor = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.closest(".ant-modal-root")) return;
+      const to = leaveTarget({
+        href: anchor.getAttribute("href"),
+        target: anchor.getAttribute("target"),
+        download: anchor.hasAttribute("download"),
+        button: event.button,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+      }, window.location);
+      if (!to) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaving(to);
+    };
+    document.addEventListener("click", guard, true);
+    return () => document.removeEventListener("click", guard, true);
+  }, [dirty]);
+
   const latest = props.versions[0]?.version;
   const viewingOld = !readOnly && props.selected && latest !== undefined && props.selected.version !== latest;
-  async function save(publish: boolean) {
+  async function save(publish: boolean, leaveTo?: string) {
     setBusy(true);
     const result = await saveVersionAction(props.agent.id, { ...draft, note }, publish);
     setBusy(false);
@@ -174,17 +204,19 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
     }
     message.success(publish ? t("已儲存並發布 v{0}", [result.data]) : t("已儲存 v{0}", [result.data]));
     setNote("");
-    router.push(`/agents/${props.agent.id}?v=${result.data}`);
+    setLeaving(null);
+    router.push(leaveTo ?? `/agents/${props.agent.id}?v=${result.data}`);
     router.refresh();
   }
 
   const saveBar = !readOnly && dirty && !instructionsFullscreen && portalReady ? createPortal(
-    <Card ref={saveBarRef} className={`editor-save-bar${dirty ? " is-dirty" : ""}`} size="small">
+    <Card ref={saveBarRef} className={`editor-save-bar${dirty ? " is-dirty" : ""}${noteOpen || note ? " is-note-open" : ""}`} size="small">
       <div className="editor-save-status"><Typography.Text strong type="warning" role="status">● {t("有未儲存的修改")}</Typography.Text></div>
       <div className="editor-save-controls">
         <Input aria-label={t("版本備註（選填）")} placeholder={t("版本備註（選填）")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         <Button size="small" loading={busy} disabled={!draft.model.trim()} onClick={() => save(false)}>{t("儲存為新版本")}</Button>
         <Button size="small" type="primary" loading={busy} disabled={!draft.model.trim()} onClick={() => save(true)}>{t("儲存並發布")}</Button>
+        <Button size="small" type="link" className="editor-save-note-toggle" aria-expanded={noteOpen || Boolean(note)} onClick={() => setNoteOpen((open) => !open)}>{t("備註")}</Button>
         <Button size="small" type="link" onClick={() => { setDraft(structuredClone(base)); setResetCount((n) => n + 1); }}>{t("還原")}</Button>
       </div>
     </Card>,
@@ -209,6 +241,7 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
           copyProjects={props.copyProjects}
           version={props.selected?.version}
           dirty={dirty}
+          versionCount={props.versions.length}
         />
         {readOnly && <Alert style={{ marginBottom: 16 }} type="info" title={t("你對這個專案只有檢視權限。")} />}
         {viewingOld && (
@@ -272,6 +305,20 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
         </Card>
       </Col>
       {saveBar}
+      <Modal
+        open={leaving !== null}
+        title={t("放棄未儲存的修改？")}
+        onCancel={() => setLeaving(null)}
+        footer={(
+          <div className="editor-leave-actions">
+            <Button onClick={() => setLeaving(null)}>{t("繼續編輯")}</Button>
+            <Button danger disabled={busy} onClick={() => { const to = leaving; setLeaving(null); if (to) router.push(to); }}>{t("放棄並離開")}</Button>
+            <Button type="primary" loading={busy} disabled={!draft.model.trim()} onClick={() => leaving && save(false, leaving)}>{t("儲存為新版本並離開")}</Button>
+          </div>
+        )}
+      >
+        {t("你有未儲存的修改，離開這一頁會捨棄它們。")}
+      </Modal>
       <Col xs={24} lg={7} className="agent-editor-version-col">
         <div ref={versionPanelRef}>
         <VersionList
@@ -291,6 +338,7 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
 function Header(props: Pick<Parameters<typeof AgentEditor>[0], "agent" | "canEdit" | "userEmail" | "logsEnabled" | "usageSlot" | "copyProjects"> & {
   version: number | undefined;
   dirty: boolean;
+  versionCount: number;
 }) {
   const { t, error } = useI18n();
   const router = useRouter();
@@ -364,6 +412,10 @@ function Header(props: Pick<Parameters<typeof AgentEditor>[0], "agent" | "canEdi
             {t("查看此 Agent 的 Logs")} <span aria-hidden="true">›</span>
           </Link>
         )}
+        {/* On a phone the version history sits below the settings; this takes the reader there. */}
+        <a className="agent-versions-link" href="#version-history">
+          {t("版本")} ({props.versionCount}) <span aria-hidden="true">↓</span>
+        </a>
       </Space>
       {props.usageSlot}
       {props.agent.description && <Typography.Paragraph style={{ marginTop: 8 }}>{props.agent.description}</Typography.Paragraph>}
@@ -1075,7 +1127,7 @@ function VersionList(props: {
   const router = useRouter();
   const { message } = App.useApp();
   return (
-    <Card className="version-history-card" title={<Space size={8}><span>{t("版本")}</span><Tag className="version-history-count">{props.versions.length}</Tag></Space>} size="small">
+    <Card id="version-history" className="version-history-card" title={<Space size={8}><span>{t("版本")}</span><Tag className="version-history-count">{props.versions.length}</Tag></Space>} size="small">
       <div className="version-history-list">
         {props.versions.map((v) => (
           <div key={v.version} className={`version-history-item${v.version === props.selected ? " is-selected" : ""}`}>

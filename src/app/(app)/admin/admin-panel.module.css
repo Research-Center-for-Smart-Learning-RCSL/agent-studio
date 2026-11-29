@@ -85,10 +85,20 @@
 .sync p { margin: 0; }
 
 @media (max-width: 640px) {
+  /* The title takes a row and the tabs the next one, instead of squeezing every label into a narrow column. */
+  .page :global(.ant-tabs-nav) { flex-wrap: wrap; }
+  .page :global(.ant-tabs-nav-wrap) { order: 3; flex: 1 1 100%; }
+  .page :global(.ant-tabs-extra-content):last-child { display: none; }
+  .page :global(.ant-tabs-tab) { white-space: nowrap; min-height: 44px; }
+
   .page .form :global(.ant-form-item).field,
   .page .form :global(.ant-form-item).scope {
     flex-basis: 100%;
   }
+
+  /* The submit button gets its own full row, clear of the floating music button at the bottom right. */
+  .page .form > :global(.ant-btn) { flex: 1 1 100%; min-height: 44px; }
+  .drawerForm .form { padding-block-end: 56px; }
 
   .page .form :global(.ant-input),
   .page .form :global(.ant-input-affix-wrapper),
@@ -110,3 +120,39 @@
 
 .memberships { max-width: 640px; }
 .memberships :global(.ant-tag) { margin-inline-end: 0; white-space: normal; overflow-wrap: anywhere; }
+
+/* On a phone each member is a card: account, permissions, then the admin switch, last sign-in and actions, each under its label. */
+@media (max-width: 640px) {
+  .membersTable :global(.ant-table-thead),
+  .membersTable colgroup { display: none; }
+
+  .membersTable :global(.ant-table-content) > table,
+  .membersTable :global(.ant-table-tbody) {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .membersTable :global(.ant-table-tbody) > tr:global(.ant-table-row) {
+    display: grid;
+    gap: 6px;
+    padding: 10px 4px;
+    border-block-end: 1px solid var(--studio-border);
+  }
+
+  .membersTable :global(.ant-table-tbody) > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .membersTable td[data-label]:not([data-label=""])::before {
+    display: block;
+    color: var(--studio-muted);
+    font-size: 12px;
+    content: attr(data-label);
+  }
+}
+

@@ -2,9 +2,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Checkbox, Input, Segmented, Select } from "antd";
-import { GlobalOutlined, RobotOutlined } from "@ant-design/icons";
+import { FilterOutlined, GlobalOutlined, RobotOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
-import { badRange, emptyFilters, filterParams, runtimeChoice, runtimePatch, type ListFilters } from "@/lib/logs-format";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
+import { badRange, emptyFilters, filterParams, hiddenFilterCount, runtimeChoice, runtimePatch, type ListFilters } from "@/lib/logs-format";
 import { useLogsResource } from "./logs-client";
 import { SearchSyntaxHelp } from "./logs-ui";
 import styles from "./logs.module.css";
@@ -74,6 +75,7 @@ type AgentOption = { prompt_id: string; org: string; project: string; name: stri
 /** Agents are picked by name; an id that is not among the listed agents is still matched by the id. */
 function AgentSelect({ value, onChange }: { value: string; onChange: (prompt: string) => void }) {
   const { t } = useI18n();
+  const phone = useMediaQuery(PHONE_QUERY);
   const agents = useLogsResource<AgentOption[]>("/v1/agents");
   const options = (agents.data ?? []).map((agent) => ({
     value: agent.prompt_id,
@@ -92,7 +94,8 @@ function AgentSelect({ value, onChange }: { value: string; onChange: (prompt: st
       value={value || undefined}
       onChange={(prompt) => onChange(prompt ?? "")}
       options={value && !known ? [{ value, label: value, where: "" }, ...options] : options}
-      popupMatchSelectWidth={440}
+      // The menu is as wide as its field on a phone, so it cannot reach past the screen.
+      popupMatchSelectWidth={phone ? true : 440}
       optionRender={(option) => (
         <span>{option.label}{option.data.where && <span className={styles.sub}>{option.data.where}</span>}</span>
       )}
@@ -114,6 +117,42 @@ export function FilterBar({ filters, set, reset, bad, showStatus = false, showKi
 }) {
   const { t } = useI18n();
   const active = keys.some((key) => filters[key] !== "");
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const hidden = hiddenFilterCount(filters);
+  // On a phone the secondary filters wait behind one button; they open by themselves when one is set, so it is never a hidden condition.
+  const showMore = !phone || moreOpen;
+  const more = (
+    <>
+      {showKind && (
+        <Select
+          style={{ width: 150 }}
+          allowClear
+          placeholder={t("語音種類")}
+          aria-label={t("語音種類")}
+          value={filters.kind || undefined}
+          onChange={(kind) => set({ kind: kind ?? "" })}
+          options={[{ value: "stt", label: t("語音轉文字") }, { value: "tts", label: t("文字轉語音") }]}
+        />
+      )}
+      {showStatus && (
+        <Select
+          style={{ width: 130 }}
+          allowClear
+          placeholder={t("狀態")}
+          aria-label={t("狀態")}
+          value={filters.status || undefined}
+          onChange={(status) => set({ status: status ?? "" })}
+          options={[{ value: "ok", label: t("成功") }, { value: "failed", label: t("失敗") }, { value: "no_response", label: t("無回應") }]}
+        />
+      )}
+      <AgentSelect value={filters.prompt} onChange={(prompt) => set({ prompt })} />
+      <RobotSelect value={filters.robot} onChange={(robot) => set({ robot })} />
+      <Input style={{ width: 150 }} type="date" value={filters.since} aria-label={t("起日")} onChange={(e) => set({ since: e.target.value })} />
+      <Input style={{ width: 150 }} type="date" value={filters.until} aria-label={t("迄日")} onChange={(e) => set({ until: e.target.value })} />
+      <Checkbox checked={filters.bookmarked === "1"} onChange={(e) => set({ bookmarked: e.target.checked ? "1" : "" })}>{t("只看書籤")}</Checkbox>
+    </>
+  );
   return (
     <div>
       <div className={styles.filters} role="search">
@@ -129,31 +168,17 @@ export function FilterBar({ filters, set, reset, bad, showStatus = false, showKi
             { value: "web", label: <span><GlobalOutlined /> {t("網頁")}</span> },
           ]}
         />
-        {showKind && (
-          <Select
-            style={{ width: 150 }}
-            allowClear
-            placeholder={t("語音種類")}
-            value={filters.kind || undefined}
-            onChange={(kind) => set({ kind: kind ?? "" })}
-            options={[{ value: "stt", label: t("語音轉文字") }, { value: "tts", label: t("文字轉語音") }]}
-          />
+        {phone && (
+          <Button
+            className={styles.filtersToggle}
+            icon={<FilterOutlined />}
+            aria-expanded={showMore}
+            onClick={() => setMoreOpen((open) => !open)}
+          >
+            {t("篩選")}{hidden > 0 ? ` (${hidden})` : ""}
+          </Button>
         )}
-        {showStatus && (
-          <Select
-            style={{ width: 130 }}
-            allowClear
-            placeholder={t("狀態")}
-            value={filters.status || undefined}
-            onChange={(status) => set({ status: status ?? "" })}
-            options={[{ value: "ok", label: t("成功") }, { value: "failed", label: t("失敗") }, { value: "no_response", label: t("無回應") }]}
-          />
-        )}
-        <AgentSelect value={filters.prompt} onChange={(prompt) => set({ prompt })} />
-        <RobotSelect value={filters.robot} onChange={(robot) => set({ robot })} />
-        <Input style={{ width: 150 }} type="date" value={filters.since} aria-label={t("起日")} onChange={(e) => set({ since: e.target.value })} />
-        <Input style={{ width: 150 }} type="date" value={filters.until} aria-label={t("迄日")} onChange={(e) => set({ until: e.target.value })} />
-        <Checkbox checked={filters.bookmarked === "1"} onChange={(e) => set({ bookmarked: e.target.checked ? "1" : "" })}>{t("只看書籤")}</Checkbox>
+        {phone ? (showMore || hidden > 0) && <div className={styles.filtersMore}>{more}</div> : more}
         {active && <Button type="link" onClick={reset}>{t("清除條件")}</Button>}
       </div>
       {bad && <Alert style={{ marginBlockStart: 8 }} type="warning" showIcon title={t("起日晚於迄日，不會有任何結果")} />}

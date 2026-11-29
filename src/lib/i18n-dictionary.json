@@ -601,7 +601,16 @@
     "耗時 (ms)": "Duration (ms)",
     "原因": "Reason",
     "此範圍共 {0} 筆": "{0} entries in this range",
-    "此範圍錯誤 {0}": "{0} errors in this range"
+    "此範圍錯誤 {0}": "{0} errors in this range",
+    "關閉選單": "Close menu",
+    "備註": "Note",
+    "繼續編輯": "Keep editing",
+    "放棄並離開": "Discard and leave",
+    "儲存為新版本並離開": "Save as new version and leave",
+    "你有未儲存的修改，離開這一頁會捨棄它們。": "You have unsaved changes. Leaving this page discards them.",
+    "起始版本": "From version",
+    "目標版本": "To version",
+    "篩選": "Filters"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1205,6 +1214,15 @@
     "耗時 (ms)": "Czas (ms)",
     "原因": "Powód",
     "此範圍共 {0} 筆": "Wpisów w tym zakresie: {0}",
-    "此範圍錯誤 {0}": "Błędów w tym zakresie: {0}"
+    "此範圍錯誤 {0}": "Błędów w tym zakresie: {0}",
+    "關閉選單": "Zamknij menu",
+    "備註": "Notatka",
+    "繼續編輯": "Kontynuuj edycję",
+    "放棄並離開": "Odrzuć i wyjdź",
+    "儲存為新版本並離開": "Zapisz jako nową wersję i wyjdź",
+    "你有未儲存的修改，離開這一頁會捨棄它們。": "Masz niezapisane zmiany. Wyjście z tej strony je odrzuci.",
+    "起始版本": "Z wersji",
+    "目標版本": "Do wersji",
+    "篩選": "Filtry"
   }
 }

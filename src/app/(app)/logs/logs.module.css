@@ -535,6 +535,23 @@
 .splitOn .splitDetail .backLink { display: none; }
 .splitOn .splitList > .panePage:focus { outline: none; }
 .panePage { padding: 8px; }
+.filtersToggle, .filtersMore { display: none; }
+@media (max-width: 640px) {
+  /* The title takes a row, the section tabs the next one, and the mascot steps aside. */
+  .topbar > :global(.ant-tabs) { flex: 1 1 100%; }
+  .topbar > :last-child { display: none; }
+  .topbar :global(.ant-tabs-tab) { min-height: 44px; white-space: nowrap; }
+}
+/* Phone: search and the runtime switch stay in view; the other filters open under one Filters button. */
+@media (max-width: 640px) {
+  .filters .search { flex: 1 1 100%; min-width: 0; max-width: none; }
+  .filters .runtimeSwitch { flex: 1 1 100%; }
+  .filters .runtimeSwitch :global(.ant-segmented-item-label) { min-height: 40px; display: flex; align-items: center; justify-content: center; }
+  .filtersToggle { display: inline-flex; min-height: 44px; }
+  .filtersMore { display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+  .filtersMore > :global(.ant-select), .filtersMore > :global(.ant-input) { width: 100% !important; }
+  .filters :global(.ant-btn-link) { min-height: 44px; }
+}
 .paneFilters :global(.ant-select), .paneFilters input[type="date"] { max-width: 100%; }
 .paneFilters .search { flex: 1 1 100%; max-width: none; min-width: 0; }
 /* Beside a record the filters share rows instead of each taking a line. */
