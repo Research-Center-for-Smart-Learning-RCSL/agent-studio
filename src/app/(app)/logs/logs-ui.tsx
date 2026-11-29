@@ -3,6 +3,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Tag } from "antd";
+import { GlobalOutlined, RobotOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import {
   SAFE_IMAGE_TYPES, attachmentUrl, bareType, byteSize, entriesOf, hasMedia, highlightParts, imageOf, inlineImageSrc, isHttpUrl,
@@ -96,7 +97,9 @@ export function RuntimeTag({ endpoint, robotSerial, robotName }: { endpoint: str
   const who = robotName ?? robotSerial;
   return (
     <span>
-      <Tag color={robot ? "blue" : "default"} variant="filled">{robot ? t("機器人") : t("網頁")}</Tag>
+      <Tag color={robot ? "blue" : "purple"} variant="filled" icon={robot ? <RobotOutlined /> : <GlobalOutlined />}>
+        {robot ? t("實體機器人") : t("網頁")}
+      </Tag>
       {who && !who.startsWith("temp-") && <span className={styles.muted} title={robotSerial ?? undefined}>{who}</span>}
     </span>
   );

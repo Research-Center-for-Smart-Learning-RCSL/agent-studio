@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Alert, Button, Checkbox, Input, Select } from "antd";
+import { Alert, Button, Checkbox, Input, Segmented, Select } from "antd";
+import { GlobalOutlined, RobotOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { badRange, emptyFilters, filterParams, type ListFilters } from "@/lib/logs-format";
 import { useLogsResource } from "./logs-client";
@@ -117,13 +118,15 @@ export function FilterBar({ filters, set, reset, bad, showStatus = false, showKi
     <div>
       <div className={styles.filters} role="search">
         <CommitInput className={styles.search} allowClear value={filters.q} placeholder={searchPlaceholder} aria-label={t("搜尋")} onCommit={(q) => set({ q })} />
-        <Select
-          style={{ width: 130 }}
-          allowClear
-          placeholder={t("執行環境")}
-          value={filters.runtime || undefined}
-          onChange={(runtime) => set({ runtime: runtime ?? "" })}
-          options={[{ value: "robot", label: t("機器人") }, { value: "web", label: t("網頁") }]}
+        <Segmented
+          aria-label={t("執行環境")}
+          value={filters.runtime || "all"}
+          onChange={(runtime) => set({ runtime: runtime === "all" ? "" : String(runtime) })}
+          options={[
+            { value: "all", label: t("全部") },
+            { value: "robot", label: <span><RobotOutlined /> {t("實體機器人")}</span> },
+            { value: "web", label: <span><GlobalOutlined /> {t("網頁")}</span> },
+          ]}
         />
         {showKind && (
           <Select

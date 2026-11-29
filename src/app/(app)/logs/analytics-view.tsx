@@ -120,7 +120,7 @@ export function AnalyticsView() {
             dataSource={summary.data.by_runtime}
             scroll={{ x: "max-content" }}
             columns={[
-              { title: t("執行環境"), dataIndex: "runtime", render: (v: string) => v === "robot" ? t("機器人") : t("網頁") },
+              { title: t("執行環境"), dataIndex: "runtime", render: (v: string) => v === "robot" ? t("實體機器人") : t("網頁") },
               { title: t("回合"), dataIndex: "turns", render: num },
               { title: t("對話"), dataIndex: "conversations", render: num },
               { title: t("機器人"), dataIndex: "robots", render: num },
