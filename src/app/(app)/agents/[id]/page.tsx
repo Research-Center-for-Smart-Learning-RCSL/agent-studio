@@ -36,7 +36,7 @@ export default async function AgentPage(props: PageProps<"/agents/[id]">) {
           or t->>'type' not in ('code_interpreter', 'shell', 'file_search'))
     ) x order by key, updated_at desc`);
 
-  const presetRows = await db.select({ model: modelPresets.model, costly: modelPresets.costly, limits: modelPresets.limits }).from(modelPresets).orderBy(asc(modelPresets.position));
+  const presetRows = await db.select({ model: modelPresets.model, costly: modelPresets.costly, limits: modelPresets.limits, price: modelPresets.price }).from(modelPresets).orderBy(asc(modelPresets.position));
 
   const canEdit = can(user, found.agent.projectId, "editor");
   const editableProjectIds = [...user.projectRoles.keys()].filter((projectId) => can(user, projectId, "editor"));

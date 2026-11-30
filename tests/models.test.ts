@@ -31,9 +31,15 @@ describe("model presets", () => {
 describe("parseModelPresets", () => {
   it("trims ids and keeps order and flags", () => {
     expect(parseModelPresets([{ model: " a ", costly: true }, { model: "b", costly: false }])).toEqual([
-      { model: "a", costly: true, limits: null },
-      { model: "b", costly: false, limits: null },
+      { model: "a", costly: true, limits: null, price: null },
+      { model: "b", costly: false, limits: null, price: null },
     ]);
+  });
+
+  it("keeps a validated price and rejects a malformed one", () => {
+    const price = { input: 0.1, output: 0.5, as_of: "2026-11-30" };
+    expect(parseModelPresets([{ model: "a", costly: false, price }])[0].price).toEqual(price);
+    expect(() => parseModelPresets([{ model: "a", costly: false, price: { input: -1, output: 1, as_of: "2026-11-30" } }])).toThrow("價格格式不正確");
   });
 
   it("keeps validated limits and rejects malformed ones", () => {

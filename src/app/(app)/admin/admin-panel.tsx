@@ -5,11 +5,12 @@ import { formatTaipei } from "@/lib/format-time";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Drawer, Form, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Radio, Select, Space, Switch, Table, Tabs, Tag, Typography } from "antd";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import type { SecretGrant } from "@/db/schema";
 import { maxModelPresets, type ModelPreset } from "@/lib/models";
 import { parseModelLimits, type ModelLimits } from "@/lib/model-limits";
+import { formatPrice, type ModelPrice } from "@/lib/model-price";
 import styles from "./admin-panel.module.css";
 import { DirectoryRobot } from "../directory-robot";
 import { AnnouncementsTab, type AdminAnnouncement } from "./announcements-tab";
@@ -19,6 +20,7 @@ import {
   deleteSecretAction,
   deleteUserAction,
   removeMembershipAction,
+  fetchModelPricesAction,
   saveModelPresetsAction,
   setAdminAction,
   setSecretAction,
@@ -390,11 +392,40 @@ function Secrets(props: Props) {
 }
 
 function ModelPresets(props: Props) {
-  const { t } = useI18n();
+  const { t, error } = useI18n();
   const act = useAction();
   const [rows, setRows] = useState<ModelPreset[]>(props.modelPresets);
   const [busy, setBusy] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const { message } = App.useApp();
   const changed = JSON.stringify(rows) !== JSON.stringify(props.modelPresets);
+  // Fills the rows only; the administrator reviews them and saves, so a page that changed shape cannot overwrite prices.
+  const refreshPrices = async () => {
+    setFetching(true);
+    const result = await fetchModelPricesAction(rows.map((row) => row.model).filter(Boolean));
+    setFetching(false);
+    if (!result.ok || !result.data) {
+      message.error(error(result.ok ? "價格頁沒有回傳資料" : result.error));
+      return;
+    }
+    const { prices, missing, asOf } = result.data;
+    const lines: string[] = [];
+    setRows(
+      rows.map((row) => {
+        const found = prices[row.model];
+        if (!found) return row;
+        const same = row.price && row.price.input === found.input && row.price.output === found.output;
+        lines.push(`${row.model} ${formatPrice({ ...found, as_of: asOf })}${same ? ` (${t("未變")})` : ""}`);
+        return same ? row : { ...row, price: { ...found, as_of: asOf } };
+      }),
+    );
+    message.info(
+      [lines.length ? t("已讀取價格，確認後請按「儲存」：{0}", [lines.join("；")]) : t("價格頁沒有符合的模型"), missing.length ? t("找不到價格：{0}", [missing.join("、")]) : ""]
+        .filter(Boolean)
+        .join(" "),
+      10,
+    );
+  };
   const update = (index: number, patch: Partial<ModelPreset>) => setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   const move = (index: number, by: number) => {
     const next = [...rows];
@@ -425,6 +456,7 @@ function ModelPresets(props: Props) {
             <Button size="small" disabled={index === rows.length - 1} onClick={() => move(index, 1)} aria-label={t("下移")}>↓</Button>
             <Button size="small" danger onClick={() => setRows(rows.filter((_, i) => i !== index))}>{t("刪除")}</Button>
           </Space>
+          <PriceField value={row.price} onChange={(price) => update(index, { price })} />
           <LimitsField value={row.limits} onChange={(limits) => update(index, { limits })} />
           </div>
         ))}
@@ -444,9 +476,37 @@ function ModelPresets(props: Props) {
             {t("儲存")}
           </Button>
           <Button disabled={!changed} onClick={() => setRows(props.modelPresets)}>{t("還原")}</Button>
+          <Button loading={fetching} disabled={rows.length === 0} onClick={refreshPrices}>{t("從 OpenAI 更新價格")}</Button>
         </Space>
       </Space>
     </div>
+  );
+}
+
+/** Standard short-context USD per million tokens; a half-filled pair is held here and only a complete one is saved. */
+function PriceField(props: { value: ModelPrice | null | undefined; onChange: (price: ModelPrice | null) => void }) {
+  const { t } = useI18n();
+  const [partial, setPartial] = useState<{ input: number | null; output: number | null } | null>(null);
+  const input = partial ? partial.input : (props.value?.input ?? null);
+  const output = partial ? partial.output : (props.value?.output ?? null);
+  const change = (next: { input: number | null; output: number | null }) => {
+    if (next.input !== null && next.output !== null) {
+      setPartial(null);
+      props.onChange({ input: next.input, output: next.output, as_of: new Date().toISOString().slice(0, 10) });
+    } else if (next.input === null && next.output === null) {
+      setPartial(null);
+      props.onChange(null);
+    } else {
+      setPartial(next);
+    }
+  };
+  return (
+    <Space size={4} wrap style={{ margin: "2px 0" }}>
+      <Typography.Text type="secondary">{t("價格（美元 / 百萬 tokens）")}</Typography.Text>
+      <InputNumber aria-label={t("輸入價格")} placeholder={t("輸入")} prefix="$" min={0} step={0.01} style={{ width: 110 }} value={input} onChange={(v) => change({ input: v, output })} />
+      <InputNumber aria-label={t("輸出價格")} placeholder={t("輸出")} prefix="$" min={0} step={0.01} style={{ width: 110 }} value={output} onChange={(v) => change({ input, output: v })} />
+      {partial ? <Typography.Text type="warning">{t("輸入與輸出都要填")}</Typography.Text> : props.value && <Typography.Text type="secondary">{t("更新於 {0}", [props.value.as_of])}</Typography.Text>}
+    </Space>
   );
 }
 

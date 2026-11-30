@@ -678,7 +678,20 @@
     "此模型只能填：{0}": "This model only accepts: {0}",
     "推理強度為 {0} 時可填 {1}；其他情況只能填：{2}": "Any value in {1} when the reasoning effort is {0}; otherwise only: {2}",
     "目前的值在此推理強度下不接受；請改填下方列出的值、清空，或把推理強度改為 {0}": "This value is not accepted at the current reasoning effort; enter one of the values listed below, clear it, or set the effort to {0}",
-    "最少 16": "Minimum 16"
+    "最少 16": "Minimum 16",
+    "價格（美元 / 百萬 tokens）": "Price (USD per million tokens)",
+    "輸入價格": "Input price",
+    "輸出價格": "Output price",
+    "輸入": "Input",
+    "輸出": "Output",
+    "輸入與輸出都要填": "Fill in both input and output",
+    "更新於 {0}": "Updated {0}",
+    "未變": "unchanged",
+    "已讀取價格，確認後請按「儲存」：{0}": "Prices read; review them and press Save: {0}",
+    "價格頁沒有符合的模型": "The pricing page lists none of these models",
+    "找不到價格：{0}": "No price found for: {0}",
+    "從 OpenAI 更新價格": "Update prices from OpenAI",
+    "查看各模型價格": "See prices for each model"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1359,6 +1372,19 @@
     "此模型只能填：{0}": "Ten model akceptuje tylko: {0}",
     "推理強度為 {0} 時可填 {1}；其他情況只能填：{2}": "Dowolna wartość z zakresu {1} przy sile rozumowania {0}; w pozostałych przypadkach tylko: {2}",
     "目前的值在此推理強度下不接受；請改填下方列出的值、清空，或把推理強度改為 {0}": "Ta wartość nie jest akceptowana przy bieżącej sile rozumowania; wpisz jedną z wartości poniżej, wyczyść ją lub ustaw siłę rozumowania na {0}",
-    "最少 16": "Minimum 16"
+    "最少 16": "Minimum 16",
+    "價格（美元 / 百萬 tokens）": "Cena (USD za milion tokenów)",
+    "輸入價格": "Cena wejścia",
+    "輸出價格": "Cena wyjścia",
+    "輸入": "Wejście",
+    "輸出": "Wyjście",
+    "輸入與輸出都要填": "Wypełnij wejście i wyjście",
+    "更新於 {0}": "Zaktualizowano {0}",
+    "未變": "bez zmian",
+    "已讀取價格，確認後請按「儲存」：{0}": "Odczytano ceny; sprawdź je i kliknij Zapisz: {0}",
+    "價格頁沒有符合的模型": "Strona z cennikiem nie zawiera żadnego z tych modeli",
+    "找不到價格：{0}": "Nie znaleziono ceny dla: {0}",
+    "從 OpenAI 更新價格": "Zaktualizuj ceny z OpenAI",
+    "查看各模型價格": "Zobacz ceny poszczególnych modeli"
   }
 }
