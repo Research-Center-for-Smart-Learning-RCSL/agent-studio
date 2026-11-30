@@ -16,9 +16,15 @@ describe("interpretCheck", () => {
       .toEqual({ state: "refused", message: "Unsupported parameter: 'top_p'" });
   });
 
-  it("still names the refusal when OpenAI gave no message, as for a rejected key", () => {
-    expect(interpretCheck(200, { ok: false, status: 401 })).toEqual({ state: "refused", message: "OpenAI answered 401." });
+  it("still names the refusal when OpenAI gave no message", () => {
     expect(interpretCheck(200, { ok: false, status: 400, param: "top_p" })).toEqual({ state: "refused", message: "OpenAI answered 400 (top_p)." });
+    expect(interpretCheck(200, { ok: false, status: 404 }).state).toBe("refused");
+  });
+
+  it("does not blame the settings for a rejected key, a limit or a provider outage", () => {
+    expect(interpretCheck(200, { ok: false, status: 401 })).toEqual({ state: "unavailable", message: "OpenAI answered 401." });
+    expect(interpretCheck(200, { ok: false, status: 429, message: "Rate limit reached" })).toEqual({ state: "unavailable", message: "Rate limit reached" });
+    expect(interpretCheck(200, { ok: false, status: 503 }).state).toBe("unavailable");
   });
 
   it("does not blame the settings when OpenAI could not be reached", () => {

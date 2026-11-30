@@ -71,6 +71,9 @@ describe("announcements page", () => {
     expect(html).not.toContain("javascript:");
     expect(html).not.toContain("<b ");
     expect(html).not.toContain("<img");
+    // Escaped, so a reader sees the characters instead of a working element or handler.
+    expect(html).toContain("&lt;b onclick=x&gt;");
+    expect(html).toMatch(/<a href="" target="_blank"[^>]*>點我<\/a>/);
   });
 
   it("opens only the newest announcement, folding the older ones", async () => {

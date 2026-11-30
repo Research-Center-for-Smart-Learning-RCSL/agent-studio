@@ -39,6 +39,10 @@ type Draft = {
   settings: AgentSettings;
 };
 
+const SETTINGS_WARNING_KEY = "studio.settingsWarning";
+/** Publishing waits this long for the check before moving on; a slow check must not hold the editor. */
+const SETTINGS_CHECK_WAIT_MS = 8000;
+
 const EMPTY: Draft = { model: "", instructions: [{ role: "developer", content: "" }], tools: [], settings: {} };
 
 function toolLabel(tool: Record<string, unknown>): string {
@@ -82,6 +86,14 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
   const { t, error } = useI18n();
   const router = useRouter();
   const { message, modal } = App.useApp();
+  useEffect(() => {
+    try {
+      const warning = sessionStorage.getItem(SETTINGS_WARNING_KEY);
+      if (!warning) return;
+      sessionStorage.removeItem(SETTINGS_WARNING_KEY);
+      message.warning(warning, 12);
+    } catch { /* storage can be unavailable */ }
+  }, [message]);
   const settingsCardRef = useRef<HTMLDivElement>(null);
   const versionPanelRef = useRef<HTMLDivElement>(null);
   const [instructionsHeight, setInstructionsHeight] = useState<number | null>(null);
@@ -205,11 +217,18 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
       return;
     }
     message.success(publish ? t("已儲存並發布 v{0}", [result.data]) : t("已儲存 v{0}", [result.data]));
-    // The version is already saved and published; a refusal is only worth a warning, never a rollback.
-    if (publish && props.canCheckSettings) {
-      void checkSettingsAction(props.agent.id, { model: draft.model, settings: draft.settings }).then((checked) => {
-        if (checked.ok && checked.data?.state === "refused") message.warning(t("已發布，但 OpenAI 拒絕了這組設定：{0}", [checked.data.message]), 12);
-      });
+    // The version is already saved and published; a refusal is only worth a warning, never a rollback. Publishing
+    // opens the new version, which remounts this editor and its message holder, so the warning waits for the new one.
+    if (publish && !leaveTo && props.canCheckSettings) {
+      setBusy(true);
+      const checked = await Promise.race([
+        checkSettingsAction(props.agent.id, { model: draft.model, settings: draft.settings }).catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), SETTINGS_CHECK_WAIT_MS)),
+      ]);
+      setBusy(false);
+      if (checked?.ok && checked.data?.state === "refused") {
+        try { sessionStorage.setItem(SETTINGS_WARNING_KEY, t("已發布，但 OpenAI 拒絕了這組設定：{0}", [checked.data.message])); } catch { /* the warning is a courtesy */ }
+      }
     }
     setNote("");
     setLeaving(null);
@@ -684,9 +703,13 @@ function ModelSettings(props: {
             onClick={async () => {
               setChecking(true);
               const key = settingsKey;
-              const result = await props.check!(props.model, s);
-              setVerdict({ key, result });
-              setChecking(false);
+              try {
+                setVerdict({ key, result: await props.check!(props.model, s) });
+              } catch {
+                setVerdict({ key, result: { state: "unavailable", message: "" } });
+              } finally {
+                setChecking(false);
+              }
             }}
           >{t("測試這組設定")}</Button>
           <Typography.Text type="secondary" style={{ marginLeft: 8 }}>{t("送出一個極小的請求給 OpenAI，確認模型接受這些設定")}</Typography.Text>

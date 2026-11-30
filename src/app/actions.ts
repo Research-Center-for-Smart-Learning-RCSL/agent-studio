@@ -105,6 +105,8 @@ export async function checkSettingsAction(agentId: string, input: unknown) {
     const found = await getAgent(agentId);
     if (!found) throw new Error("agent 不存在");
     await requireProjectRole(found.agent.projectId, "editor");
+    // Each check is a billed request on the project's key; an archived agent or an inactive project has no use for it.
+    if (found.agent.archivedAt || !found.projectActive) throw new Error("agent 已封存或專案已停用");
     if (!settingsCheckConfigured()) throw new Error("settings check is not configured");
     const { model, settings } = z.object({ model: z.string().trim().min(1), settings: agentSettingsSchema }).parse(input);
     return checkSettings(found.organizationName, found.projectName, model, settings);
