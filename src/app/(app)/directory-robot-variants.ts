@@ -12,6 +12,11 @@ export const robotVariants = {
     shell: "#cdbba6", trim: "#99846f",
     antennas: [{ offset: -1, tip: "#bcb19c" }, { offset: 1, tip: "#bcb19c" }],
   },
+  announcements: {
+    shell: "#dcc891", trim: "#a8935a",
+    antennas: [{ offset: -1, tip: "#c9b27a" }, { offset: 1, tip: "#c9b27a" }],
+  },
+  runtimes: { shell: "#a9c3c0", trim: "#6f8f8b", antennas: [{ offset: 0, tip: "#c4b0a0" }] },
   sidebar: { shell: "#bdb1c9", trim: "#887a99", antennas: [{ offset: 0, tip: "#aca4bd" }] },
   "sidebar-buddy": {
     shell: "#afc1b9", trim: "#738d83",

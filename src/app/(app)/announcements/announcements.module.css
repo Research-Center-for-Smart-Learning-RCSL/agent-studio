@@ -1,5 +1,25 @@
 .page { display: grid; gap: 14px; max-width: 760px; min-width: 0; }
 
+/* Title on the left; the contact card and the mascot at the right end, wrapping under the title on a narrow screen. */
+.header { display: flex; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.aside { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+.contact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 14px;
+  background: #fff4d6;
+  border: 1px solid #e8d49a;
+  border-radius: 12px;
+  color: #5a4100;
+}
+.contactIcon { flex: none; }
+.contactText { display: grid; min-width: 0; line-height: 1.35; }
+.contactLabel { font-size: 12px; }
+.contactMail { color: inherit; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; text-underline-offset: 3px; }
+.contactMail:hover { color: var(--studio-accent); }
+
 .title { margin: 0; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.2; }
 
 .zone { color: var(--studio-muted); font-size: 13px; font-weight: 400; }

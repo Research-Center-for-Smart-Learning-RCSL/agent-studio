@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({ rows: [] as unknown[], locale: "zh-Hant" }));
 
 vi.mock("../src/db/client", () => ({ db: { select: () => ({ from: () => ({ orderBy: async () => state.rows }) }) } }));
 vi.mock("../src/app/(app)/announcements/announcements-seen", () => ({ AnnouncementsSeen: ({ through }: { through: string }) => <i data-through={through} /> }));
+vi.mock("../src/app/(app)/directory-robot", () => ({ DirectoryRobot: ({ variant }: { variant: string }) => <i data-robot={variant} /> }));
 vi.mock("../src/lib/authz", () => ({ requireUser: async () => ({ email: "a@example.test" }) }));
 vi.mock("../src/lib/i18n-server", () => ({
   getLocale: async () => state.locale,
@@ -83,6 +84,13 @@ describe("announcements page", () => {
     expect(cards).toHaveLength(3);
     expect(cards.map((tag) => / open=""/.test(tag))).toEqual([true, false, false]);
     expect(html.indexOf("最新")).toBeLessThan(html.indexOf("較舊"));
+  });
+
+  it("shows who to contact as a mail link, and the mascot, even with no announcements", async () => {
+    const html = renderToStaticMarkup(await AnnouncementsPage());
+    expect(html).toContain('href="mailto:cw.huang.work@gmail.com"');
+    expect(html).toContain("有問題嗎？請聯絡管理員");
+    expect(html).toContain('data-robot="announcements"');
   });
 
   it("says there are no announcements when the list is empty", async () => {
