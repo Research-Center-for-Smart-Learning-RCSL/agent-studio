@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Popover, Tag } from "antd";
 import { ExclamationCircleOutlined, GlobalOutlined, RobotOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import {
   SAFE_IMAGE_TYPES, attachmentUrl, bareType, byteSize, entriesOf, hasMedia, highlightParts, imageOf, inlineImageSrc, isHttpUrl,
   searchTerms, textSegments,
@@ -69,6 +70,8 @@ export function LoadMore({ hasMore, loading, onMore, count, unit }: { hasMore: b
 export function SearchSyntaxHelp() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  // On a phone the search box fills the row, so there is no room beside it; the help opens below instead.
+  const phone = useMediaQuery(PHONE_QUERY);
   // The examples are words in the reader's language, so they show what to type, not Chinese.
   const [tea, milkTea, noIce, hot, pearl, stem] = [t("紅茶"), t("奶茶"), t("去冰"), t("熱"), t("珍珠奶茶"), t("珍")];
   const rows: [string, string][] = [
@@ -90,7 +93,7 @@ export function SearchSyntaxHelp() {
     </div>
   );
   return (
-    <Popover open={open} onOpenChange={setOpen} trigger="click" placement="rightTop" title={t("搜尋語法")} content={content}>
+    <Popover open={open} onOpenChange={setOpen} trigger="click" placement={phone ? "bottomRight" : "rightTop"} title={t("搜尋語法")} content={content}>
       <button type="button" className={styles.syntaxButton} aria-label={t("搜尋語法")} aria-expanded={open}>
         <ExclamationCircleOutlined />
       </button>

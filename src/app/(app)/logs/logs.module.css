@@ -576,8 +576,10 @@
   .filtersMore { display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
   .filtersMore > :global(.ant-select), .filtersMore > :global(.ant-input) { width: 100% !important; }
   .rowBreak { display: none; }
-  .dateRange { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  /* "From 2026/11/30" does not fit beside its twin at 360px in English or Polish, so the two inputs stack. */
+  .dateRange { display: grid; grid-template-columns: minmax(0, 1fr); }
   .dateRange .dateInput { width: 100%; min-width: 0; }
+  .dateArrow { display: none; }
   .dateLabel, .dateHint { grid-column: 1 / -1; }
   .filters :global(.ant-btn-link) { min-height: 44px; }
 }
@@ -588,7 +590,8 @@
 /* The three runtime options need a row of their own beside a record, or the last one is clipped. */
 .paneFilters > div > div > .runtimeSwitch { flex: 1 1 100%; }
 .paneFilters > div > div > .rowBreak { flex: 1 1 100%; }
-.paneFilters > div > div > .dateRange { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.paneFilters > div > div > .dateRange { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+.paneFilters .dateArrow { display: none; }
 .paneFilters .dateRange .dateInput { width: 100%; min-width: 0; }
 .paneFilters .dateLabel, .paneFilters .dateHint { grid-column: 1 / -1; }
 .paneRow { min-width: 0; display: grid; gap: 2px; }

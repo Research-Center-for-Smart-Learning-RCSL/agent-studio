@@ -14,7 +14,7 @@ const components: Components = {
   a: ({ node, ...props }) => { void node; return <a {...props} target="_blank" rel="noopener noreferrer" />; },
 };
 
-/** Announcement text as Markdown. Raw HTML in it is dropped rather than shown, and images are not embedded. */
+/** Announcement text as Markdown. Raw HTML is shown as literal text, never as markup, unsafe link targets are emptied by react-markdown, and images are not embedded. */
 export function AnnouncementMarkdown({ text }: { text: string }) {
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} disallowedElements={["img"]} unwrapDisallowed>
