@@ -9,6 +9,7 @@ import { Alert, App, Button, Card, Drawer, Form, Input, Popconfirm, Radio, Selec
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import type { SecretGrant } from "@/db/schema";
 import { maxModelPresets, type ModelPreset } from "@/lib/models";
+import { parseModelLimits, type ModelLimits } from "@/lib/model-limits";
 import styles from "./admin-panel.module.css";
 import { DirectoryRobot } from "../directory-robot";
 import { AnnouncementsTab, type AdminAnnouncement } from "./announcements-tab";
@@ -405,7 +406,8 @@ function ModelPresets(props: Props) {
       <p>{t("編輯器的模型下拉選單只會列出這裡的模型，使用者仍可手動輸入其他模型。標示為較貴的模型被選取時，編輯器會顯示費用提醒。")}</p>
       <Space orientation="vertical" style={{ width: "100%" }}>
         {rows.map((row, index) => (
-          <Space key={index} wrap>
+          <div key={index} style={{ width: "100%" }}>
+          <Space wrap>
             <Input
               aria-label={t("模型 ID")}
               style={{ width: 260 }}
@@ -423,6 +425,8 @@ function ModelPresets(props: Props) {
             <Button size="small" disabled={index === rows.length - 1} onClick={() => move(index, 1)} aria-label={t("下移")}>↓</Button>
             <Button size="small" danger onClick={() => setRows(rows.filter((_, i) => i !== index))}>{t("刪除")}</Button>
           </Space>
+          <LimitsField value={row.limits} onChange={(limits) => update(index, { limits })} />
+          </div>
         ))}
         {rows.length === 0 && <Typography.Text type="secondary">{t("目前沒有預設模型，使用者只能手動輸入。")}</Typography.Text>}
         <Space>
@@ -442,6 +446,56 @@ function ModelPresets(props: Props) {
           <Button disabled={!changed} onClick={() => setRows(props.modelPresets)}>{t("還原")}</Button>
         </Space>
       </Space>
+    </div>
+  );
+}
+
+const LIMITS_EXAMPLE = `{
+  "temperature": null,
+  "top_p": { "min": 0, "max": 0.98 },
+  "reasoning_effort": ["low", "medium", "high"],
+  "verbosity": ["low", "medium"]
+}`;
+
+/** The measured limits of one model as JSON; an invalid text is reported and never replaces the saved value. */
+function LimitsField(props: { value: ModelLimits | null | undefined; onChange: (limits: ModelLimits | null) => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const shown = draft ?? (props.value ? JSON.stringify(props.value, null, 2) : "");
+  return (
+    <div style={{ margin: "2px 0 6px" }}>
+      <Button size="small" type="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {props.value ? t("參數限制：已設定") : t("參數限制：未設定")}
+      </Button>
+      {open && (
+        <div style={{ maxWidth: 560 }}>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>
+            {t("這個模型接受的參數範圍，由 scripts/probe-model-limits.py 實測得出。編輯器會依此限制欄位；留空代表不限制。null 表示模型不支援該參數。")}
+          </Typography.Paragraph>
+          <Input.TextArea
+            aria-label={t("參數限制")}
+            rows={6}
+            value={shown}
+            placeholder={LIMITS_EXAMPLE}
+            status={error ? "error" : undefined}
+            style={{ fontFamily: "monospace" }}
+            onChange={(event) => {
+              const text = event.target.value;
+              setDraft(text);
+              try {
+                props.onChange(text.trim() ? parseModelLimits(JSON.parse(text)) : null);
+                setError(null);
+              } catch (e) {
+                setError(e instanceof SyntaxError ? t("不是有效的 JSON") : (e as Error).message);
+              }
+            }}
+            onBlur={() => { if (!error) setDraft(null); }}
+          />
+          {error && <Typography.Text type="danger">{error}</Typography.Text>}
+        </div>
+      )}
     </div>
   );
 }

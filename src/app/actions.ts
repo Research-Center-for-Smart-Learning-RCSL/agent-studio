@@ -20,6 +20,7 @@ import { can, ForbiddenError, requireAdmin, requireManager, requireProjectRole, 
 import { canGrantSecret, canManageOrganization, canManageSecret, membershipOrganization, newSecretOwner, roleFitsScope } from "@/lib/org-admin";
 import { mcpServerUrl, validMcpCredentialField } from "@/lib/mcp-credentials";
 import { initialModel, parseModelPresets } from "@/lib/models";
+import { limitViolations, limitsOf } from "@/lib/model-limits";
 import { logEvent, shortMessage } from "@/lib/request-log";
 import { sanitizeTools, toRuntimeMessages } from "@/lib/openai-shape";
 import { syncFromRcsl } from "@/lib/rcsl";
@@ -89,11 +90,20 @@ async function projectOf(agentId: string) {
   return found.agent.projectId;
 }
 
+/** A preset model refuses some settings (measured, see docs/design.md); a new version must not carry them. */
+async function requireWithinModelLimits(version: { model: string; settings: z.infer<typeof agentSettingsSchema> }) {
+  const presets = await db.select({ model: modelPresets.model, limits: modelPresets.limits }).from(modelPresets);
+  const violations = limitViolations(version.settings, limitsOf(version.model, presets), version.model);
+  if (violations.length) throw new Error(violations.join("；"));
+}
+
 export async function saveVersionAction(agentId: string, input: unknown, publish: boolean) {
   return run("saveVersionAction", async () => {
     const projectId = await projectOf(agentId);
     const user = await requireProjectRole(projectId, "editor");
-    const version = await saveVersion(agentId, await validateVersion(projectId, input), user.email, publish);
+    const validated = await validateVersion(projectId, input);
+    await requireWithinModelLimits(validated);
+    const version = await saveVersion(agentId, validated, user.email, publish);
     revalidatePath(`/agents/${agentId}`);
     return version;
   });

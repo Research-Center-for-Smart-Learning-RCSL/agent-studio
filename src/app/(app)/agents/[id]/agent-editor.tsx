@@ -20,6 +20,7 @@ import { attachmentNames, maxToolFiles, maxToolUploadBytes, maxToolUploadCount, 
 import { maxToolSkills, toolSkillId, toolSkills } from "@/lib/tool-skills";
 import { checkSettingsAction, copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
 import type { SettingsCheck } from "@/lib/settings-check-result";
+import { applyLimits, limitViolations, limitsOf, problemWith, rangeText, type Change, type Field } from "@/lib/model-limits";
 
 export type ToolTemplate = { key: string; tool: Record<string, unknown> };
 
@@ -145,6 +146,7 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
   // Discarding edits remounts the model field, whose manual-entry flag is local state.
   const [resetCount, setResetCount] = useState(0);
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(base), [draft, base]);
+  const outOfLimits = limitViolations(draft.settings, limitsOf(draft.model, props.modelPresets), draft.model).length > 0;
 
   useEffect(() => {
     document.body.classList.toggle("instructions-fullscreen-open", instructionsFullscreen);
@@ -241,8 +243,9 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
       <div className="editor-save-status"><Typography.Text strong type="warning" role="status">● {t("有未儲存的修改")}</Typography.Text></div>
       <div className="editor-save-controls">
         <Input aria-label={t("版本備註（選填）")} placeholder={t("版本備註（選填）")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-        <Button size="small" loading={busy} disabled={!draft.model.trim()} onClick={() => save(false)}>{t("儲存為新版本")}</Button>
-        <Button size="small" type="primary" loading={busy} disabled={!draft.model.trim()} onClick={() => save(true)}>{t("儲存並發布")}</Button>
+        {outOfLimits && <Typography.Text type="danger" role="alert">{t("有設定超出模型允許的範圍，請先修正")}</Typography.Text>}
+        <Button size="small" loading={busy} disabled={!draft.model.trim() || outOfLimits} onClick={() => save(false)}>{t("儲存為新版本")}</Button>
+        <Button size="small" type="primary" loading={busy} disabled={!draft.model.trim() || outOfLimits} onClick={() => save(true)}>{t("儲存並發布")}</Button>
         <Button size="small" type="link" className="editor-save-note-toggle" aria-expanded={noteOpen || Boolean(note)} onClick={() => setNoteOpen((open) => !open)}>{t("備註")}</Button>
         <Button size="small" type="link" onClick={() => { setDraft(structuredClone(base)); setResetCount((n) => n + 1); }}>{t("還原")}</Button>
       </div>
@@ -344,7 +347,7 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
           <div className="editor-leave-actions">
             <Button onClick={() => setLeaving(null)}>{t("繼續編輯")}</Button>
             <Button danger disabled={busy} onClick={() => { const to = leaving; setLeaving(null); if (to) router.push(to); }}>{t("放棄並離開")}</Button>
-            <Button type="primary" loading={busy} disabled={!draft.model.trim()} onClick={() => leaving && save(false, leaving)}>{t("儲存為新版本並離開")}</Button>
+            <Button type="primary" loading={busy} disabled={!draft.model.trim() || outOfLimits} onClick={() => leaving && save(false, leaving)}>{t("儲存為新版本並離開")}</Button>
           </div>
         )}
       >
@@ -628,6 +631,17 @@ const EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"];
 const MANUAL_MODEL = "__manual__";
 const VERBOSITY = ["low", "medium", "high"];
 
+/** The line under a numeric field: the model's measured range, "not supported", or the general OpenAI range. */
+function rangeHint(t: (key: string, args?: string[]) => string, rule: { min: number; max: number } | null | undefined, general: string) {
+  if (rule === null) return t("此模型不支援");
+  return rule ? t("此模型允許範圍：{0}", [rangeText(rule)]) : t("一般範圍：{0}", [general]);
+}
+
+function choicesHint(t: (key: string, args?: string[]) => string, rule: string[] | null | undefined, fallback?: string) {
+  if (rule === null) return t("此模型不支援");
+  return rule ? t("此模型可選：{0}", [rule.join("、")]) : fallback;
+}
+
 function ModelSettings(props: {
   model: string;
   settings: AgentSettings;
@@ -649,6 +663,17 @@ function ModelSettings(props: {
   const [rawOpen, setRawOpen] = useState(false);
   const [raw, setRaw] = useState("");
   const [rawError, setRawError] = useState<string | null>(null);
+  const { message } = App.useApp();
+  const limits = limitsOf(props.model, props.presets);
+  const problem = (field: Field) => problemWith(s, field, limits);
+  const describe = (change: Change) =>
+    change.to === null ? t("{0} 已移除", [change.field]) : t("{0} 改為 {1}", [change.field, String(change.to)]);
+  // A setting the new model rejects would only fail at the first chat, so it is removed or moved into range here.
+  const switchModel = (model: string) => {
+    const { settings, changes } = applyLimits(s, limitsOf(model, props.presets));
+    props.onChange(model, settings);
+    if (changes.length) message.info(t("已依 {0} 的限制調整設定：{1}", [model, changes.map(describe).join("；")]), 8);
+  };
   const [manual, setManual] = useState(() => startsInManualMode(props.model, props.presets));
   const selectValue = manual ? MANUAL_MODEL : props.model || undefined;
   const warning = modelWarning(props.model, props.presets);
@@ -673,7 +698,7 @@ function ModelSettings(props: {
               return;
             }
             setManual(false);
-            props.onChange(value, s);
+            switchModel(value);
           }}
         />
         {manual && (
@@ -681,7 +706,7 @@ function ModelSettings(props: {
             aria-label={t("模型 ID")}
             placeholder={t("輸入模型 ID")}
             value={props.model}
-            onChange={(event) => props.onChange(event.target.value, s)}
+            onChange={(event) => switchModel(event.target.value)}
             style={{ marginTop: 8 }}
           />
         )}
@@ -720,11 +745,17 @@ function ModelSettings(props: {
       )}
       <Row gutter={16}>
         <Col span={12}>
-          <Form.Item label={t("推理強度 (reasoning.effort)")} extra={t("只有推理模型適用")}>
+          <Form.Item
+            label={t("推理強度 (reasoning.effort)")}
+            extra={choicesHint(t, limits?.reasoning_effort, t("只有推理模型適用"))}
+            validateStatus={problem("reasoning.effort") ? "error" : undefined}
+            help={problem("reasoning.effort") ? t("目前的值此模型不接受，請改選或清除") : undefined}
+          >
             <Select
               allowClear
+              disabled={limits?.reasoning_effort === null && reasoning.effort === undefined}
               value={reasoning.effort as string | undefined}
-              options={EFFORTS.map((e) => ({ value: e, label: e }))}
+              options={(limits?.reasoning_effort ?? EFFORTS).map((e) => ({ value: e, label: e }))}
               onChange={(effort) => {
                 const next = { ...reasoning };
                 if (effort) next.effort = effort;
@@ -735,11 +766,17 @@ function ModelSettings(props: {
           </Form.Item>
         </Col>
         <Col span={12}>
-          <Form.Item label={t("回覆詳細程度 (text.verbosity)")}>
+          <Form.Item
+            label={t("回覆詳細程度 (text.verbosity)")}
+            extra={choicesHint(t, limits?.verbosity)}
+            validateStatus={problem("text.verbosity") ? "error" : undefined}
+            help={problem("text.verbosity") ? t("目前的值此模型不接受，請改選或清除") : undefined}
+          >
             <Select
               allowClear
+              disabled={limits?.verbosity === null && text.verbosity === undefined}
               value={text.verbosity as string | undefined}
-              options={VERBOSITY.map((e) => ({ value: e, label: e }))}
+              options={(limits?.verbosity ?? VERBOSITY).map((e) => ({ value: e, label: e }))}
               onChange={(verbosity) => {
                 const next = { ...text };
                 if (verbosity) next.verbosity = verbosity;
@@ -750,13 +787,39 @@ function ModelSettings(props: {
           </Form.Item>
         </Col>
         <Col span={8}>
-          <Form.Item label="temperature">
-            <InputNumber min={0} max={2} step={0.1} value={s.temperature ?? null} onChange={(v) => set({ temperature: v })} style={{ width: "100%" }} />
+          <Form.Item
+            label="temperature"
+            extra={rangeHint(t, limits?.temperature, "0 – 2")}
+            validateStatus={problem("temperature") ? "error" : undefined}
+            help={problem("temperature") ? t("目前的值此模型不接受，請改成範圍內的值或清空") : undefined}
+          >
+            <InputNumber
+              min={limits?.temperature?.min ?? 0}
+              max={limits?.temperature?.max ?? 2}
+              step={0.1}
+              disabled={limits?.temperature === null && s.temperature == null}
+              value={s.temperature ?? null}
+              onChange={(v) => set({ temperature: v })}
+              style={{ width: "100%" }}
+            />
           </Form.Item>
         </Col>
         <Col span={8}>
-          <Form.Item label="top_p">
-            <InputNumber min={0} max={1} step={0.01} value={s.top_p ?? null} onChange={(v) => set({ top_p: v })} style={{ width: "100%" }} />
+          <Form.Item
+            label="top_p"
+            extra={rangeHint(t, limits?.top_p, "0 – 1")}
+            validateStatus={problem("top_p") ? "error" : undefined}
+            help={problem("top_p") ? t("目前的值此模型不接受，請改成範圍內的值或清空") : undefined}
+          >
+            <InputNumber
+              min={limits?.top_p?.min ?? 0}
+              max={limits?.top_p?.max ?? 1}
+              step={0.01}
+              disabled={limits?.top_p === null && s.top_p == null}
+              value={s.top_p ?? null}
+              onChange={(v) => set({ top_p: v })}
+              style={{ width: "100%" }}
+            />
           </Form.Item>
         </Col>
         <Col span={8}>

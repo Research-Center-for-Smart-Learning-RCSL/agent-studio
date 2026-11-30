@@ -657,7 +657,22 @@
     "OpenAI 接受這組設定": "OpenAI accepts these settings",
     "OpenAI 拒絕了這組設定": "OpenAI rejected these settings",
     "無法完成測試，這不代表設定有問題": "The test could not be completed; this does not mean the settings are wrong",
-    "已發布，但 OpenAI 拒絕了這組設定：{0}": "Published, but OpenAI rejected these settings: {0}"
+    "已發布，但 OpenAI 拒絕了這組設定：{0}": "Published, but OpenAI rejected these settings: {0}",
+    "有設定超出模型允許的範圍，請先修正": "Some settings are outside what the model allows; fix them first",
+    "{0} 已移除": "{0} removed",
+    "{0} 改為 {1}": "{0} changed to {1}",
+    "已依 {0} 的限制調整設定：{1}": "Settings adjusted to the limits of {0}: {1}",
+    "目前的值此模型不接受，請改選或清除": "This model does not accept the current value; pick another or clear it",
+    "目前的值此模型不接受，請改成範圍內的值或清空": "This model does not accept the current value; use one in range or clear it",
+    "此模型不支援": "Not supported by this model",
+    "此模型允許範圍：{0}": "Allowed for this model: {0}",
+    "一般範圍：{0}": "General range: {0}",
+    "此模型可選：{0}": "Available for this model: {0}",
+    "參數限制：已設定": "Parameter limits: set",
+    "參數限制：未設定": "Parameter limits: not set",
+    "這個模型接受的參數範圍，由 scripts/probe-model-limits.py 實測得出。編輯器會依此限制欄位；留空代表不限制。null 表示模型不支援該參數。": "The parameter ranges this model accepts, measured by scripts/probe-model-limits.py. The editor limits its fields accordingly; leave empty for no limits. null means the model does not support the parameter.",
+    "參數限制": "Parameter limits",
+    "不是有效的 JSON": "Not valid JSON"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1317,6 +1332,21 @@
     "OpenAI 接受這組設定": "OpenAI akceptuje te ustawienia",
     "OpenAI 拒絕了這組設定": "OpenAI odrzuciło te ustawienia",
     "無法完成測試，這不代表設定有問題": "Nie udało się wykonać testu; to nie znaczy, że ustawienia są błędne",
-    "已發布，但 OpenAI 拒絕了這組設定：{0}": "Opublikowano, ale OpenAI odrzuciło te ustawienia: {0}"
+    "已發布，但 OpenAI 拒絕了這組設定：{0}": "Opublikowano, ale OpenAI odrzuciło te ustawienia: {0}",
+    "有設定超出模型允許的範圍，請先修正": "Niektóre ustawienia wykraczają poza to, co dopuszcza model; popraw je najpierw",
+    "{0} 已移除": "Usunięto {0}",
+    "{0} 改為 {1}": "{0} zmieniono na {1}",
+    "已依 {0} 的限制調整設定：{1}": "Dostosowano ustawienia do ograniczeń modelu {0}: {1}",
+    "目前的值此模型不接受，請改選或清除": "Ten model nie akceptuje bieżącej wartości; wybierz inną lub wyczyść",
+    "目前的值此模型不接受，請改成範圍內的值或清空": "Ten model nie akceptuje bieżącej wartości; użyj wartości z zakresu lub wyczyść",
+    "此模型不支援": "Nieobsługiwane przez ten model",
+    "此模型允許範圍：{0}": "Dozwolone dla tego modelu: {0}",
+    "一般範圍：{0}": "Zakres ogólny: {0}",
+    "此模型可選：{0}": "Dostępne dla tego modelu: {0}",
+    "參數限制：已設定": "Ograniczenia parametrów: ustawione",
+    "參數限制：未設定": "Ograniczenia parametrów: nieustawione",
+    "這個模型接受的參數範圍，由 scripts/probe-model-limits.py 實測得出。編輯器會依此限制欄位；留空代表不限制。null 表示模型不支援該參數。": "Zakresy parametrów akceptowane przez ten model, zmierzone przez scripts/probe-model-limits.py. Edytor ogranicza pola zgodnie z nimi; puste pole oznacza brak ograniczeń. null oznacza, że model nie obsługuje parametru.",
+    "參數限制": "Ograniczenia parametrów",
+    "不是有效的 JSON": "To nie jest poprawny JSON"
   }
 }

@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { AgentSettings } from "@/lib/agent-settings";
 import type { LocalizedText } from "@/lib/announcements";
+import type { ModelLimits } from "@/lib/model-limits";
 
 export type { AgentSettings };
 
@@ -173,6 +174,8 @@ export const modelPresets = pgTable("model_presets", {
   model: text("model").primaryKey(),
   /** Selecting this model warns that it may cost more. */
   costly: boolean("costly").notNull().default(false),
+  /** What the model accepts for temperature, top_p, reasoning effort and verbosity; null = not measured, nothing enforced. */
+  limits: jsonb("limits").$type<ModelLimits>(),
   position: integer("position").notNull(),
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
