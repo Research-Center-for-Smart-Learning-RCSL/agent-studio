@@ -672,7 +672,10 @@
     "參數限制：未設定": "Parameter limits: not set",
     "這個模型接受的參數範圍，由 scripts/probe-model-limits.py 實測得出。編輯器會依此限制欄位；留空代表不限制。null 表示模型不支援該參數。": "The parameter ranges this model accepts, measured by scripts/probe-model-limits.py. The editor limits its fields accordingly; leave empty for no limits. null means the model does not support the parameter.",
     "參數限制": "Parameter limits",
-    "不是有效的 JSON": "Not valid JSON"
+    "不是有效的 JSON": "Not valid JSON",
+    "只有推理強度為 {0} 時可調整": "Adjustable only when the reasoning effort is {0}",
+    "目前的值在此推理強度下不接受；請清空或把推理強度改為 {0}": "This value is not accepted at the current reasoning effort; clear it or set the effort to {0}",
+    "已依推理強度調整設定：{0}": "Settings adjusted to the reasoning effort: {0}"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1347,6 +1350,9 @@
     "參數限制：未設定": "Ograniczenia parametrów: nieustawione",
     "這個模型接受的參數範圍，由 scripts/probe-model-limits.py 實測得出。編輯器會依此限制欄位；留空代表不限制。null 表示模型不支援該參數。": "Zakresy parametrów akceptowane przez ten model, zmierzone przez scripts/probe-model-limits.py. Edytor ogranicza pola zgodnie z nimi; puste pole oznacza brak ograniczeń. null oznacza, że model nie obsługuje parametru.",
     "參數限制": "Ograniczenia parametrów",
-    "不是有效的 JSON": "To nie jest poprawny JSON"
+    "不是有效的 JSON": "To nie jest poprawny JSON",
+    "只有推理強度為 {0} 時可調整": "Można zmieniać tylko przy sile rozumowania {0}",
+    "目前的值在此推理強度下不接受；請清空或把推理強度改為 {0}": "Ta wartość nie jest akceptowana przy bieżącej sile rozumowania; wyczyść ją lub ustaw siłę rozumowania na {0}",
+    "已依推理強度調整設定：{0}": "Dostosowano ustawienia do siły rozumowania: {0}"
   }
 }

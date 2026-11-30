@@ -20,7 +20,7 @@ import { attachmentNames, maxToolFiles, maxToolUploadBytes, maxToolUploadCount, 
 import { maxToolSkills, toolSkillId, toolSkills } from "@/lib/tool-skills";
 import { checkSettingsAction, copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
 import type { SettingsCheck } from "@/lib/settings-check-result";
-import { applyLimits, limitViolations, limitsOf, problemWith, rangeText, type Change, type Field } from "@/lib/model-limits";
+import { applyLimits, availability, limitViolations, limitsOf, problemWith, rangeText, type Availability, type Change, type Field } from "@/lib/model-limits";
 
 export type ToolTemplate = { key: string; tool: Record<string, unknown> };
 
@@ -631,10 +631,14 @@ const EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"];
 const MANUAL_MODEL = "__manual__";
 const VERBOSITY = ["low", "medium", "high"];
 
-/** The line under a numeric field: the model's measured range, "not supported", or the general OpenAI range. */
-function rangeHint(t: (key: string, args?: string[]) => string, rule: { min: number; max: number } | null | undefined, general: string) {
-  if (rule === null) return t("此模型不支援");
-  return rule ? t("此模型允許範圍：{0}", [rangeText(rule)]) : t("一般範圍：{0}", [general]);
+/** The line under temperature or top_p: what the model and the chosen reasoning effort allow right now. */
+function samplingHint(t: (key: string, args?: string[]) => string, a: Availability, general: string) {
+  switch (a.state) {
+    case "never": return t("此模型不支援");
+    case "needs-effort": return t("只有推理強度為 {0} 時可調整", [a.efforts.join("、")]);
+    case "free": return t("此模型允許範圍：{0}", [rangeText(a.range)]);
+    case "unknown": return t("一般範圍：{0}", [general]);
+  }
 }
 
 function choicesHint(t: (key: string, args?: string[]) => string, rule: string[] | null | undefined, fallback?: string) {
@@ -666,6 +670,17 @@ function ModelSettings(props: {
   const { message } = App.useApp();
   const limits = limitsOf(props.model, props.presets);
   const problem = (field: Field) => problemWith(s, field, limits);
+  const temperatureAvailability = availability("temperature", s, limits);
+  const topPAvailability = availability("top_p", s, limits);
+  const lockedSampling = (a: Availability, value: number | null | undefined) =>
+    (a.state === "never" || a.state === "needs-effort") && value == null;
+  const samplingHelp = (field: "temperature" | "top_p") => {
+    const found = problem(field);
+    if (!found) return undefined;
+    return found === "effort"
+      ? t("目前的值在此推理強度下不接受；請清空或把推理強度改為 {0}", [(limits?.sampling_efforts ?? []).join("、")])
+      : t("目前的值此模型不接受，請改成範圍內的值或清空");
+  };
   const describe = (change: Change) =>
     change.to === null ? t("{0} 已移除", [change.field]) : t("{0} 改為 {1}", [change.field, String(change.to)]);
   // A setting the new model rejects would only fail at the first chat, so it is removed or moved into range here.
@@ -673,6 +688,12 @@ function ModelSettings(props: {
     const { settings, changes } = applyLimits(s, limitsOf(model, props.presets));
     props.onChange(model, settings);
     if (changes.length) message.info(t("已依 {0} 的限制調整設定：{1}", [model, changes.map(describe).join("；")]), 8);
+  };
+  // A new reasoning effort can take sampling settings with it (they are free only under some efforts).
+  const commit = (next: AgentSettings) => {
+    const { settings, changes } = applyLimits(next, limits);
+    props.onChange(props.model, settings);
+    if (changes.length) message.info(t("已依推理強度調整設定：{0}", [changes.map(describe).join("；")]), 8);
   };
   const [manual, setManual] = useState(() => startsInManualMode(props.model, props.presets));
   const selectValue = manual ? MANUAL_MODEL : props.model || undefined;
@@ -760,7 +781,7 @@ function ModelSettings(props: {
                 const next = { ...reasoning };
                 if (effort) next.effort = effort;
                 else delete next.effort;
-                set({ reasoning: Object.keys(next).length ? next : null });
+                commit({ ...s, reasoning: Object.keys(next).length ? next : null });
               }}
             />
           </Form.Item>
@@ -789,15 +810,15 @@ function ModelSettings(props: {
         <Col span={8}>
           <Form.Item
             label="temperature"
-            extra={rangeHint(t, limits?.temperature, "0 – 2")}
+            extra={samplingHint(t, temperatureAvailability, "0 – 2")}
             validateStatus={problem("temperature") ? "error" : undefined}
-            help={problem("temperature") ? t("目前的值此模型不接受，請改成範圍內的值或清空") : undefined}
+            help={samplingHelp("temperature")}
           >
             <InputNumber
-              min={limits?.temperature?.min ?? 0}
-              max={limits?.temperature?.max ?? 2}
+              min={temperatureAvailability.state === "free" ? temperatureAvailability.range.min : 0}
+              max={temperatureAvailability.state === "free" ? temperatureAvailability.range.max : 2}
               step={0.1}
-              disabled={limits?.temperature === null && s.temperature == null}
+              disabled={lockedSampling(temperatureAvailability, s.temperature)}
               value={s.temperature ?? null}
               onChange={(v) => set({ temperature: v })}
               style={{ width: "100%" }}
@@ -807,15 +828,15 @@ function ModelSettings(props: {
         <Col span={8}>
           <Form.Item
             label="top_p"
-            extra={rangeHint(t, limits?.top_p, "0 – 1")}
+            extra={samplingHint(t, topPAvailability, "0 – 1")}
             validateStatus={problem("top_p") ? "error" : undefined}
-            help={problem("top_p") ? t("目前的值此模型不接受，請改成範圍內的值或清空") : undefined}
+            help={samplingHelp("top_p")}
           >
             <InputNumber
-              min={limits?.top_p?.min ?? 0}
-              max={limits?.top_p?.max ?? 1}
+              min={topPAvailability.state === "free" ? topPAvailability.range.min : 0}
+              max={topPAvailability.state === "free" ? topPAvailability.range.max : 1}
               step={0.01}
-              disabled={limits?.top_p === null && s.top_p == null}
+              disabled={lockedSampling(topPAvailability, s.top_p)}
               value={s.top_p ?? null}
               onChange={(v) => set({ top_p: v })}
               style={{ width: "100%" }}
