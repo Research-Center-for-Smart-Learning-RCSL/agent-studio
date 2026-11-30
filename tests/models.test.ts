@@ -31,9 +31,15 @@ describe("model presets", () => {
 describe("parseModelPresets", () => {
   it("trims ids and keeps order and flags", () => {
     expect(parseModelPresets([{ model: " a ", costly: true }, { model: "b", costly: false }])).toEqual([
-      { model: "a", costly: true },
-      { model: "b", costly: false },
+      { model: "a", costly: true, limits: null },
+      { model: "b", costly: false, limits: null },
     ]);
+  });
+
+  it("keeps validated limits and rejects malformed ones", () => {
+    const limits = { top_p: { min: 0, max: 0.98 }, temperature: null };
+    expect(parseModelPresets([{ model: "a", costly: false, limits }])[0].limits).toEqual(limits);
+    expect(() => parseModelPresets([{ model: "a", costly: false, limits: { top_p: { min: 1, max: 0 } } }])).toThrow("模型限制格式不正確");
   });
 
   it("accepts an empty list", () => {

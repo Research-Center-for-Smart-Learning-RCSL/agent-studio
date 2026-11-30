@@ -1,12 +1,14 @@
 import { z } from "zod";
+import { parseModelLimits, type ModelLimits } from "./model-limits";
 
-export type ModelPreset = { model: string; costly: boolean };
+export type ModelPreset = { model: string; costly: boolean; limits?: ModelLimits | null };
 
 export const maxModelPresets = 30;
 
 const presetSchema = z.object({
   model: z.string().trim().min(1, "模型 ID 不可空白").max(200, "模型 ID 太長").regex(/^\S*$/, "模型 ID 不可含空白"),
   costly: z.boolean(),
+  limits: z.unknown().optional(),
 });
 
 /** Validates what an administrator submits; IDs are unique ignoring case, since the warning match ignores case. */
@@ -14,7 +16,7 @@ export function parseModelPresets(input: unknown): ModelPreset[] {
   const parsed = z.array(presetSchema).max(maxModelPresets, "預設模型過多").safeParse(input);
   // One plain message: the row path zod adds is a zero-based index the administrator never sees.
   if (!parsed.success) throw new Error(parsed.error.issues[0].message);
-  const list = parsed.data;
+  const list: ModelPreset[] = parsed.data.map(({ model, costly, limits }) => ({ model, costly, limits: parseModelLimits(limits) }));
   const seen = new Set<string>();
   for (const { model } of list) {
     const key = model.toLowerCase();
