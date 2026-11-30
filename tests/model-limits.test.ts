@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLimits, availability, limitViolations, limitsOf, parseModelLimits, problemWith, type ModelLimits } from "../src/lib/model-limits";
+import { applyLimits, availability, fixedValues, limitViolations, limitsOf, parseModelLimits, problemWith, type ModelLimits } from "../src/lib/model-limits";
 
 // As measured on 2026-11-30: any temperature or top_p only while reasoning.effort is "none"; otherwise the defaults only.
 const luna: ModelLimits = {
@@ -58,14 +58,25 @@ describe("availability", () => {
   it("frees the sampling settings only under the efforts that allow them", () => {
     expect(availability("temperature", none, luna)).toEqual({ state: "free", range: { min: 0, max: 2 } });
     expect(availability("top_p", none, luna)).toEqual({ state: "free", range: { min: 0, max: 1 } });
-    expect(availability("temperature", { reasoning: { effort: "low" } }, luna)).toEqual({ state: "needs-effort", efforts: ["none"] });
-    expect(availability("temperature", {}, luna)).toEqual({ state: "needs-effort", efforts: ["none"] });
+    const locked = { state: "needs-effort", efforts: ["none"], range: { min: 0, max: 2 } };
+    expect(availability("temperature", { reasoning: { effort: "low" } }, luna)).toEqual(locked);
+    expect(availability("temperature", {}, luna)).toEqual(locked);
   });
 
   it("says never for a model that takes nothing beyond the defaults, and unknown without measurements", () => {
     expect(availability("top_p", none, sol)).toEqual({ state: "never" });
     expect(availability("top_p", {}, null)).toEqual({ state: "unknown" });
     expect(availability("top_p", {}, { verbosity: ["low"] })).toEqual({ state: "unknown" });
+  });
+});
+
+describe("fixedValues", () => {
+  it("lists the values a locked setting still takes, so the editor can say what to enter", () => {
+    expect(fixedValues("top_p", luna)).toEqual([0, 0.98]);
+    expect(fixedValues("temperature", luna)).toEqual([1]);
+    expect(fixedValues("top_p", sol)).toEqual([0, 1]);
+    expect(fixedValues("top_p", { verbosity: ["low"] })).toEqual([]);
+    expect(fixedValues("top_p", null)).toEqual([]);
   });
 });
 
