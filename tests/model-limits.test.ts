@@ -1,17 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { applyLimits, limitViolations, limitsOf, parseModelLimits, problemWith, type ModelLimits } from "../src/lib/model-limits";
+import { applyLimits, availability, limitViolations, limitsOf, parseModelLimits, problemWith, type ModelLimits } from "../src/lib/model-limits";
 
-// What the probe found for a reasoning model: no temperature, top_p up to 0.98, no "none" or "xhigh" effort.
+// As measured on 2026-11-30: any temperature or top_p only while reasoning.effort is "none"; otherwise the defaults only.
 const luna: ModelLimits = {
-  temperature: null,
-  top_p: { min: 0, max: 0.98 },
-  reasoning_effort: ["minimal", "low", "medium", "high"],
-  verbosity: ["low", "medium"],
+  temperature: { min: 0, max: 2 },
+  top_p: { min: 0, max: 1 },
+  reasoning_effort: ["none", "low", "medium", "high", "xhigh", "max"],
+  verbosity: ["low", "medium", "high"],
+  sampling_efforts: ["none"],
+  always: { temperature: [1], top_p: [0, 0.98] },
 };
+// The "sol" models have no "none" effort, so their sampling settings can never be changed.
+const sol: ModelLimits = {
+  temperature: null,
+  top_p: null,
+  reasoning_effort: ["low", "medium", "high", "xhigh", "max"],
+  verbosity: ["low", "medium", "high"],
+  always: { temperature: [1], top_p: [0, 1] },
+};
+const none = { reasoning: { effort: "none" } };
 
 describe("parseModelLimits", () => {
   it("accepts what the probe writes, and nothing or an empty object as no limits", () => {
     expect(parseModelLimits(luna)).toEqual(luna);
+    expect(parseModelLimits(sol)).toEqual(sol);
     expect(parseModelLimits(null)).toBeNull();
     expect(parseModelLimits(undefined)).toBeNull();
     expect(parseModelLimits({})).toBeNull();
@@ -23,6 +35,9 @@ describe("parseModelLimits", () => {
     expect(() => parseModelLimits({ top_p: { min: 0, max: Infinity } })).toThrow();
     expect(() => parseModelLimits({ reasoning_effort: [] })).toThrow();
     expect(() => parseModelLimits({ reasoning_effort: ["low", "low"] })).toThrow();
+    expect(() => parseModelLimits({ sampling_efforts: [] })).toThrow();
+    expect(() => parseModelLimits({ always: { temperature: ["1"] } })).toThrow();
+    expect(() => parseModelLimits({ always: { other: [1] } })).toThrow();
     expect(() => parseModelLimits({ max_output_tokens: { min: 1, max: 2 } })).toThrow();
     expect(() => parseModelLimits("top_p")).toThrow();
   });
@@ -39,67 +54,104 @@ describe("limitsOf", () => {
   });
 });
 
+describe("availability", () => {
+  it("frees the sampling settings only under the efforts that allow them", () => {
+    expect(availability("temperature", none, luna)).toEqual({ state: "free", range: { min: 0, max: 2 } });
+    expect(availability("top_p", none, luna)).toEqual({ state: "free", range: { min: 0, max: 1 } });
+    expect(availability("temperature", { reasoning: { effort: "low" } }, luna)).toEqual({ state: "needs-effort", efforts: ["none"] });
+    expect(availability("temperature", {}, luna)).toEqual({ state: "needs-effort", efforts: ["none"] });
+  });
+
+  it("says never for a model that takes nothing beyond the defaults, and unknown without measurements", () => {
+    expect(availability("top_p", none, sol)).toEqual({ state: "never" });
+    expect(availability("top_p", {}, null)).toEqual({ state: "unknown" });
+    expect(availability("top_p", {}, { verbosity: ["low"] })).toEqual({ state: "unknown" });
+  });
+});
+
 describe("problemWith", () => {
-  it("flags a setting the model rejects, one outside its range and a choice it does not offer", () => {
-    expect(problemWith({ temperature: 1 }, "temperature", luna)).toBe("unsupported");
-    expect(problemWith({ top_p: 1 }, "top_p", luna)).toBe("range");
-    expect(problemWith({ top_p: 0.98 }, "top_p", luna)).toBeNull();
-    expect(problemWith({ top_p: 0 }, "top_p", luna)).toBeNull();
-    expect(problemWith({ reasoning: { effort: "xhigh" } }, "reasoning.effort", luna)).toBe("choice");
-    expect(problemWith({ text: { verbosity: "high" } }, "text.verbosity", luna)).toBe("choice");
-    expect(problemWith({ text: { verbosity: "low" } }, "text.verbosity", luna)).toBeNull();
+  it("accepts any value in range while the effort is none", () => {
+    expect(problemWith({ ...none, temperature: 0.5, top_p: 0.5 }, "temperature", luna)).toBeNull();
+    expect(problemWith({ ...none, temperature: 0.5, top_p: 0.5 }, "top_p", luna)).toBeNull();
+    expect(problemWith({ ...none, temperature: 3 }, "temperature", luna)).toBe("range");
+  });
+
+  it("rejects the same values once another effort, or none, is set", () => {
+    expect(problemWith({ reasoning: { effort: "high" }, temperature: 0.5 }, "temperature", luna)).toBe("effort");
+    expect(problemWith({ top_p: 0.5 }, "top_p", luna)).toBe("effort");
+  });
+
+  it("always accepts the defaults, which is what a published agent with top_p 0.98 relies on", () => {
+    expect(problemWith({ reasoning: { effort: "high" }, temperature: 1, top_p: 0.98 }, "top_p", luna)).toBeNull();
+    expect(problemWith({ temperature: 1 }, "temperature", luna)).toBeNull();
+    expect(problemWith({ top_p: 1 }, "top_p", luna)).toBe("effort"); // 1 is accepted only under "none"
+    expect(problemWith({ top_p: 1 }, "top_p", sol)).toBeNull();
+    expect(problemWith({ top_p: 0.5 }, "top_p", sol)).toBe("unsupported");
+    expect(problemWith({ temperature: 0.5 }, "temperature", sol)).toBe("unsupported");
+  });
+
+  it("flags an effort or verbosity the model does not offer", () => {
+    expect(problemWith({ reasoning: { effort: "minimal" } }, "reasoning.effort", luna)).toBe("choice");
+    expect(problemWith({ reasoning: { effort: "none" } }, "reasoning.effort", sol)).toBe("choice");
+    expect(problemWith({ reasoning: { effort: "max" } }, "reasoning.effort", sol)).toBeNull();
+    expect(problemWith({ text: { verbosity: "high" } }, "text.verbosity", { verbosity: ["low"] })).toBe("choice");
   });
 
   it("never flags a setting that is not set, and enforces nothing without limits or for an unmeasured setting", () => {
     expect(problemWith({}, "temperature", luna)).toBeNull();
     expect(problemWith({ temperature: null, top_p: null }, "top_p", luna)).toBeNull();
     expect(problemWith({ top_p: 1, temperature: 2 }, "top_p", null)).toBeNull();
-    expect(problemWith({ top_p: 5 }, "top_p", { temperature: null })).toBeNull();
+    expect(problemWith({ top_p: 5 }, "top_p", { reasoning_effort: ["low"] })).toBeNull();
   });
 });
 
 describe("limitViolations", () => {
   it("names every setting that breaks the limits, in Chinese for the server's error", () => {
-    expect(limitViolations({ temperature: 0.5, top_p: 1, reasoning: { effort: "none" }, text: { verbosity: "high" } }, luna, "gpt-6-luna")).toEqual([
-      "gpt-6-luna 不支援 temperature",
-      "top_p 必須介於 0 與 0.98 之間",
-      "reasoning.effort 只能是 minimal、low、medium、high",
-      "text.verbosity 只能是 low、medium",
+    expect(limitViolations({ reasoning: { effort: "high" }, temperature: 0.5, top_p: 0.5 }, luna, "gpt-6-luna")).toEqual([
+      "temperature 只有在 reasoning.effort 為 none 時才能設定",
+      "top_p 只有在 reasoning.effort 為 none 時才能設定",
     ]);
-    expect(limitViolations({ top_p: 0.5 }, luna, "gpt-6-luna")).toEqual([]);
+    expect(limitViolations({ ...none, temperature: 3 }, luna, "gpt-6-luna")).toEqual(["temperature 必須介於 0 與 2 之間"]);
+    expect(limitViolations({ reasoning: { effort: "minimal" }, temperature: 0.5 }, sol, "gpt-6.2-sol")).toEqual([
+      "reasoning.effort 只能是 low、medium、high、xhigh、max",
+      "gpt-6.2-sol 不支援 temperature",
+    ]);
+    expect(limitViolations({ ...none, top_p: 0.5 }, luna, "gpt-6-luna")).toEqual([]);
     expect(limitViolations({ top_p: 5 }, null, "anything")).toEqual([]);
   });
 });
 
 describe("applyLimits", () => {
-  it("carries settings to another model: removes what it rejects, moves numbers to the nearest bound, drops unavailable choices", () => {
-    const { settings, changes } = applyLimits(
-      { temperature: 0.7, top_p: 1, reasoning: { effort: "xhigh" }, text: { verbosity: "high", other: 1 }, max_output_tokens: 500, truncation: "auto" },
-      luna,
-    );
-    expect(settings).toEqual({ temperature: null, top_p: 0.98, reasoning: null, text: { other: 1 }, max_output_tokens: 500, truncation: "auto" });
+  it("lets sampling go when the effort that allowed it is replaced", () => {
+    const { settings, changes } = applyLimits({ ...none, temperature: 0.5, top_p: 0.5, reasoning: { effort: "high" } }, luna);
+    expect(settings).toMatchObject({ temperature: null, top_p: null, reasoning: { effort: "high" } });
     expect(changes).toEqual([
-      { field: "temperature", from: 0.7, to: null },
-      { field: "top_p", from: 1, to: 0.98 },
-      { field: "reasoning.effort", from: "xhigh", to: null },
-      { field: "text.verbosity", from: "high", to: null },
+      { field: "temperature", from: 0.5, to: null },
+      { field: "top_p", from: 0.5, to: null },
     ]);
   });
 
-  it("raises a value below the minimum to it", () => {
-    expect(applyLimits({ temperature: 0.1 }, { temperature: { min: 0.5, max: 1 } }).settings.temperature).toBe(0.5);
+  it("checks the effort first, so a removed effort also takes the sampling it allowed", () => {
+    const { settings, changes } = applyLimits({ reasoning: { effort: "none" }, temperature: 0.5, text: { verbosity: "high", other: 1 } }, sol);
+    expect(settings).toEqual({ reasoning: null, temperature: null, text: { verbosity: "high", other: 1 } });
+    expect(changes.map((c) => c.field)).toEqual(["reasoning.effort", "temperature"]);
+  });
+
+  it("moves a number outside the range to the nearest bound while sampling is free", () => {
+    expect(applyLimits({ ...none, temperature: 5 }, luna).settings.temperature).toBe(2);
+    expect(applyLimits({ ...none, temperature: -1 }, luna).settings.temperature).toBe(0);
   });
 
   it("leaves settings that already fit, and everything when the model has no limits", () => {
-    const fits = { top_p: 0.5, reasoning: { effort: "low" } };
+    const fits = { ...none, top_p: 0.5, temperature: 1 };
     expect(applyLimits(fits, luna)).toEqual({ settings: fits, changes: [] });
     const anything = { temperature: 2, top_p: 1 };
     expect(applyLimits(anything, null)).toEqual({ settings: anything, changes: [] });
   });
 
   it("does not mutate its input", () => {
-    const input = { top_p: 1, reasoning: { effort: "xhigh" } };
+    const input = { reasoning: { effort: "high" }, top_p: 0.5 };
     applyLimits(input, luna);
-    expect(input).toEqual({ top_p: 1, reasoning: { effort: "xhigh" } });
+    expect(input).toEqual({ reasoning: { effort: "high" }, top_p: 0.5 });
   });
 });

@@ -1,12 +1,17 @@
-"""Find which sampling settings each model accepts, by asking the chat backend's settings check.
+"""Find what each model accepts for temperature, top_p, reasoning effort and verbosity, via the backend's settings check.
 
 Run it inside the backend container so the runtime token never leaves it:
 
     ssh lab-100-18 "docker exec -i kebbi-browser-backend python - '<organization>' '<project>' gpt-6-luna gpt-6.1-terra" \
         < scripts/probe-model-limits.py > model-limits.json
 
-The organization and project are names of a project that has a managed OpenAI key. Every probe is one real request of a
-few tokens on that project. Progress goes to stderr, the result (JSON) to stdout; see docs/design.md, Model limits.
+The organization and project are names of a project that has a managed OpenAI key. Every probe is one real request of
+a few tokens on that project. Progress goes to stderr and the result (JSON, one ModelLimits object per model, see
+src/lib/model-limits.ts) to stdout; docs/design.md, Model limits, explains the result.
+
+The GPT-6 models take any temperature or top_p only under some reasoning efforts, so each sampling setting is tested
+under every accepted effort and with none set. A value accepted in every mode is "always" accepted (a default); the
+efforts where more is accepted are the ones that free the setting, and the range is measured there.
 
 Only a 400, 404 or 422 answer counts as "the model rejects this". Anything else (a limit, an outage, a bad token) is
 retried and, if it persists, stops the run, so a bad night at the provider cannot be recorded as a model limit.
@@ -21,9 +26,11 @@ import urllib.request
 ENDPOINT = "http://127.0.0.1:8003/api/studio/check-settings"
 SETTINGS_STATUSES = {400, 404, 422}
 
-TEMPERATURE_GRID = [0, 0.1, 0.5, 1, 1.5, 2]
-TOP_P_GRID = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.98, 1]
-EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"]
+GRIDS = {
+    "temperature": [0, 0.1, 0.5, 1, 1.5, 2],
+    "top_p": [0, 0.1, 0.5, 0.9, 0.98, 1],
+}
+EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 VERBOSITY = ["low", "medium", "high"]
 PRECISION = 0.01
 
@@ -63,45 +70,71 @@ class Prober:
             time.sleep(3 * (attempt + 1))
         raise SystemExit("The check keeps failing for a reason that is not about the settings; stopping.")
 
-    def range_of(self, model, key, grid):
-        """The accepted interval of a numeric setting, or None when no grid value is accepted."""
-        accepted = [v for v in grid if self.accepts({"model": model, key: v})]
-        say(f"  {key}: accepted grid values {accepted}")
-        if not accepted:
-            return None
-        low, high = min(accepted), max(accepted)
-        above = [v for v in grid if v > high]
-        below = [v for v in grid if v < low]
-        if above:
-            high = self.bisect(model, key, high, above[0])
-        if below:
-            low = self.bisect(model, key, low, below[-1])
-        return {"min": low, "max": high}
-
-    def bisect(self, model, key, good, bad):
+    def bisect(self, model, key, extra, good, bad):
         while abs(bad - good) > PRECISION + 1e-9:
             middle = round((good + bad) / 2, 4)
-            if self.accepts({"model": model, key: middle}):
+            if self.accepts({"model": model, key: middle, **extra}):
                 good = middle
             else:
                 bad = middle
         return good
 
-    def values_of(self, model, build, candidates):
-        accepted = [v for v in candidates if self.accepts({"model": model, **build(v)})]
-        say(f"  accepted {accepted}")
-        return accepted or None
+    def sampling(self, model, modes):
+        """temperature, top_p, sampling_efforts and always, from the accepted grid values in every mode."""
+        accepted = {
+            key: {
+                mode: [v for v in grid if self.accepts({"model": model, key: v, **extra})]
+                for mode, extra in modes.items()
+            }
+            for key, grid in GRIDS.items()
+        }
+        say(f"  accepted by mode: {json.dumps(accepted)}")
+        always = {
+            key: sorted(set.intersection(*[set(values) for values in per_mode.values()]))
+            for key, per_mode in accepted.items()
+        }
+        free_modes = [
+            mode for mode in modes
+            if any(set(accepted[key][mode]) - set(always[key]) for key in GRIDS)
+        ]
+        result = {}
+        for key, grid in GRIDS.items():
+            beyond = [mode for mode in free_modes if set(accepted[key][mode]) - set(always[key])]
+            if not beyond:
+                result[key] = None
+                continue
+            values = sorted({v for mode in beyond for v in accepted[key][mode]})
+            low, high = values[0], values[-1]
+            extra = modes[beyond[0]]
+            above = [v for v in grid if v > high]
+            below = [v for v in grid if v < low]
+            if above:
+                high = self.bisect(model, key, extra, high, above[0])
+            if below:
+                low = self.bisect(model, key, extra, low, below[-1])
+            inside = [v for v in grid if low <= v <= high and v not in values]
+            if inside:
+                say(f"  WARNING: {key} accepts {low}..{high} except {inside}; the range is an approximation")
+            result[key] = {"min": low, "max": high}
+        result["always"] = {key: values for key, values in always.items() if values}
+        efforts = [mode for mode in free_modes if mode != "(unset)"]
+        if efforts and len(free_modes) < len(modes):
+            result["sampling_efforts"] = efforts
+        return result
 
     def probe(self, model):
-        say(f"{model}")
+        say(model)
         if not self.accepts({"model": model}):
             return {"error": "the model itself is rejected with default settings"}
-        return {
-            "temperature": self.range_of(model, "temperature", TEMPERATURE_GRID),
-            "top_p": self.range_of(model, "top_p", TOP_P_GRID),
-            "reasoning_effort": self.values_of(model, lambda v: {"reasoning": {"effort": v}}, EFFORTS),
-            "verbosity": self.values_of(model, lambda v: {"text": {"verbosity": v}}, VERBOSITY),
-        }
+        efforts = [e for e in EFFORTS if self.accepts({"model": model, "reasoning": {"effort": e}})]
+        say(f"  efforts: {efforts}")
+        verbosity = [v for v in VERBOSITY if self.accepts({"model": model, "text": {"verbosity": v}})]
+        say(f"  verbosity: {verbosity}")
+        modes = {"(unset)": {}, **{e: {"reasoning": {"effort": e}} for e in efforts}}
+        limits = self.sampling(model, modes)
+        limits["reasoning_effort"] = efforts or None
+        limits["verbosity"] = verbosity or None
+        return limits
 
 
 def main():
@@ -110,7 +143,7 @@ def main():
     prober = Prober(sys.argv[1], sys.argv[2])
     result = {model: prober.probe(model) for model in sys.argv[3:]}
     say(f"done after {prober.calls} requests")
-    print(json.dumps({"probed_at": time.strftime("%Y-%m-%d"), "note": "each setting tested alone, other settings default", "models": result}, indent=2))
+    print(json.dumps({"probed_at": time.strftime("%Y-%m-%d"), "note": "each mode tested alone, other settings default", "models": result}, indent=2))
 
 
 main()
