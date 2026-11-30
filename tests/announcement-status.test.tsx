@@ -79,6 +79,12 @@ describe("header banner", () => {
     expect(html).toContain('aria-label="關閉公告"');
   });
 
+  it("puts the close button before the title, at the left", () => {
+    const html = render({ unread: false, banner: { version: "7-1", text: "標題文字" } });
+    expect(html.indexOf("關閉公告")).toBeGreaterThan(-1);
+    expect(html.indexOf('aria-label="關閉公告"')).toBeLessThan(html.indexOf("標題文字"));
+  });
+
   it("renders nothing without an announcement to show", () => {
     expect(render({ unread: true, banner: null })).toBe("");
   });
