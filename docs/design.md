@@ -64,6 +64,10 @@ All runtime endpoints require `Authorization: Bearer <service token>` and are re
 
 The list endpoint replaces `GET /openai/prompts/<project_id>` on the RCSL data API. Its rows keep the fields agent.rcsl.online already reads (`id`, `name`, `default_version`) so the selector code changes minimally.
 
+## Settings check
+
+An editor can try a draft's model and settings against OpenAI with the "測試這組設定" button on the model tab, and publishing runs the same check once afterwards. Studio holds no OpenAI keys, so the server action `checkSettingsAction` asks the chat backend (`POST /api/studio/check-settings`, authenticated with `RUNTIME_TOKEN`), which sends one tiny request with the project's key; the backend's `docs/agent-studio.md` describes what is sent. Only `model`, `reasoning`, `text`, `temperature`, `top_p` and `truncation` leave Studio, never instructions or tools. The result has three states: accepted, refused (with OpenAI's own message), and unavailable (backend down, wrong token, unknown project or OpenAI unreachable), and only a refusal says anything about the settings. After publishing, a refusal is shown as a warning and nothing is rolled back, so a backend outage can never stop a publish. The button and the check are hidden when `BACKEND_API` is not set. The reason it exists: on 2026-11-30 three published agents moved to `gpt-6-luna` kept `top_p` 1, which that model rejects, and every chat with them failed until a probe found the cause.
+
 ## Upgrading Studio and the application
 
 When upgrading the two services, first deploy the agent.rcsl.online backend that understands ordered Studio messages. Then apply the Studio migration and start the new Studio version. Before routing agent traffic to the new Studio instance, open **Admin / Credentials** and review **Published versions that need MCP credential grants**. For each trusted existing reference, grant the credential for its project, HTTPS MCP server URL and credential field. Existing encrypted values stay in place. The new runtime returns 422 for any unresolved or unauthorized credential reference.

@@ -8,6 +8,7 @@ import { can, requireUser } from "@/lib/authz";
 import { logsConfigured } from "@/lib/logs";
 import { toolFileAvailable } from "@/lib/tool-file-credentials";
 import { AgentEditor, type ToolTemplate } from "./agent-editor";
+import { settingsCheckConfigured } from "@/lib/settings-check";
 import { AgentUsageLine } from "./agent-usage-line";
 
 export default async function AgentPage(props: PageProps<"/agents/[id]">) {
@@ -82,6 +83,7 @@ export default async function AgentPage(props: PageProps<"/agents/[id]">) {
           : null
       }
       canEdit={canEdit}
+      canCheckSettings={canEdit && !found.agent.archivedAt && settingsCheckConfigured()}
       copyProjects={copyProjects}
       canUploadToolFiles={canEdit && !found.agent.archivedAt && found.projectActive && (await toolFileAvailable(found.agent.projectId))}
       toolTemplates={templates.rows.map((r) => ({ key: r.key, tool: r.tool })) satisfies ToolTemplate[]}

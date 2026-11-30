@@ -651,7 +651,13 @@
     "日期範圍": "Date range",
     "從": "From",
     "到": "To",
-    "台北時間（UTC+8），含起訖當日；留空代表不限": "Taipei time (UTC+8), both days included; leave empty for no limit"
+    "台北時間（UTC+8），含起訖當日；留空代表不限": "Taipei time (UTC+8), both days included; leave empty for no limit",
+    "測試這組設定": "Test these settings",
+    "送出一個極小的請求給 OpenAI，確認模型接受這些設定": "Sends one tiny request to OpenAI to confirm the model accepts these settings",
+    "OpenAI 接受這組設定": "OpenAI accepts these settings",
+    "OpenAI 拒絕了這組設定": "OpenAI rejected these settings",
+    "無法完成測試，這不代表設定有問題": "The test could not be completed; this does not mean the settings are wrong",
+    "已發布，但 OpenAI 拒絕了這組設定：{0}": "Published, but OpenAI rejected these settings: {0}"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1305,6 +1311,12 @@
     "日期範圍": "Zakres dat",
     "從": "Od",
     "到": "Do",
-    "台北時間（UTC+8），含起訖當日；留空代表不限": "Czas tajwański (UTC+8), oba dni wliczone; puste pole oznacza brak limitu"
+    "台北時間（UTC+8），含起訖當日；留空代表不限": "Czas tajwański (UTC+8), oba dni wliczone; puste pole oznacza brak limitu",
+    "測試這組設定": "Przetestuj te ustawienia",
+    "送出一個極小的請求給 OpenAI，確認模型接受這些設定": "Wysyła jedno malutkie żądanie do OpenAI, aby sprawdzić, czy model akceptuje te ustawienia",
+    "OpenAI 接受這組設定": "OpenAI akceptuje te ustawienia",
+    "OpenAI 拒絕了這組設定": "OpenAI odrzuciło te ustawienia",
+    "無法完成測試，這不代表設定有問題": "Nie udało się wykonać testu; to nie znaczy, że ustawienia są błędne",
+    "已發布，但 OpenAI 拒絕了這組設定：{0}": "Opublikowano, ale OpenAI odrzuciło te ustawienia: {0}"
   }
 }

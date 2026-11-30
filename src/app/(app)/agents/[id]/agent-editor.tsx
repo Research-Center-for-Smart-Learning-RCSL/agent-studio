@@ -18,7 +18,8 @@ import { Alert, App, Button, Card, Col, Collapse, Dropdown, Form, Input, InputNu
 import type { AgentSettings, InstructionMessage } from "@/db/schema";
 import { attachmentNames, maxToolFiles, maxToolUploadBytes, maxToolUploadCount, readToolJson, toolAttachments, toolFileId, toolVectorStoreId, withAttachmentNames, type ToolUploadAttachment } from "@/lib/tool-attachments";
 import { maxToolSkills, toolSkillId, toolSkills } from "@/lib/tool-skills";
-import { copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
+import { checkSettingsAction, copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
+import type { SettingsCheck } from "@/lib/settings-check-result";
 
 export type ToolTemplate = { key: string; tool: Record<string, unknown> };
 
@@ -68,6 +69,7 @@ export function AgentEditor(props: {
   toolTemplates: ToolTemplate[];
   modelPresets: ModelPreset[];
   canUploadToolFiles: boolean;
+  canCheckSettings: boolean;
 }) {
   return (
     <App>
@@ -203,6 +205,12 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
       return;
     }
     message.success(publish ? t("已儲存並發布 v{0}", [result.data]) : t("已儲存 v{0}", [result.data]));
+    // The version is already saved and published; a refusal is only worth a warning, never a rollback.
+    if (publish && props.canCheckSettings) {
+      void checkSettingsAction(props.agent.id, { model: draft.model, settings: draft.settings }).then((checked) => {
+        if (checked.ok && checked.data?.state === "refused") message.warning(t("已發布，但 OpenAI 拒絕了這組設定：{0}", [checked.data.message]), 12);
+      });
+    }
     setNote("");
     setLeaving(null);
     router.push(leaveTo ?? `/agents/${props.agent.id}?v=${result.data}`);
@@ -283,6 +291,10 @@ function EditorInner(props: Parameters<typeof AgentEditor>[0]) {
                     settings={draft.settings}
                     readOnly={readOnly}
                     onChange={(model, settings) => setDraft({ ...draft, model, settings })}
+                    check={props.canCheckSettings ? async (model, settings) => {
+                      const result = await checkSettingsAction(props.agent.id, { model, settings });
+                      return result.ok && result.data ? result.data : { state: "unavailable", message: result.ok ? "" : result.error };
+                    } : undefined}
                   />
                 ),
               },
@@ -603,9 +615,15 @@ function ModelSettings(props: {
   readOnly: boolean;
   presets: ModelPreset[];
   onChange: (model: string, settings: AgentSettings) => void;
+  check?: (model: string, settings: AgentSettings) => Promise<SettingsCheck>;
 }) {
   const { t } = useI18n();
   const s = props.settings;
+  const [checking, setChecking] = useState(false);
+  // A verdict belongs to the settings it was given for, and stops showing once they change.
+  const settingsKey = JSON.stringify([props.model, props.settings]);
+  const [verdict, setVerdict] = useState<{ key: string; result: SettingsCheck } | null>(null);
+  const checked = verdict?.key === settingsKey ? verdict.result : null;
   const reasoning = (s.reasoning ?? {}) as Record<string, unknown>;
   const text = (s.text ?? {}) as Record<string, unknown>;
   const set = (patch: Partial<AgentSettings>) => props.onChange(props.model, { ...s, ...patch });
@@ -657,6 +675,26 @@ function ModelSettings(props: {
           />
         )}
       </Form.Item>
+      {props.check && (
+        <Form.Item style={{ marginTop: -8 }}>
+          <Button
+            size="small"
+            loading={checking}
+            disabled={!props.model.trim()}
+            onClick={async () => {
+              setChecking(true);
+              const key = settingsKey;
+              const result = await props.check!(props.model, s);
+              setVerdict({ key, result });
+              setChecking(false);
+            }}
+          >{t("測試這組設定")}</Button>
+          <Typography.Text type="secondary" style={{ marginLeft: 8 }}>{t("送出一個極小的請求給 OpenAI，確認模型接受這些設定")}</Typography.Text>
+          {checked?.state === "ok" && <Alert type="success" showIcon style={{ marginTop: 8 }} title={t("OpenAI 接受這組設定")} />}
+          {checked?.state === "refused" && <Alert type="error" showIcon style={{ marginTop: 8 }} title={t("OpenAI 拒絕了這組設定")} description={checked.message} />}
+          {checked?.state === "unavailable" && <Alert type="warning" showIcon style={{ marginTop: 8 }} title={t("無法完成測試，這不代表設定有問題")} description={checked.message} />}
+        </Form.Item>
+      )}
       <Row gutter={16}>
         <Col span={12}>
           <Form.Item label={t("推理強度 (reasoning.effort)")} extra={t("只有推理模型適用")}>
