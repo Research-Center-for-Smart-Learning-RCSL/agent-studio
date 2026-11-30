@@ -1042,7 +1042,7 @@ a {
   place-items: center;
   width: 44px;
   height: 44px;
-  margin: -8px -12px -8px 0;
+  margin: -8px 0 -8px -12px;
   border: 0;
   background: transparent;
   color: inherit;
