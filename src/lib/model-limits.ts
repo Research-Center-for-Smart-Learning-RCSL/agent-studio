@@ -69,7 +69,7 @@ function current(settings: AgentSettings, field: Field): unknown {
 export type Availability =
   | { state: "unknown" }
   | { state: "never" }
-  | { state: "needs-effort"; efforts: string[] }
+  | { state: "needs-effort"; efforts: string[]; range: Range }
   | { state: "free"; range: Range };
 
 /** Whether a sampling setting can be changed now: it depends on the model's limits and on the chosen reasoning effort. */
@@ -80,9 +80,14 @@ export function availability(field: SamplingField, settings: AgentSettings, limi
   const efforts = limits.sampling_efforts;
   if (efforts) {
     const effort = current(settings, "reasoning.effort");
-    if (typeof effort !== "string" || !efforts.includes(effort)) return { state: "needs-effort", efforts };
+    if (typeof effort !== "string" || !efforts.includes(effort)) return { state: "needs-effort", efforts, range: rule };
   }
   return { state: "free", range: rule };
+}
+
+/** The exact values a sampling setting takes while it cannot be freely changed (the model's defaults). */
+export function fixedValues(field: SamplingField, limits: ModelLimits | null): number[] {
+  return limits?.always?.[field] ?? [];
 }
 
 function alwaysAccepted(field: SamplingField, value: unknown, limits: ModelLimits | null): boolean {

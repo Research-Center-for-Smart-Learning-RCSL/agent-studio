@@ -451,10 +451,12 @@ function ModelPresets(props: Props) {
 }
 
 const LIMITS_EXAMPLE = `{
-  "temperature": null,
-  "top_p": { "min": 0, "max": 0.98 },
-  "reasoning_effort": ["low", "medium", "high"],
-  "verbosity": ["low", "medium"]
+  "temperature": { "min": 0, "max": 2 },
+  "top_p": { "min": 0, "max": 1 },
+  "reasoning_effort": ["none", "low", "medium", "high"],
+  "verbosity": ["low", "medium", "high"],
+  "sampling_efforts": ["none"],
+  "always": { "temperature": [1], "top_p": [0, 0.98] }
 }`;
 
 /** The measured limits of one model as JSON; an invalid text is reported and never replaces the saved value. */

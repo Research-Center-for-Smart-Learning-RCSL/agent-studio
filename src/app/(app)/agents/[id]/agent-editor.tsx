@@ -20,7 +20,7 @@ import { attachmentNames, maxToolFiles, maxToolUploadBytes, maxToolUploadCount, 
 import { maxToolSkills, toolSkillId, toolSkills } from "@/lib/tool-skills";
 import { checkSettingsAction, copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
 import type { SettingsCheck } from "@/lib/settings-check-result";
-import { applyLimits, availability, limitViolations, limitsOf, problemWith, rangeText, type Availability, type Change, type Field } from "@/lib/model-limits";
+import { applyLimits, availability, fixedValues, limitViolations, limitsOf, problemWith, rangeText, type Availability, type Change, type Field } from "@/lib/model-limits";
 
 export type ToolTemplate = { key: string; tool: Record<string, unknown> };
 
@@ -632,13 +632,24 @@ const MANUAL_MODEL = "__manual__";
 const VERBOSITY = ["low", "medium", "high"];
 
 /** The line under temperature or top_p: what the model and the chosen reasoning effort allow right now. */
-function samplingHint(t: (key: string, args?: string[]) => string, a: Availability, general: string) {
+function samplingHint(t: (key: string, args?: string[]) => string, a: Availability, fixed: number[], general: string) {
+  const values = fixed.join("、");
   switch (a.state) {
-    case "never": return t("此模型不支援");
-    case "needs-effort": return t("只有推理強度為 {0} 時可調整", [a.efforts.join("、")]);
+    case "never": return fixed.length ? t("此模型只能填：{0}", [values]) : t("此模型不支援");
+    case "needs-effort":
+      return fixed.length
+        ? t("推理強度為 {0} 時可填 {1}；其他情況只能填：{2}", [a.efforts.join("、"), rangeText(a.range), values])
+        : t("只有推理強度為 {0} 時可調整", [a.efforts.join("、")]);
     case "free": return t("此模型允許範圍：{0}", [rangeText(a.range)]);
     case "unknown": return t("一般範圍：{0}", [general]);
   }
+}
+
+/** The input's own bounds: the full range when free, otherwise the span of the values still accepted. */
+function samplingBounds(a: Availability, fixed: number[], general: { min: number; max: number }) {
+  if (a.state === "free") return a.range;
+  if ((a.state === "never" || a.state === "needs-effort") && fixed.length) return { min: Math.min(...fixed), max: Math.max(...fixed) };
+  return general;
 }
 
 function choicesHint(t: (key: string, args?: string[]) => string, rule: string[] | null | undefined, fallback?: string) {
@@ -672,13 +683,18 @@ function ModelSettings(props: {
   const problem = (field: Field) => problemWith(s, field, limits);
   const temperatureAvailability = availability("temperature", s, limits);
   const topPAvailability = availability("top_p", s, limits);
-  const lockedSampling = (a: Availability, value: number | null | undefined) =>
-    (a.state === "never" || a.state === "needs-effort") && value == null;
+  const temperatureFixed = fixedValues("temperature", limits);
+  const topPFixed = fixedValues("top_p", limits);
+  // Disabled only when nothing at all can be entered; a locked setting that still takes its defaults stays editable.
+  const lockedSampling = (a: Availability, fixed: number[], value: number | null | undefined) =>
+    (a.state === "never" || a.state === "needs-effort") && fixed.length === 0 && value == null;
+  const temperatureBounds = samplingBounds(temperatureAvailability, temperatureFixed, { min: 0, max: 2 });
+  const topPBounds = samplingBounds(topPAvailability, topPFixed, { min: 0, max: 1 });
   const samplingHelp = (field: "temperature" | "top_p") => {
     const found = problem(field);
     if (!found) return undefined;
     return found === "effort"
-      ? t("目前的值在此推理強度下不接受；請清空或把推理強度改為 {0}", [(limits?.sampling_efforts ?? []).join("、")])
+      ? t("目前的值在此推理強度下不接受；請改填下方列出的值、清空，或把推理強度改為 {0}", [(limits?.sampling_efforts ?? []).join("、")])
       : t("目前的值此模型不接受，請改成範圍內的值或清空");
   };
   const describe = (change: Change) =>
@@ -810,15 +826,15 @@ function ModelSettings(props: {
         <Col span={8}>
           <Form.Item
             label="temperature"
-            extra={samplingHint(t, temperatureAvailability, "0 – 2")}
+            extra={samplingHint(t, temperatureAvailability, temperatureFixed, "0 – 2")}
             validateStatus={problem("temperature") ? "error" : undefined}
             help={samplingHelp("temperature")}
           >
             <InputNumber
-              min={temperatureAvailability.state === "free" ? temperatureAvailability.range.min : 0}
-              max={temperatureAvailability.state === "free" ? temperatureAvailability.range.max : 2}
+              min={temperatureBounds.min}
+              max={temperatureBounds.max}
               step={0.1}
-              disabled={lockedSampling(temperatureAvailability, s.temperature)}
+              disabled={lockedSampling(temperatureAvailability, temperatureFixed, s.temperature)}
               value={s.temperature ?? null}
               onChange={(v) => set({ temperature: v })}
               style={{ width: "100%" }}
@@ -828,15 +844,15 @@ function ModelSettings(props: {
         <Col span={8}>
           <Form.Item
             label="top_p"
-            extra={samplingHint(t, topPAvailability, "0 – 1")}
+            extra={samplingHint(t, topPAvailability, topPFixed, "0 – 1")}
             validateStatus={problem("top_p") ? "error" : undefined}
             help={samplingHelp("top_p")}
           >
             <InputNumber
-              min={topPAvailability.state === "free" ? topPAvailability.range.min : 0}
-              max={topPAvailability.state === "free" ? topPAvailability.range.max : 1}
+              min={topPBounds.min}
+              max={topPBounds.max}
               step={0.01}
-              disabled={lockedSampling(topPAvailability, s.top_p)}
+              disabled={lockedSampling(topPAvailability, topPFixed, s.top_p)}
               value={s.top_p ?? null}
               onChange={(v) => set({ top_p: v })}
               style={{ width: "100%" }}
@@ -844,8 +860,8 @@ function ModelSettings(props: {
           </Form.Item>
         </Col>
         <Col span={8}>
-          <Form.Item label={t("最大輸出 tokens")}>
-            <InputNumber min={1} step={256} value={s.max_output_tokens ?? null} onChange={(v) => set({ max_output_tokens: v })} style={{ width: "100%" }} />
+          <Form.Item label={t("最大輸出 tokens")} extra={t("最少 16")}>
+            <InputNumber min={16} step={256} value={s.max_output_tokens ?? null} onChange={(v) => set({ max_output_tokens: v })} style={{ width: "100%" }} />
           </Form.Item>
         </Col>
       </Row>
