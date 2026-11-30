@@ -2,7 +2,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Checkbox, Input, Segmented, Select } from "antd";
-import { FilterOutlined, GlobalOutlined, RobotOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined, CalendarOutlined, FilterOutlined, GlobalOutlined, RobotOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { badRange, emptyFilters, filterParams, hiddenFilterCount, runtimeChoice, runtimePatch, type ListFilters } from "@/lib/logs-format";
@@ -148,9 +148,16 @@ export function FilterBar({ filters, set, reset, bad, showStatus = false, showKi
       )}
       <AgentSelect value={filters.prompt} onChange={(prompt) => set({ prompt })} />
       <RobotSelect value={filters.robot} onChange={(robot) => set({ robot })} />
-      <Input style={{ width: 150 }} type="date" value={filters.since} aria-label={t("起日")} onChange={(e) => set({ since: e.target.value })} />
-      <Input style={{ width: 150 }} type="date" value={filters.until} aria-label={t("迄日")} onChange={(e) => set({ until: e.target.value })} />
       <Checkbox checked={filters.bookmarked === "1"} onChange={(e) => set({ bookmarked: e.target.checked ? "1" : "" })}>{t("只看書籤")}</Checkbox>
+      {/* The date range starts a row of its own, so the two ends sit side by side and read as one condition. */}
+      <span className={styles.rowBreak} aria-hidden="true" />
+      <div className={styles.dateRange} role="group" aria-label={t("日期範圍")}>
+        <span className={styles.dateLabel}><CalendarOutlined aria-hidden="true" /> {t("日期範圍")}</span>
+        <Input className={styles.dateInput} type="date" prefix={<span className={styles.dateEnd}>{t("從")}</span>} value={filters.since} aria-label={t("起日")} onChange={(e) => set({ since: e.target.value })} />
+        <ArrowRightOutlined className={styles.dateArrow} aria-hidden="true" />
+        <Input className={styles.dateInput} type="date" prefix={<span className={styles.dateEnd}>{t("到")}</span>} value={filters.until} aria-label={t("迄日")} onChange={(e) => set({ until: e.target.value })} />
+        <span className={styles.dateHint}>{t("台北時間（UTC+8），含起訖當日；留空代表不限")}</span>
+      </div>
     </>
   );
   return (

@@ -34,6 +34,18 @@ describe("filter bar on a phone", () => {
     expect(html).toContain('type="date"');
   });
 
+  it("groups the two dates as one labelled range, From before To, with the time zone said", () => {
+    phone = false;
+    const html = bar();
+    const group = /<div[^>]*role="group"[^>]*aria-label="日期範圍"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+    expect(group).toContain("日期範圍");
+    expect(group.indexOf('aria-label="起日"')).toBeGreaterThan(-1);
+    expect(group.indexOf('aria-label="起日"')).toBeLessThan(group.indexOf('aria-label="迄日"'));
+    expect(group).toContain("從");
+    expect(group).toContain("到");
+    expect(group).toContain("台北時間（UTC+8）");
+  });
+
   it("counts only the filters the phone hides", () => {
     expect(hiddenFilterCount(emptyFilters)).toBe(0);
     expect(hiddenFilterCount({ ...emptyFilters, q: "x", runtime: "robot" })).toBe(0);

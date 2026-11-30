@@ -647,7 +647,11 @@
     "系統公告": "System announcements",
     "內文可用 Markdown 格式：標題、清單、粗體、連結、表格。": "The text can use Markdown: headings, lists, bold, links and tables.",
     "有問題嗎？請聯絡管理員": "Questions? Contact an administrator",
-    "聯絡管理員": "Contact an administrator"
+    "聯絡管理員": "Contact an administrator",
+    "日期範圍": "Date range",
+    "從": "From",
+    "到": "To",
+    "台北時間（UTC+8），含起訖當日；留空代表不限": "Taipei time (UTC+8), both days included; leave empty for no limit"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1297,6 +1301,10 @@
     "系統公告": "Ogłoszenia systemowe",
     "內文可用 Markdown 格式：標題、清單、粗體、連結、表格。": "Treść może używać Markdown: nagłówki, listy, pogrubienie, linki i tabele.",
     "有問題嗎？請聯絡管理員": "Pytania? Skontaktuj się z administratorem",
-    "聯絡管理員": "Kontakt z administratorem"
+    "聯絡管理員": "Kontakt z administratorem",
+    "日期範圍": "Zakres dat",
+    "從": "Od",
+    "到": "Do",
+    "台北時間（UTC+8），含起訖當日；留空代表不限": "Czas tajwański (UTC+8), oba dni wliczone; puste pole oznacza brak limitu"
   }
 }
