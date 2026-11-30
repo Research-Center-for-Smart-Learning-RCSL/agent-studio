@@ -1,12 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ rows: [] as unknown[], synced: null as Date | null, locale: "zh-Hant" }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], locale: "zh-Hant" }));
 
 vi.mock("../src/db/client", () => ({ db: { select: () => ({ from: () => ({ orderBy: async () => state.rows }) }) } }));
 vi.mock("../src/app/(app)/announcements/announcements-seen", () => ({ AnnouncementsSeen: ({ through }: { through: string }) => <i data-through={through} /> }));
 vi.mock("../src/lib/authz", () => ({ requireUser: async () => ({ email: "a@example.test" }) }));
-vi.mock("../src/lib/platform-sync", () => ({ lastPlatformSync: async () => state.synced }));
 vi.mock("../src/lib/i18n-server", () => ({
   getLocale: async () => state.locale,
   getTranslator: async () => (key: string) => key,
@@ -26,18 +25,10 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   state.rows = [];
-  state.synced = null;
   state.locale = "zh-Hant";
 });
 
 describe("announcements page", () => {
-  it("shows the last sync time in Taipei time, and says so when nothing was ever synced", async () => {
-    state.synced = new Date("2026-11-29T14:03:00Z");
-    expect(renderToStaticMarkup(await AnnouncementsPage())).toContain("2026/11/29 22:03");
-    state.synced = null;
-    expect(renderToStaticMarkup(await AnnouncementsPage())).toContain("尚未從 OpenAI 平台匯入");
-  });
-
   it("shows each announcement in the viewer's language, falling back to Traditional Chinese", async () => {
     state.rows = [row(), row({ id: 2, title: { "zh-Hant": "只有中文" }, body: { "zh-Hant": "只有中文內文" } })];
     state.locale = "en";
@@ -61,6 +52,37 @@ describe("announcements page", () => {
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("renders the text as Markdown, with headings below the card title and links opening in a new tab", async () => {
+    state.rows = [row({ body: { "zh-Hant": "# 大標\n\n**粗體** 與 [連結](https://example.test/a)\n\n- 一\n- 二\n\n| a | b |\n|---|---|\n| 1 | 2 |" } })];
+    const html = renderToStaticMarkup(await AnnouncementsPage());
+    expect(html).toContain("<h3>大標</h3>");
+    expect(html).toContain("<strong>粗體</strong>");
+    expect(html).toContain('<a href="https://example.test/a" target="_blank" rel="noopener noreferrer">連結</a>');
+    expect(html).toContain("<li>一</li>");
+    expect(html).toContain("<table>");
+  });
+
+  it("does not turn script links, raw HTML or images in the text into live markup", async () => {
+    state.rows = [row({ body: { "zh-Hant": "[點我](javascript:alert(1)) <b onclick=x>粗</b> ![圖](https://example.test/i.png)" } })];
+    const html = renderToStaticMarkup(await AnnouncementsPage());
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("<b ");
+    expect(html).not.toContain("<img");
+  });
+
+  it("opens only the newest announcement, folding the older ones", async () => {
+    state.rows = [
+      row({ id: 3, title: { "zh-Hant": "最新" } }),
+      row({ id: 2, title: { "zh-Hant": "較舊" } }),
+      row({ id: 1, title: { "zh-Hant": "最舊" } }),
+    ];
+    const html = renderToStaticMarkup(await AnnouncementsPage());
+    const cards = html.match(/<details[^>]*>/g) ?? [];
+    expect(cards).toHaveLength(3);
+    expect(cards.map((tag) => / open=""/.test(tag))).toEqual([true, false, false]);
+    expect(html.indexOf("最新")).toBeLessThan(html.indexOf("較舊"));
   });
 
   it("says there are no announcements when the list is empty", async () => {

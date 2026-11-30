@@ -115,17 +115,32 @@
   color: var(--studio-muted);
 }
 
-.syntax summary {
-  cursor: pointer;
+.syntaxButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--studio-muted);
-  font-size: 13px;
+  font-size: 16px;
+  cursor: pointer;
 }
 
+.syntaxButton:hover,
+.syntaxButton[aria-expanded="true"] { color: var(--studio-accent); }
+
+/* The popup is as wide as its table needs but never wider than the screen. */
+.syntax { max-width: min(86vw, 560px); }
+
 .syntax table {
-  margin-block-start: 6px;
   border-collapse: collapse;
   font-size: 13px;
 }
+
+.syntax td:first-child { white-space: nowrap; }
 
 .syntax td {
   padding: 2px 14px 2px 0;
