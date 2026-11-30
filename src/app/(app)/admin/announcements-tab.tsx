@@ -142,6 +142,7 @@ export function AnnouncementsTab({ announcements, act }: { announcements: AdminA
                 ),
               }))}
             />
+            <Typography.Text type="secondary">{t("內文可用 Markdown 格式：標題、清單、粗體、連結、表格。")}</Typography.Text>
             {!ready && <Typography.Text type="secondary">{t("繁體中文的標題與內文為必填，才能儲存。")}</Typography.Text>}
           </Space>
         )}

@@ -156,7 +156,7 @@ export function FilterBar({ filters, set, reset, bad, showStatus = false, showKi
   return (
     <div>
       <div className={styles.filters} role="search">
-        <CommitInput className={styles.search} allowClear value={filters.q} placeholder={searchPlaceholder} aria-label={t("搜尋")} onCommit={(q) => set({ q })} />
+        <CommitInput className={styles.search} allowClear value={filters.q} placeholder={searchPlaceholder} aria-label={t("搜尋")} suffix={<SearchSyntaxHelp />} onCommit={(q) => set({ q })} />
         <Segmented
           className={styles.runtimeSwitch}
           aria-label={t("執行環境")}
@@ -182,7 +182,6 @@ export function FilterBar({ filters, set, reset, bad, showStatus = false, showKi
         {active && <Button type="link" onClick={reset}>{t("清除條件")}</Button>}
       </div>
       {bad && <Alert style={{ marginBlockStart: 8 }} type="warning" showIcon title={t("起日晚於迄日，不會有任何結果")} />}
-      <SearchSyntaxHelp />
     </div>
   );
 }

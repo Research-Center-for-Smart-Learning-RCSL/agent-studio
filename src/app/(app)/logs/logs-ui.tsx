@@ -2,8 +2,8 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Tag } from "antd";
-import { GlobalOutlined, RobotOutlined } from "@ant-design/icons";
+import { Alert, Button, Popover, Tag } from "antd";
+import { ExclamationCircleOutlined, GlobalOutlined, RobotOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import {
   SAFE_IMAGE_TYPES, attachmentUrl, bareType, byteSize, entriesOf, hasMedia, highlightParts, imageOf, inlineImageSrc, isHttpUrl,
@@ -65,8 +65,10 @@ export function LoadMore({ hasMore, loading, onMore, count, unit }: { hasMore: b
   );
 }
 
+/** The circled mark that sits inside the search box; the syntax opens beside it so the box keeps its size. */
 export function SearchSyntaxHelp() {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   // The examples are words in the reader's language, so they show what to type, not Chinese.
   const [tea, milkTea, noIce, hot, pearl, stem] = [t("紅茶"), t("奶茶"), t("去冰"), t("熱"), t("珍珠奶茶"), t("珍")];
   const rows: [string, string][] = [
@@ -77,16 +79,22 @@ export function SearchSyntaxHelp() {
     [`"${pearl}"`, t("用雙引號找完整片語")],
     [`${stem}*`, t("找以「{0}」開頭的詞", [stem])],
   ];
-  return (
-    <details className={styles.syntax}>
-      <summary>{t("搜尋語法")}</summary>
+  const content = (
+    <div className={styles.syntax}>
       <table>
         <tbody>
           {rows.map(([example, meaning]) => <tr key={example}><td><code>{example}</code></td><td>{meaning}</td></tr>)}
         </tbody>
       </table>
       <p className={styles.muted}>{t("AND、OR、NOT 要用大寫；優先順序為 NOT、AND、OR。條件以單則訊息為單位比對；全形括號與引號也可以用。")}</p>
-    </details>
+    </div>
+  );
+  return (
+    <Popover open={open} onOpenChange={setOpen} trigger="click" placement="rightTop" title={t("搜尋語法")} content={content}>
+      <button type="button" className={styles.syntaxButton} aria-label={t("搜尋語法")} aria-expanded={open}>
+        <ExclamationCircleOutlined />
+      </button>
+    </Popover>
   );
 }
 
