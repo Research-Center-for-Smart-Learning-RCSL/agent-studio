@@ -1,6 +1,7 @@
 import { getTranslator } from "@/lib/i18n-server";
 import { requireUser } from "@/lib/authz";
 import { runtimes } from "@/lib/runtimes";
+import { DirectoryRobot } from "../directory-robot";
 import styles from "./runtimes.module.css";
 
 export default async function RuntimesPage() {
@@ -23,7 +24,10 @@ export default async function RuntimesPage() {
   );
   return (
     <section className={styles.page}>
-      <h1 className={styles.title}>{t("執行環境")}</h1>
+      <header className={styles.header}>
+        <h1 className={styles.title}>{t("執行環境")}</h1>
+        <DirectoryRobot variant="runtimes" size="compact" />
+      </header>
       <p className={styles.lead}>{t("Agent 設定好之後，可以在下列環境執行。")}</p>
       <ul className={styles.list}>{runtimes.filter((runtime) => runtime.kind === "web").map(card)}</ul>
       {/* The robot and the tablet are both apps that are installed, so they sit together under one heading. */}

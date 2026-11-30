@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("../src/app/(app)/directory-robot", () => ({ DirectoryRobot: ({ variant }: { variant: string }) => <i data-robot={variant} /> }));
 vi.mock("../src/lib/authz", () => ({ requireUser: async () => ({ email: "a@example.test" }) }));
 vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string) => key }));
 
@@ -23,6 +24,11 @@ describe("runtimes page", () => {
     expect(apps).toContain("1kN_NsrdOsK422Fc94Mub6qCW6QZG_4xm");
     expect(apps).not.toContain("agent.rcsl.online");
     expect(html).toContain("agent.rcsl.online");
+  });
+
+  it("has a mascot beside the page title", async () => {
+    const html = renderToStaticMarkup(await RuntimesPage());
+    expect(html).toMatch(/<h1[^>]*>執行環境<\/h1><i data-robot="runtimes"/);
   });
 
   it("tells the robot and the tablet apart", async () => {

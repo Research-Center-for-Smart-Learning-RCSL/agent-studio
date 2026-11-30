@@ -645,7 +645,9 @@
     "（台北時間，UTC+8）": "(Taipei time, UTC+8)",
     "可下載至 {0}（台北時間，UTC+8）": "Available until {0} (Taipei time, UTC+8)",
     "系統公告": "System announcements",
-    "內文可用 Markdown 格式：標題、清單、粗體、連結、表格。": "The text can use Markdown: headings, lists, bold, links and tables."
+    "內文可用 Markdown 格式：標題、清單、粗體、連結、表格。": "The text can use Markdown: headings, lists, bold, links and tables.",
+    "有問題嗎？請聯絡管理員": "Questions? Contact an administrator",
+    "聯絡管理員": "Contact an administrator"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1293,6 +1295,8 @@
     "（台北時間，UTC+8）": "(czas w Tajpej, UTC+8)",
     "可下載至 {0}（台北時間，UTC+8）": "Dostępne do {0} (czas w Tajpej, UTC+8)",
     "系統公告": "Ogłoszenia systemowe",
-    "內文可用 Markdown 格式：標題、清單、粗體、連結、表格。": "Treść może używać Markdown: nagłówki, listy, pogrubienie, linki i tabele."
+    "內文可用 Markdown 格式：標題、清單、粗體、連結、表格。": "Treść może używać Markdown: nagłówki, listy, pogrubienie, linki i tabele.",
+    "有問題嗎？請聯絡管理員": "Pytania? Skontaktuj się z administratorem",
+    "聯絡管理員": "Kontakt z administratorem"
   }
 }
