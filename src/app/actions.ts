@@ -24,6 +24,7 @@ import { logEvent, shortMessage } from "@/lib/request-log";
 import { sanitizeTools, toRuntimeMessages } from "@/lib/openai-shape";
 import { syncFromRcsl } from "@/lib/rcsl";
 import { encryptSecret, validateToolSecrets } from "@/lib/secrets";
+import { checkSettings, settingsCheckConfigured } from "@/lib/settings-check";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -95,6 +96,18 @@ export async function saveVersionAction(agentId: string, input: unknown, publish
     const version = await saveVersion(agentId, await validateVersion(projectId, input), user.email, publish);
     revalidatePath(`/agents/${agentId}`);
     return version;
+  });
+}
+
+/** Try the draft's model and settings against OpenAI with one tiny request, so a refusal shows before a chat does. */
+export async function checkSettingsAction(agentId: string, input: unknown) {
+  return run("checkSettingsAction", async () => {
+    const found = await getAgent(agentId);
+    if (!found) throw new Error("agent 不存在");
+    await requireProjectRole(found.agent.projectId, "editor");
+    if (!settingsCheckConfigured()) throw new Error("settings check is not configured");
+    const { model, settings } = z.object({ model: z.string().trim().min(1), settings: agentSettingsSchema }).parse(input);
+    return checkSettings(found.organizationName, found.projectName, model, settings);
   });
 }
 

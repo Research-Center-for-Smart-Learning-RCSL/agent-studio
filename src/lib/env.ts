@@ -34,6 +34,11 @@ export const env = {
   get logsServiceToken(): string | null {
     return process.env.LOGS_SERVICE_TOKEN?.trim() || null;
   },
+  /** Base URL of the chat backend (agent.rcsl.online's API); the settings check is hidden when unset. */
+  get backendApi(): string | null {
+    const value = process.env.BACKEND_API?.trim();
+    return value ? value.replace(/\/+$/, "") : null;
+  },
   /** Comma-separated emails that are always admins. */
   get adminEmails(): Set<string> {
     return new Set(
