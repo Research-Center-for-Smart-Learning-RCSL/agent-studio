@@ -14,12 +14,13 @@ import { useRouter } from "next/navigation";
 import { leaveTarget } from "@/lib/leave-guard";
 import Editor from "@monaco-editor/react";
 import { CloudUploadOutlined, CopyOutlined, DiffOutlined, ExclamationCircleOutlined, FileTextOutlined, FullscreenOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Card, Col, Collapse, Dropdown, Form, Input, InputNumber, Modal, Popconfirm, Popover, Row, Select, Space, Switch, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Col, Collapse, Dropdown, Flex, Form, Input, InputNumber, Modal, Popconfirm, Popover, Row, Select, Space, Switch, Tabs, Tag, Typography } from "antd";
 import type { AgentSettings, InstructionMessage } from "@/db/schema";
 import { attachmentNames, maxToolFiles, maxToolUploadBytes, maxToolUploadCount, readToolJson, toolAttachments, toolFileId, toolVectorStoreId, withAttachmentNames, type ToolUploadAttachment } from "@/lib/tool-attachments";
 import { maxToolSkills, toolSkillId, toolSkills } from "@/lib/tool-skills";
 import { checkSettingsAction, copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
 import type { SettingsCheck } from "@/lib/settings-check-result";
+import { formatPrice, pricingPageUrl } from "@/lib/model-price";
 import { applyLimits, availability, fixedValues, limitViolations, limitsOf, problemWith, rangeText, type Availability, type Change, type Field } from "@/lib/model-limits";
 
 export type ToolTemplate = { key: string; tool: Record<string, unknown> };
@@ -665,7 +666,7 @@ function ModelSettings(props: {
   onChange: (model: string, settings: AgentSettings) => void;
   check?: (model: string, settings: AgentSettings) => Promise<SettingsCheck>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const s = props.settings;
   const [checking, setChecking] = useState(false);
   // A verdict belongs to the settings it was given for, and stops showing once they change.
@@ -717,16 +718,31 @@ function ModelSettings(props: {
 
   return (
     <Form layout="vertical" disabled={props.readOnly} style={{ maxWidth: 560 }}>
-      <Form.Item label={t("模型")} htmlFor="agent-model" required>
+      <Form.Item
+        label={t("模型")}
+        htmlFor="agent-model"
+        required
+        extra={
+          <a href={pricingPageUrl(locale)} target="_blank" rel="noopener noreferrer">
+            {t("查看各模型價格")}
+          </a>
+        }
+      >
         <Select
           id="agent-model"
           aria-label={t("模型")}
           placeholder={t("選擇模型")}
           value={selectValue}
           options={[
-            ...props.presets.map((p) => ({ value: p.model, label: p.model })),
-            { value: MANUAL_MODEL, label: t("其他模型（手動輸入）") },
+            ...props.presets.map((p) => ({ value: p.model, label: p.model, price: p.price ? formatPrice(p.price) : null })),
+            { value: MANUAL_MODEL, label: t("其他模型（手動輸入）"), price: null },
           ]}
+          optionRender={(option) => (
+            <Flex justify="space-between" gap={12}>
+              <span>{option.label}</span>
+              {option.data.price && <Typography.Text type="secondary">{option.data.price}</Typography.Text>}
+            </Flex>
+          )}
           onChange={(value) => {
             if (value === MANUAL_MODEL) {
               // Start from an empty field: keeping a preset's ID would leave its cost warning showing.

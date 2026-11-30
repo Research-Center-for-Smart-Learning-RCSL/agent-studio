@@ -19,8 +19,9 @@ import {
 import { can, ForbiddenError, requireAdmin, requireManager, requireProjectRole, requireUser, type CurrentUser } from "@/lib/authz";
 import { canGrantSecret, canManageOrganization, canManageSecret, membershipOrganization, newSecretOwner, roleFitsScope } from "@/lib/org-admin";
 import { mcpServerUrl, validMcpCredentialField } from "@/lib/mcp-credentials";
-import { initialModel, parseModelPresets } from "@/lib/models";
+import { initialModel, maxModelPresets, parseModelPresets } from "@/lib/models";
 import { limitViolations, limitsOf } from "@/lib/model-limits";
+import { PRICING_SOURCE_URL, parseStandardPrices } from "@/lib/model-price";
 import { logEvent, shortMessage } from "@/lib/request-log";
 import { sanitizeTools, toRuntimeMessages } from "@/lib/openai-shape";
 import { syncFromRcsl } from "@/lib/rcsl";
@@ -448,6 +449,19 @@ export async function deleteAnnouncementAction(id: unknown) {
 }
 
 /** Replaces the editor's model dropdown with the submitted list, in the submitted order. */
+/** Reads OpenAI's current prices for the given models. Nothing is saved: the administrator reviews and saves. */
+export async function fetchModelPricesAction(models: unknown) {
+  return run("fetchModelPricesAction", async () => {
+    await requireAdmin();
+    const list = z.array(z.string().trim().min(1).max(200)).max(maxModelPresets).parse(models);
+    const response = await fetch(PRICING_SOURCE_URL, { signal: AbortSignal.timeout(10_000), cache: "no-store" });
+    if (!response.ok) throw new Error(`價格頁回應 ${response.status}`);
+    const text = await response.text();
+    if (text.length > 2_000_000) throw new Error("價格頁內容過大");
+    return { ...parseStandardPrices(text, list), asOf: new Date().toISOString().slice(0, 10) };
+  });
+}
+
 export async function saveModelPresetsAction(input: unknown) {
   return run("saveModelPresetsAction", async () => {
     const admin = await requireAdmin();

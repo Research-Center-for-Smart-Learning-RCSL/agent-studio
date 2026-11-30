@@ -70,7 +70,7 @@ export default async function AdminPage() {
     .map(({ serverUrl, field, name: secret }) => ({ id, name, projectId, serverUrl, field, secret })));
 
   const presetRows = user.isAdmin
-    ? await db.select({ model: modelPresets.model, costly: modelPresets.costly, limits: modelPresets.limits }).from(modelPresets).orderBy(asc(modelPresets.position))
+    ? await db.select({ model: modelPresets.model, costly: modelPresets.costly, limits: modelPresets.limits, price: modelPresets.price }).from(modelPresets).orderBy(asc(modelPresets.position))
     : [];
 
   const announcementRows = user.isAdmin ? await db.select().from(announcements).orderBy(desc(announcements.publishedAt), desc(announcements.id)) : [];

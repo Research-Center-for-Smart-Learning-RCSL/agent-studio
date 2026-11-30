@@ -16,6 +16,7 @@ import {
 import type { AgentSettings } from "@/lib/agent-settings";
 import type { LocalizedText } from "@/lib/announcements";
 import type { ModelLimits } from "@/lib/model-limits";
+import type { ModelPrice } from "@/lib/model-price";
 
 export type { AgentSettings };
 
@@ -176,6 +177,8 @@ export const modelPresets = pgTable("model_presets", {
   costly: boolean("costly").notNull().default(false),
   /** What the model accepts for temperature, top_p, reasoning effort and verbosity; null = not measured, nothing enforced. */
   limits: jsonb("limits").$type<ModelLimits>(),
+  /** Standard short-context USD per million tokens, shown next to the model name; null = not shown. */
+  price: jsonb("price").$type<ModelPrice>(),
   position: integer("position").notNull(),
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
