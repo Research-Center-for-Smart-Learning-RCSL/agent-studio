@@ -705,7 +705,9 @@
     "請選擇一個組織與至少一個專案": "Select one organization and at least one project",
     "一次最多 200 筆授權": "At most 200 grants at once",
     "所選專案不屬於這個組織": "The selected projects do not belong to this organization",
-    "可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。": "You can paste several emails, separated by commas, spaces, line breaks or tabs."
+    "可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。": "You can paste several emails, separated by commas, spaces, line breaks or tabs.",
+    "公告管理": "Manage announcements",
+    "紀錄": "Records"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1413,6 +1415,8 @@
     "請選擇一個組織與至少一個專案": "Wybierz jedną organizację i co najmniej jeden projekt",
     "一次最多 200 筆授權": "Najwyżej 200 uprawnień naraz",
     "所選專案不屬於這個組織": "Wybrane projekty nie należą do tej organizacji",
-    "可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。": "Można wkleić kilka e-maili, oddzielonych przecinkami, spacjami, nowymi wierszami lub tabulatorami."
+    "可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。": "Można wkleić kilka e-maili, oddzielonych przecinkami, spacjami, nowymi wierszami lub tabulatorami.",
+    "公告管理": "Zarządzanie ogłoszeniami",
+    "紀錄": "Zapisy"
   }
 }
