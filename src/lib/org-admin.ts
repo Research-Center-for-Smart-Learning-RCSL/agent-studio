@@ -23,6 +23,22 @@ export function projectsOutsideOrganization(requested: readonly string[], known:
   return requested.filter((id) => !inside.has(id));
 }
 
+const roleRank: Record<MembershipRole, number> = { viewer: 1, editor: 2, manager: 3 };
+
+export type GrantEffect = "new" | "unchanged" | "raise" | "lower" | "ineffective";
+
+/**
+ * What granting `role` does to someone. `current` is the role they hold on exactly that target and `inherited`
+ * the role they already hold through the organization when the target is a project (effective access is the
+ * higher of the two), so a project grant at or below it changes nothing in practice.
+ */
+export function grantEffect(role: MembershipRole, current: MembershipRole | null, inherited: MembershipRole | null): GrantEffect {
+  if (current === role) return "unchanged";
+  if (inherited && roleRank[inherited] >= roleRank[role]) return "ineffective";
+  if (current) return roleRank[role] > roleRank[current] ? "raise" : "lower";
+  return "new";
+}
+
 export function canManageOrganization(isAdmin: boolean, managed: ReadonlySet<string>, organizationId: string | null): boolean {
   return isAdmin || (organizationId !== null && managed.has(organizationId));
 }

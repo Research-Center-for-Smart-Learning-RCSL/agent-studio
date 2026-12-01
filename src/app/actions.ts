@@ -216,49 +216,67 @@ function checkNotSelf(actor: CurrentUser, targetEmail: string) {
   if (!actor.isAdmin && targetEmail === actor.email) throw new Error("不能修改自己的權限");
 }
 
-/** Grants one person a role over a whole organization, or over several of its projects at once, all or nothing. */
-export async function addMembershipsAction(input: { email: string; organizationId: string; scope: "organization" | "project"; projectIds: string[]; role: "viewer" | "editor" | "manager" }) {
+/**
+ * Grants several people a role over whole organizations, or over projects of one organization, all or nothing.
+ * A grant that changes nothing is skipped, and the audit event keeps the role it replaced so it can be undone.
+ */
+export async function addMembershipsAction(input: { emails: string[]; scope: "organization" | "project"; organizationIds: string[]; projectIds: string[]; role: "viewer" | "editor" | "manager" }) {
   return run("addMembershipsAction", async () => {
     const admin = await requireManager();
     const parsed = z
       .object({
-        email: z.string().trim().toLowerCase().email(),
-        organizationId: z.string().min(1),
+        emails: z.array(z.string().trim().toLowerCase().email()).min(1).max(50),
         scope: z.enum(["organization", "project"]),
+        organizationIds: z.array(z.string().min(1)).min(1).max(50),
         projectIds: z.array(z.string().min(1)).max(200),
         role: z.enum(["viewer", "editor", "manager"]),
       })
-      .refine((value) => value.scope === "organization" || value.projectIds.length > 0, "請至少選擇一個專案")
+      .refine((value) => value.scope === "organization" || (new Set(value.organizationIds).size === 1 && value.projectIds.length > 0), "請選擇一個組織與至少一個專案")
       .parse(input);
     if (!roleFitsScope(parsed.scope, parsed.role)) throw new Error("組織管理者只能授予整個組織");
-    if (!canManageOrganization(admin.isAdmin, admin.managedOrgIds, parsed.organizationId)) throw new ForbiddenError();
-    checkNotSelf(admin, parsed.email);
+    const emails = [...new Set(parsed.emails)];
+    const organizationIds = [...new Set(parsed.organizationIds)];
     const projectIds = parsed.scope === "project" ? [...new Set(parsed.projectIds)] : [];
-    if (projectIds.length) {
-      const known = await db.select({ id: projects.id, organizationId: projects.organizationId }).from(projects).where(inArray(projects.id, projectIds));
-      if (projectsOutsideOrganization(projectIds, known, parsed.organizationId).length) throw new Error("所選專案不屬於這個組織");
-    }
+    for (const organizationId of organizationIds) if (!canManageOrganization(admin.isAdmin, admin.managedOrgIds, organizationId)) throw new ForbiddenError();
+    for (const email of emails) checkNotSelf(admin, email);
+    const targets = parsed.scope === "organization" ? organizationIds : projectIds;
+    if (emails.length * targets.length > 200) throw new Error("一次最多 200 筆授權");
+
+    let granted = 0;
     await db.transaction(async (tx) => {
-      await tx.insert(users).values({ email: parsed.email }).onConflictDoNothing();
-      const targets = parsed.scope === "organization" ? [parsed.organizationId] : projectIds;
-      for (const scopeId of targets) {
-        const values = { userEmail: parsed.email, role: parsed.role };
-        if (parsed.scope === "organization") {
-          await tx.insert(memberships).values({ ...values, organizationId: scopeId }).onConflictDoUpdate({ target: [memberships.userEmail, memberships.organizationId], set: { role: parsed.role } });
-        } else {
-          await tx.insert(memberships).values({ ...values, projectId: scopeId }).onConflictDoUpdate({ target: [memberships.userEmail, memberships.projectId], set: { role: parsed.role } });
+      if (projectIds.length) {
+        // Read under the same transaction and lock: a sync that moves a project to another organization must not slip in between the check and the write.
+        const known = await tx.select({ id: projects.id, organizationId: projects.organizationId }).from(projects).where(inArray(projects.id, projectIds)).for("share");
+        if (projectsOutsideOrganization(projectIds, known, organizationIds[0]).length) throw new Error("所選專案不屬於這個組織");
+      }
+      await tx.insert(users).values(emails.map((email) => ({ email }))).onConflictDoNothing();
+      const held = await tx
+        .select({ userEmail: memberships.userEmail, organizationId: memberships.organizationId, projectId: memberships.projectId, role: memberships.role })
+        .from(memberships)
+        .where(and(inArray(memberships.userEmail, emails), inArray(parsed.scope === "organization" ? memberships.organizationId : memberships.projectId, targets)));
+      const previous = new Map(held.map((m) => [`${m.userEmail}|${m.organizationId ?? m.projectId}`, m.role]));
+      for (const email of emails) {
+        for (const scopeId of targets) {
+          const before = previous.get(`${email}|${scopeId}`) ?? null;
+          if (before === parsed.role) continue;
+          if (parsed.scope === "organization") {
+            await tx.insert(memberships).values({ userEmail: email, role: parsed.role, organizationId: scopeId }).onConflictDoUpdate({ target: [memberships.userEmail, memberships.organizationId], set: { role: parsed.role } });
+          } else {
+            await tx.insert(memberships).values({ userEmail: email, role: parsed.role, projectId: scopeId }).onConflictDoUpdate({ target: [memberships.userEmail, memberships.projectId], set: { role: parsed.role } });
+          }
+          await tx.insert(auditEvents).values({
+            actor: admin.email,
+            action: "membership.set",
+            targetType: "user",
+            targetId: email,
+            detail: { email, scope: parsed.scope, scopeId, role: parsed.role, previousRole: before, organizationId: parsed.scope === "organization" ? scopeId : organizationIds[0] },
+          });
+          granted += 1;
         }
-        await tx.insert(auditEvents).values({
-          actor: admin.email,
-          action: "membership.set",
-          targetType: "user",
-          targetId: parsed.email,
-          detail: { email: parsed.email, scope: parsed.scope, scopeId, role: parsed.role, organizationId: parsed.organizationId },
-        });
       }
     });
     revalidatePath("/admin");
-    return { granted: parsed.scope === "organization" ? 1 : projectIds.length };
+    return { granted, unchanged: emails.length * targets.length - granted };
   });
 }
 

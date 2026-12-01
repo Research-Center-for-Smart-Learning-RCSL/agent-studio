@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canGrantSecret, canManageOrganization, canManageSecret, managedOrganizations, membershipOrganization, newSecretOwner, projectsOutsideOrganization, roleFitsScope } from "../src/lib/org-admin";
+import { canGrantSecret, canManageOrganization, canManageSecret, managedOrganizations, membershipOrganization, newSecretOwner, grantEffect, projectsOutsideOrganization, roleFitsScope } from "../src/lib/org-admin";
 
 const managed = new Set(["org-a"]);
 
@@ -17,6 +17,25 @@ describe("projectsOutsideOrganization", () => {
   });
   it("flags everything when the organization has none of them", () => {
     expect(projectsOutsideOrganization(["p1"], known, "o9")).toEqual(["p1"]);
+  });
+});
+
+describe("grantEffect", () => {
+  it("is new when the person holds nothing on the target", () => {
+    expect(grantEffect("editor", null, null)).toBe("new");
+    expect(grantEffect("editor", null, "viewer")).toBe("new");
+  });
+  it("is unchanged when the role is already held", () => {
+    expect(grantEffect("editor", "editor", null)).toBe("unchanged");
+  });
+  it("raises and lowers an existing role", () => {
+    expect(grantEffect("editor", "viewer", null)).toBe("raise");
+    expect(grantEffect("viewer", "editor", null)).toBe("lower");
+  });
+  it("is ineffective when the organization role already covers it", () => {
+    expect(grantEffect("viewer", null, "editor")).toBe("ineffective");
+    expect(grantEffect("editor", null, "editor")).toBe("ineffective");
+    expect(grantEffect("editor", "viewer", "manager")).toBe("ineffective");
   });
 });
 
