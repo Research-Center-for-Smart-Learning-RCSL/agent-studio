@@ -1,7 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { canGrantSecret, canManageOrganization, canManageSecret, managedOrganizations, membershipOrganization, newSecretOwner, roleFitsScope } from "../src/lib/org-admin";
+import { canGrantSecret, canManageOrganization, canManageSecret, managedOrganizations, membershipOrganization, newSecretOwner, grantEffect, projectsOutsideOrganization, roleFitsScope } from "../src/lib/org-admin";
 
 const managed = new Set(["org-a"]);
+
+describe("projectsOutsideOrganization", () => {
+  const known = [
+    { id: "p1", organizationId: "o1" },
+    { id: "p2", organizationId: "o1" },
+    { id: "p3", organizationId: "o2" },
+  ];
+  it("returns nothing when every requested project belongs to the organization", () => {
+    expect(projectsOutsideOrganization(["p1", "p2"], known, "o1")).toEqual([]);
+  });
+  it("names projects of another organization and projects that do not exist", () => {
+    expect(projectsOutsideOrganization(["p1", "p3", "missing"], known, "o1")).toEqual(["p3", "missing"]);
+  });
+  it("flags everything when the organization has none of them", () => {
+    expect(projectsOutsideOrganization(["p1"], known, "o9")).toEqual(["p1"]);
+  });
+});
+
+describe("grantEffect", () => {
+  it("is new when the person holds nothing on the target", () => {
+    expect(grantEffect("editor", null, null)).toBe("new");
+    expect(grantEffect("editor", null, "viewer")).toBe("new");
+  });
+  it("is unchanged when the role is already held", () => {
+    expect(grantEffect("editor", "editor", null)).toBe("unchanged");
+  });
+  it("raises and lowers an existing role", () => {
+    expect(grantEffect("editor", "viewer", null)).toBe("raise");
+    expect(grantEffect("viewer", "editor", null)).toBe("lower");
+  });
+  it("is ineffective when the organization role already covers it", () => {
+    expect(grantEffect("viewer", null, "editor")).toBe("ineffective");
+    expect(grantEffect("editor", null, "editor")).toBe("ineffective");
+    expect(grantEffect("editor", "viewer", "manager")).toBe("ineffective");
+  });
+  it("still lowers a project role that the organization role does not cover", () => {
+    // Organization viewer plus project editor: granting viewer on the project takes effective access from editor to viewer.
+    expect(grantEffect("viewer", "editor", "viewer")).toBe("lower");
+    expect(grantEffect("editor", "viewer", "viewer")).toBe("raise");
+  });
+});
 
 describe("organization manager rules", () => {
   it("keeps the manager role to whole organizations", () => {

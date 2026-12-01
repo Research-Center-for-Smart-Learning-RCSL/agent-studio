@@ -62,6 +62,8 @@
 .page .form :global(.ant-form-item).field { flex: 1 1 11rem; }
 .page .form :global(.ant-form-item).scope { flex: 2 1 13rem; }
 
+.page .preview { margin-top: 8px; }
+
 .formHint:global(.ant-typography) {
   margin-block: 0 8px;
 }

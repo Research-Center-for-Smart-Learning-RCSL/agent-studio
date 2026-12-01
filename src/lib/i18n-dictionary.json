@@ -691,7 +691,21 @@
     "價格頁沒有符合的模型": "The pricing page lists none of these models",
     "找不到價格：{0}": "No price found for: {0}",
     "從 OpenAI 更新價格": "Update prices from OpenAI",
-    "查看各模型價格": "See prices for each model"
+    "查看各模型價格": "See prices for each model",
+    "Google 帳號 email（可貼上多個）": "Google account email (paste several)",
+    "指定專案": "Specific projects",
+    "請輸入 email": "Enter an email",
+    "email 格式不正確": "Invalid email format",
+    "請選擇組織": "Select an organization",
+    "已授權 {0} 筆": "Granted {0} memberships",
+    "沒有變更，權限本來就相同": "Nothing changed: the roles were already the same",
+    "{0} 在「{1}」的角色會由{2}改為{3}": "{0}: role in \"{1}\" changes from {2} to {3}",
+    "{0} 在「{1}」已是{2}，不會變更": "{0} is already {2} in \"{1}\"; no change",
+    "{0} 已透過整個組織擁有「{1}」的{2}，這項授權不會改變權限": "{0} already has {2} in \"{1}\" through the organization; this grant changes nothing",
+    "另有 {0} 項": "{0} more",
+    "請選擇一個組織與至少一個專案": "Select one organization and at least one project",
+    "一次最多 200 筆授權": "At most 200 grants at once",
+    "所選專案不屬於這個組織": "The selected projects do not belong to this organization"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1385,6 +1399,20 @@
     "價格頁沒有符合的模型": "Strona z cennikiem nie zawiera żadnego z tych modeli",
     "找不到價格：{0}": "Nie znaleziono ceny dla: {0}",
     "從 OpenAI 更新價格": "Zaktualizuj ceny z OpenAI",
-    "查看各模型價格": "Zobacz ceny poszczególnych modeli"
+    "查看各模型價格": "Zobacz ceny poszczególnych modeli",
+    "Google 帳號 email（可貼上多個）": "E-mail konta Google (można wkleić kilka)",
+    "指定專案": "Wybrane projekty",
+    "請輸入 email": "Wpisz e-mail",
+    "email 格式不正確": "Nieprawidłowy format e-mail",
+    "請選擇組織": "Wybierz organizację",
+    "已授權 {0} 筆": "Przyznano uprawnienia: {0}",
+    "沒有變更，權限本來就相同": "Bez zmian: role były już takie same",
+    "{0} 在「{1}」的角色會由{2}改為{3}": "{0}: rola w \"{1}\" zmieni się z {2} na {3}",
+    "{0} 在「{1}」已是{2}，不會變更": "{0} ma już rolę {2} w \"{1}\"; bez zmian",
+    "{0} 已透過整個組織擁有「{1}」的{2}，這項授權不會改變權限": "{0} ma już rolę {2} w \"{1}\" przez organizację; to uprawnienie nic nie zmieni",
+    "另有 {0} 項": "Jeszcze {0}",
+    "請選擇一個組織與至少一個專案": "Wybierz jedną organizację i co najmniej jeden projekt",
+    "一次最多 200 筆授權": "Najwyżej 200 uprawnień naraz",
+    "所選專案不屬於這個組織": "Wybrane projekty nie należą do tej organizacji"
   }
 }
