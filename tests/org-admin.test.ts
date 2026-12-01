@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { canGrantSecret, canManageOrganization, canManageSecret, managedOrganizations, membershipOrganization, newSecretOwner, roleFitsScope } from "../src/lib/org-admin";
+import { canGrantSecret, canManageOrganization, canManageSecret, managedOrganizations, membershipOrganization, newSecretOwner, projectsOutsideOrganization, roleFitsScope } from "../src/lib/org-admin";
 
 const managed = new Set(["org-a"]);
+
+describe("projectsOutsideOrganization", () => {
+  const known = [
+    { id: "p1", organizationId: "o1" },
+    { id: "p2", organizationId: "o1" },
+    { id: "p3", organizationId: "o2" },
+  ];
+  it("returns nothing when every requested project belongs to the organization", () => {
+    expect(projectsOutsideOrganization(["p1", "p2"], known, "o1")).toEqual([]);
+  });
+  it("names projects of another organization and projects that do not exist", () => {
+    expect(projectsOutsideOrganization(["p1", "p3", "missing"], known, "o1")).toEqual(["p3", "missing"]);
+  });
+  it("flags everything when the organization has none of them", () => {
+    expect(projectsOutsideOrganization(["p1"], known, "o9")).toEqual(["p1"]);
+  });
+});
 
 describe("organization manager rules", () => {
   it("keeps the manager role to whole organizations", () => {

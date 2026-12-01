@@ -16,7 +16,7 @@ import { DirectoryRobot } from "../directory-robot";
 import { AnnouncementsTab, type AdminAnnouncement } from "./announcements-tab";
 import { RequestLogsTab } from "./request-logs-tab";
 import {
-  addMembershipAction,
+  addMembershipsAction,
   deleteSecretAction,
   deleteUserAction,
   removeMembershipAction,
@@ -93,11 +93,16 @@ function Announcements(props: Props) {
   return <AnnouncementsTab announcements={props.announcements} act={useAction()} />;
 }
 
+/** The multi-select's first option, standing for every project of the organization. */
+const WHOLE_ORGANIZATION = "__organization__";
+
 function Members(props: Props) {
   const { t, locale } = useI18n();
   const act = useAction();
-  const [form] = Form.useForm<{ email: string; scope: "organization" | "project"; scopeId: string; role: "viewer" | "editor" | "manager" }>();
-  const scope = Form.useWatch("scope", form) ?? "organization";
+  const [form] = Form.useForm<{ email: string; organizationId: string; scopeIds: string[]; role: "viewer" | "editor" | "manager" }>();
+  const organizationId = Form.useWatch("organizationId", form);
+  const scopeIds = Form.useWatch("scopeIds", form) ?? [];
+  const wholeOrganization = scopeIds.includes(WHOLE_ORGANIZATION);
   const orgName = new Map(props.organizations.map((o) => [o.id, o.name]));
   const projectName = new Map(props.projects.map((p) => [p.id, `${orgName.get(p.organizationId)} / ${p.name}`]));
   // On a phone each member is a card and the authorization form opens on demand, so the list stays in view while it is reviewed.
@@ -112,11 +117,17 @@ function Members(props: Props) {
       form={form}
       layout="inline"
       size="small"
-      initialValues={{ scope: "organization", role: "editor" }}
+      // Managing is over a whole organization, so picking single projects takes that role back to editor.
+      onValuesChange={(_, all) => { if (all.role === "manager" && !(all.scopeIds ?? []).includes(WHOLE_ORGANIZATION)) form.setFieldValue("role", "editor"); }}
+      initialValues={{ role: "editor", organizationId: props.organizations.length === 1 ? props.organizations[0].id : undefined, scopeIds: [WHOLE_ORGANIZATION] }}
       onFinish={async (values) => {
-        const r = await act(addMembershipAction(values), t("已授權"));
+        const whole = values.scopeIds.includes(WHOLE_ORGANIZATION);
+        const r = await act(
+          addMembershipsAction({ email: values.email, organizationId: values.organizationId, scope: whole ? "organization" : "project", projectIds: whole ? [] : values.scopeIds, role: values.role }),
+          t("已授權"),
+        );
         if (r.ok) {
-          form.resetFields(["email", "scopeId"]);
+          form.resetFields(["email", "scopeIds"]);
           setGrantOpen(false);
         }
       }}
@@ -124,27 +135,39 @@ function Members(props: Props) {
       <Form.Item name="email" className={styles.field} rules={[{ required: true, type: "email" }]}>
         <Input aria-label={t("Google 帳號 email")} placeholder={t("Google 帳號 email")} />
       </Form.Item>
-      <Form.Item name="scope">
-        <Radio.Group
-          options={[
-            { value: "organization", label: t("整個組織") },
-            { value: "project", label: t("單一專案") },
-          ]}
-          onChange={() => { form.setFieldValue("scopeId", undefined); form.setFieldValue("role", "editor"); }}
-        />
-      </Form.Item>
-      <Form.Item name="scopeId" className={styles.scope} rules={[{ required: true }]}>
+      <Form.Item name="organizationId" className={styles.scope} rules={[{ required: true }]}>
         <Select
-          aria-label={scope === "organization" ? t("選擇組織") : t("選擇專案")}
+          aria-label={t("選擇組織")}
           popupMatchSelectWidth={phone ? true : 480}
           classNames={{ popup: { root: "admin-scope-dropdown" } }}
           showSearch={{ optionFilterProp: "label" }}
-          placeholder={scope === "organization" ? t("選擇組織") : t("選擇專案")}
-          options={
-            scope === "organization"
-              ? props.organizations.map((o) => ({ value: o.id, label: o.name }))
-              : props.projects.map((p) => ({ value: p.id, label: projectName.get(p.id) }))
-          }
+          placeholder={t("選擇組織")}
+          options={props.organizations.map((o) => ({ value: o.id, label: o.name }))}
+          onChange={() => { form.setFieldValue("scopeIds", [WHOLE_ORGANIZATION]); form.setFieldValue("role", "editor"); }}
+        />
+      </Form.Item>
+      <Form.Item
+        name="scopeIds"
+        className={styles.scope}
+        rules={[{ required: true, type: "array", min: 1 }]}
+        // The whole organization already covers every project, so it and single projects exclude each other.
+        normalize={(next: string[] | undefined, previous: string[] | undefined) => {
+          const chosen = next ?? [];
+          if (chosen.includes(WHOLE_ORGANIZATION) && !(previous ?? []).includes(WHOLE_ORGANIZATION)) return [WHOLE_ORGANIZATION];
+          return chosen.filter((id) => id !== WHOLE_ORGANIZATION);
+        }}
+      >
+        <Select
+          mode="multiple"
+          aria-label={t("授權範圍")}
+          disabled={!organizationId}
+          popupMatchSelectWidth={phone ? true : 480}
+          showSearch={{ optionFilterProp: "label" }}
+          placeholder={t("先選組織，再選整個組織或專案")}
+          options={[
+            { value: WHOLE_ORGANIZATION, label: t("整個組織（含日後新增的專案）") },
+            ...props.projects.filter((p) => p.organizationId === organizationId).map((p) => ({ value: p.id, label: p.name })),
+          ]}
         />
       </Form.Item>
       <Form.Item name="role">
@@ -155,7 +178,7 @@ function Members(props: Props) {
             { value: "editor", label: t("可編輯") },
             { value: "viewer", label: t("只能檢視") },
             // Managing is over a whole organization, so it is offered only with that scope.
-            ...(scope === "organization" ? [{ value: "manager", label: t("組織管理者") }] : []),
+            ...(wholeOrganization ? [{ value: "manager", label: t("組織管理者") }] : []),
           ]}
         />
       </Form.Item>

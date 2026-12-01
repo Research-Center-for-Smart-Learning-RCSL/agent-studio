@@ -17,6 +17,12 @@ export function membershipOrganization(scope: MembershipScope, scopeId: string, 
   return scope === "organization" ? scopeId : projectOrganization;
 }
 
+/** The requested projects that do not exist or belong to another organization; empty means they all fit. */
+export function projectsOutsideOrganization(requested: readonly string[], known: readonly { id: string; organizationId: string }[], organizationId: string): string[] {
+  const inside = new Set(known.filter((project) => project.organizationId === organizationId).map((project) => project.id));
+  return requested.filter((id) => !inside.has(id));
+}
+
 export function canManageOrganization(isAdmin: boolean, managed: ReadonlySet<string>, organizationId: string | null): boolean {
   return isAdmin || (organizationId !== null && managed.has(organizationId));
 }

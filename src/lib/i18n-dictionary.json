@@ -691,7 +691,10 @@
     "價格頁沒有符合的模型": "The pricing page lists none of these models",
     "找不到價格：{0}": "No price found for: {0}",
     "從 OpenAI 更新價格": "Update prices from OpenAI",
-    "查看各模型價格": "See prices for each model"
+    "查看各模型價格": "See prices for each model",
+    "授權範圍": "Scope",
+    "先選組織，再選整個組織或專案": "Pick an organization first, then the whole organization or projects",
+    "整個組織（含日後新增的專案）": "Whole organization (including projects added later)"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1385,6 +1388,9 @@
     "價格頁沒有符合的模型": "Strona z cennikiem nie zawiera żadnego z tych modeli",
     "找不到價格：{0}": "Nie znaleziono ceny dla: {0}",
     "從 OpenAI 更新價格": "Zaktualizuj ceny z OpenAI",
-    "查看各模型價格": "Zobacz ceny poszczególnych modeli"
+    "查看各模型價格": "Zobacz ceny poszczególnych modeli",
+    "授權範圍": "Zakres",
+    "先選組織，再選整個組織或專案": "Najpierw wybierz organizację, potem całą organizację lub projekty",
+    "整個組織（含日後新增的專案）": "Cała organizacja (także projekty dodane później)"
   }
 }
