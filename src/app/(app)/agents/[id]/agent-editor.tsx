@@ -18,6 +18,7 @@ import { Alert, App, Button, Card, Col, Collapse, Dropdown, Flex, Form, Input, I
 import type { AgentSettings, InstructionMessage } from "@/db/schema";
 import { attachmentNames, maxToolFiles, maxToolUploadBytes, maxToolUploadCount, readToolJson, toolAttachments, toolFileId, toolVectorStoreId, withAttachmentNames, type ToolUploadAttachment } from "@/lib/tool-attachments";
 import { maxToolSkills, toolSkillId, toolSkills } from "@/lib/tool-skills";
+import { SkillManager, SkillVersionSelect } from "./skill-manager";
 import { checkSettingsAction, copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
 import type { SettingsCheck } from "@/lib/settings-check-result";
 import { formatPrice, pricingPageUrl } from "@/lib/model-price";
@@ -974,8 +975,9 @@ function ToolsEditor(props: {
   }, [editing, text]);
   const attachments = tool ? toolAttachments(tool) : null;
   const skills = tool ? toolSkills(tool) : null;
-  const [projectSkills, setProjectSkills] = useState<{ id: string; name: string; description: string }[] | null>(null);
+  const [projectSkills, setProjectSkills] = useState<{ id: string; name: string; description: string; defaultVersion: string }[] | null>(null);
   const [skillsError, setSkillsError] = useState<string>();
+  const [managerOpen, setManagerOpen] = useState(false);
   const isFile = attachments?.kind === "file";
   const needsVectorStore = attachments?.kind === "vectorStore" && attachments.refs.length === 0;
   const names = tool ? attachmentNames(tool) : {};
@@ -989,7 +991,7 @@ function ToolsEditor(props: {
     (async () => {
       try {
         const response = await fetch(skillsEndpoint, { signal: controller.signal });
-        const result = await readJson<{ skills: { id: string; name: string; description: string }[]; error: string }>(response);
+        const result = await readJson<{ skills: { id: string; name: string; description: string; defaultVersion: string }[]; error: string }>(response);
         if (!response.ok || !Array.isArray(result.skills)) throw new Error(result.error || "暫時無法讀取專案的 skills，仍可手動輸入 skill ID");
         setProjectSkills(result.skills);
         setSkillsError(undefined);
@@ -1273,6 +1275,37 @@ function ToolsEditor(props: {
                 }}
               />
             </Form.Item>
+            {props.canUpload && !props.readOnly && (
+              <Form.Item extra={t("上傳 skill 的 ZIP、管理版本、檢視內容與刪除。")}>
+                <Button onClick={() => setManagerOpen(true)} disabled={uploading}>{t("管理 Skills")}</Button>
+              </Form.Item>
+            )}
+            {skills.ids.length > 0 && (
+              <Form.Item
+                label={t("使用的版本")}
+                extra={t("跟隨預設版本時，skill 換了預設版本就會自動改用新版本；固定版本則不會變動。")}
+              >
+                <Space orientation="vertical" size={6} style={{ width: "100%" }}>
+                  {skills.ids.map((id) => {
+                    const known = projectSkills?.find((skill) => skill.id === id);
+                    return (
+                      <Flex key={id} align="center" justify="space-between" gap={12} wrap>
+                        <Typography.Text ellipsis style={{ maxWidth: 360 }} title={id}>{known?.name ?? id}</Typography.Text>
+                        <SkillVersionSelect
+                          agentId={props.agentId}
+                          skillId={id}
+                          defaultVersion={known?.defaultVersion}
+                          value={skills.versions[id]}
+                          canList={props.canUpload}
+                          disabled={props.readOnly || uploading}
+                          onChange={(version) => setText(JSON.stringify(skills.setVersion(id, version), null, 2))}
+                        />
+                      </Flex>
+                    );
+                  })}
+                </Space>
+              </Form.Item>
+            )}
           </Form>
         )}
         <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
@@ -1288,6 +1321,24 @@ function ToolsEditor(props: {
         </div>
         {error && <Typography.Text type="danger">{translateUploadError(error)}</Typography.Text>}
       </Modal>
+      {skills && props.canUpload && !props.readOnly && (
+        <SkillManager
+          agentId={props.agentId}
+          open={managerOpen}
+          attachedIds={skills.ids}
+          canAttach={!props.readOnly}
+          onClose={() => setManagerOpen(false)}
+          onAttach={(id) => {
+            if (skills.ids.includes(id)) return;
+            if (skills.ids.length >= maxToolSkills) {
+              message.error(t("最多可加入 {0} 個 skill", [maxToolSkills]));
+              return;
+            }
+            setText(JSON.stringify(skills.apply([...skills.ids, id]), null, 2));
+          }}
+          onChanged={() => setProjectSkills(null)}
+        />
+      )}
     </>
   );
 }
