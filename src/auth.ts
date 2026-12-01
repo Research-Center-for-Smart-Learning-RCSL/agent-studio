@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { env } from "@/lib/env";
+import { recordLogin } from "@/lib/login-events";
 
 // Local development only: sign in as any email without Google.
 const devLogin =
@@ -44,6 +45,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             isAdmin: env.adminEmails.has(email) ? true : sql`${users.isAdmin}`,
           },
         });
+      await recordLogin(email);
       return true;
     },
     async jwt({ token, profile, user }) {

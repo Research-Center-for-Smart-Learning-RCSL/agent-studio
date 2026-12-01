@@ -55,6 +55,28 @@ export const users = pgTable("users", {
   announcementsSeenAt: timestamp("announcements_seen_at", { withTimezone: true }),
 });
 
+/** One row per sign-in: where it came from (address and, once looked up, place) so an administrator can spot an unfamiliar login. Rows older than loginRetentionDays are deleted on the next sign-in. */
+export const loginEvents = pgTable(
+  "login_events",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userEmail: text("user_email")
+      .notNull()
+      .references(() => users.email, { onDelete: "cascade" }),
+    /** Null when the proxy sent no usable address. */
+    ip: text("ip"),
+    countryCode: text("country_code"),
+    country: text("country"),
+    region: text("region"),
+    city: text("city"),
+    isp: text("isp"),
+    /** When the place was filled in; null while the lookup is pending or failed. */
+    geoAt: timestamp("geo_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("login_events_user_idx").on(t.userEmail, t.createdAt)],
+);
+
 export const memberships = pgTable(
   "memberships",
   {

@@ -707,7 +707,9 @@
     "所選專案不屬於這個組織": "The selected projects do not belong to this organization",
     "可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。": "You can paste several emails, separated by commas, spaces, line breaks or tabs.",
     "公告管理": "Manage announcements",
-    "紀錄": "Records"
+    "紀錄": "Records",
+    "內部網路": "Internal network",
+    "歷史": "History"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1417,6 +1419,8 @@
     "所選專案不屬於這個組織": "Wybrane projekty nie należą do tej organizacji",
     "可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。": "Można wkleić kilka e-maili, oddzielonych przecinkami, spacjami, nowymi wierszami lub tabulatorami.",
     "公告管理": "Zarządzanie ogłoszeniami",
-    "紀錄": "Zapisy"
+    "紀錄": "Zapisy",
+    "內部網路": "Sieć wewnętrzna",
+    "歷史": "Historia"
   }
 }
