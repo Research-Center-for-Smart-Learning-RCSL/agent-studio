@@ -1,33 +1,38 @@
-import { getAgent } from "@/lib/agents";
-import { can, getCurrentUser } from "@/lib/authz";
-import { listProjectSkills, ProviderError } from "@/lib/openai-tool-files";
-import { canResolveToolFileKey, toolFileKey } from "@/lib/tool-file-credentials";
+import { listProjectSkills, createSkill } from "@/lib/openai-skills";
+import { failure, providerFailure, readSkillUpload, skillAccess } from "@/lib/skill-route";
+import { recordSkillEvent, skillUploadAction, uploadLimited } from "@/lib/tool-file-usage";
 
-type SkillRoute = RouteContext<"/api/agents/[id]/skills">;
+type SkillsRoute = RouteContext<"/api/agents/[id]/skills">;
 
-function failure(error: string, status: number) {
-  return Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
-}
+const noStore = { "Cache-Control": "no-store" };
 
 /** Lists the skills the agent's OpenAI project owns, for the Hosted Shell settings. Editors only. */
-export async function GET(_request: Request, context: SkillRoute) {
-  const user = await getCurrentUser();
-  if (!user) return failure("請先登入", 401);
-  const { id } = await context.params;
-  const found = await getAgent(id);
-  if (!found || !can(user, found.agent.projectId, "editor")) return failure("沒有專案編輯權限", 403);
-  const projectId = found.agent.projectId;
-  if (!canResolveToolFileKey(projectId)) return failure("專案尚未啟用 OpenAI 憑證查詢", 503);
+export async function GET(request: Request, context: SkillsRoute) {
+  const access = await skillAccess(request, context, false);
+  if (access instanceof Response) return access;
   try {
-    const key = await toolFileKey(projectId);
-    if (!key) return failure("專案的憑證已失效，請聯絡管理員", 503);
-    const skills = await listProjectSkills({ projectId, key });
-    return Response.json({ skills }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ skills: await listProjectSkills(access) }, { headers: noStore });
   } catch (error) {
-    const detail = error instanceof ProviderError
-      ? { status: error.status, code: error.code }
-      : { name: error instanceof Error ? error.name : typeof error };
-    console.error(`skills listing failed for ${projectId}`, detail);
-    return failure("暫時無法讀取專案的 skills，仍可手動輸入 skill ID", 502);
+    const response = providerFailure(error, access.projectId, "listing");
+    return response.status === 502 ? failure("暫時無法讀取專案的 skills，仍可手動輸入 skill ID", 502) : response;
+  }
+}
+
+/** Uploads a zip as a new skill in the project. */
+export async function POST(request: Request, context: SkillsRoute) {
+  const access = await skillAccess(request, context, true);
+  if (access instanceof Response) return access;
+  if (await uploadLimited(access.user.email, access.projectId, skillUploadAction)) return failure("上傳過於頻繁，請稍後再試", 429);
+  const upload = await readSkillUpload(request);
+  if (upload instanceof Response) return upload;
+  try {
+    const { skill, ready } = await createSkill(access, upload.bytes, upload.filename);
+    // The skill already exists in OpenAI, so a failed audit write must not turn it into an error.
+    await recordSkillEvent(access.user.email, access.agentId, skillUploadAction, {
+      projectId: access.projectId, skillId: skill.id, name: skill.name, version: skill.defaultVersion, files: upload.summary.files,
+    }).catch((error: unknown) => console.error("skills audit write failed", error instanceof Error ? error.name : typeof error));
+    return Response.json({ skill, ready }, { status: 201, headers: noStore });
+  } catch (error) {
+    return providerFailure(error, access.projectId, "create");
   }
 }

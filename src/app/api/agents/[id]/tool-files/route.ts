@@ -3,6 +3,7 @@ import { can, getCurrentUser } from "@/lib/authz";
 import { ProviderError, searchIndexStatus, uploadToolFiles } from "@/lib/openai-tool-files";
 import { maxToolUploadBytes, maxToolUploadCount, toolVectorStoreId } from "@/lib/tool-attachments";
 import { canResolveToolFileKey, toolFileKey } from "@/lib/tool-file-credentials";
+import { fromOwnSite } from "@/lib/request-origin";
 import { recordUpload, uploadLimited } from "@/lib/tool-file-usage";
 
 type FileRoute = RouteContext<"/api/agents/[id]/tool-files">;
@@ -55,17 +56,8 @@ async function projectAccess(context: FileRoute) {
   }
 }
 
-/** The origin browsers send for this deployment: AUTH_URL when set, else the host the proxy forwarded. */
-function expectedOrigin(request: Request) {
-  if (process.env.AUTH_URL) return new URL(process.env.AUTH_URL).origin;
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ?? new URL(request.url).protocol.replace(":", "");
-  return host ? `${proto}://${host}` : new URL(request.url).origin;
-}
-
 export async function POST(request: Request, context: FileRoute) {
-  const site = request.headers.get("sec-fetch-site");
-  if (request.headers.get("origin") !== expectedOrigin(request) || (site && site !== "same-origin")) {
+  if (!fromOwnSite(request)) {
     return failure("只能從 RCSL Agent Studio 上傳檔案", 403);
   }
 

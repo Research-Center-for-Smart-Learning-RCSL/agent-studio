@@ -1,6 +1,5 @@
 import "server-only";
 import { toolFileId, toolVectorStoreId, type ToolUploadMode } from "./tool-attachments";
-import { toolSkillId } from "./tool-skills";
 
 export type ToolFileAccess = { projectId: string; key: string };
 
@@ -11,7 +10,7 @@ export class ProviderError extends Error {
   }
 }
 
-async function send(access: ToolFileAccess, path: string, init?: RequestInit) {
+export async function send(access: ToolFileAccess, path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${access.key}`);
   headers.set("OpenAI-Project", access.projectId);
@@ -23,7 +22,7 @@ async function send(access: ToolFileAccess, path: string, init?: RequestInit) {
   });
 }
 
-async function rejected(response: Response) {
+export async function rejected(response: Response) {
   const body = await response.json().catch(() => null) as { error?: { code?: unknown; type?: unknown } } | null;
   const text = (value: unknown) => typeof value === "string" ? value : undefined;
   return new ProviderError(response.status, text(body?.error?.code), text(body?.error?.type));
@@ -33,7 +32,7 @@ function inProject(access: ToolFileAccess, response: Response) {
   return response.headers.get("openai-project") === access.projectId;
 }
 
-async function provider(access: ToolFileAccess, path: string, init?: RequestInit) {
+export async function provider(access: ToolFileAccess, path: string, init?: RequestInit) {
   const response = await send(access, path, init);
   if (!response.ok) throw await rejected(response);
   if (!inProject(access, response)) {
@@ -95,30 +94,4 @@ export async function uploadToolFiles(access: ToolFileAccess, files: File[], mod
     await Promise.allSettled(created.map(({ id }) => remove(`files/${id}`)));
     throw error;
   }
-}
-
-export type ProjectSkill = { id: string; name: string; description: string; version: string };
-
-/** Skills the project owns. Capped so a runaway listing cannot stall the editor. */
-export async function listProjectSkills(access: ToolFileAccess): Promise<ProjectSkill[]> {
-  const skills: ProjectSkill[] = [];
-  let after: string | undefined;
-  for (let page = 0; page < 5; page += 1) {
-    const query = new URLSearchParams({ limit: "100", ...(after ? { after } : {}) });
-    const response = await provider(access, `skills?${query}`);
-    const body = await response.json() as { data?: unknown; has_more?: unknown; last_id?: unknown };
-    for (const item of Array.isArray(body.data) ? body.data : []) {
-      const skill = item as { id?: unknown; name?: unknown; description?: unknown; default_version?: unknown };
-      if (typeof skill.id !== "string" || !toolSkillId.test(skill.id)) continue;
-      skills.push({
-        id: skill.id,
-        name: typeof skill.name === "string" ? skill.name : skill.id,
-        description: typeof skill.description === "string" ? skill.description : "",
-        version: typeof skill.default_version === "string" ? skill.default_version : "",
-      });
-    }
-    if (body.has_more !== true || typeof body.last_id !== "string") break;
-    after = body.last_id;
-  }
-  return skills;
 }
