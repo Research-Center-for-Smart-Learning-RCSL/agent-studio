@@ -61,8 +61,12 @@
 
 .page .form :global(.ant-form-item).field { flex: 1 1 11rem; }
 .page .form :global(.ant-form-item).scope { flex: 2 1 13rem; }
+.page .form :global(.ant-form-item).emails { flex: 2 1 15rem; }
 
 .page .preview { margin-top: 8px; }
+
+/* The paste hint stays visible under the row: a placeholder is cut off in a narrow field and vanishes once typing starts. */
+.page .grantHint:global(.ant-typography) { display: block; margin-top: 6px; font-size: 12px; }
 
 .formHint:global(.ant-typography) {
   margin-block: 0 8px;
@@ -94,6 +98,7 @@
   .page :global(.ant-tabs-tab) { white-space: nowrap; min-height: 44px; }
 
   .page .form :global(.ant-form-item).field,
+  .page .form :global(.ant-form-item).emails,
   .page .form :global(.ant-form-item).scope {
     flex-basis: 100%;
   }

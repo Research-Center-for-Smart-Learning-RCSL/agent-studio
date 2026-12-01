@@ -692,7 +692,6 @@
     "找不到價格：{0}": "No price found for: {0}",
     "從 OpenAI 更新價格": "Update prices from OpenAI",
     "查看各模型價格": "See prices for each model",
-    "Google 帳號 email（可貼上多個）": "Google account email (paste several)",
     "指定專案": "Specific projects",
     "請輸入 email": "Enter an email",
     "email 格式不正確": "Invalid email format",
@@ -705,7 +704,8 @@
     "另有 {0} 項": "{0} more",
     "請選擇一個組織與至少一個專案": "Select one organization and at least one project",
     "一次最多 200 筆授權": "At most 200 grants at once",
-    "所選專案不屬於這個組織": "The selected projects do not belong to this organization"
+    "所選專案不屬於這個組織": "The selected projects do not belong to this organization",
+    "可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。": "You can paste several emails, separated by commas, spaces, line breaks or tabs."
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1400,7 +1400,6 @@
     "找不到價格：{0}": "Nie znaleziono ceny dla: {0}",
     "從 OpenAI 更新價格": "Zaktualizuj ceny z OpenAI",
     "查看各模型價格": "Zobacz ceny poszczególnych modeli",
-    "Google 帳號 email（可貼上多個）": "E-mail konta Google (można wkleić kilka)",
     "指定專案": "Wybrane projekty",
     "請輸入 email": "Wpisz e-mail",
     "email 格式不正確": "Nieprawidłowy format e-mail",
@@ -1413,6 +1412,7 @@
     "另有 {0} 項": "Jeszcze {0}",
     "請選擇一個組織與至少一個專案": "Wybierz jedną organizację i co najmniej jeden projekt",
     "一次最多 200 筆授權": "Najwyżej 200 uprawnień naraz",
-    "所選專案不屬於這個組織": "Wybrane projekty nie należą do tej organizacji"
+    "所選專案不屬於這個組織": "Wybrane projekty nie należą do tej organizacji",
+    "可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。": "Można wkleić kilka e-maili, oddzielonych przecinkami, spacjami, nowymi wierszami lub tabulatorami."
   }
 }
