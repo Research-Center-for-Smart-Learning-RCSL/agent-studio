@@ -184,13 +184,13 @@ function Members(props: Props) {
     >
       <Form.Item
         name="emails"
-        className={styles.field}
+        className={styles.emails}
         rules={[{ required: true, type: "array", min: 1, message: t("請輸入 email") }, { validator: async (_, value: string[]) => { if ((value ?? []).some((e) => !EMAIL.test(e.trim()))) throw new Error(t("email 格式不正確")); } }]}
       >
         <Select
           mode="tags"
           aria-label={t("Google 帳號 email")}
-          placeholder={t("Google 帳號 email（可貼上多個）")}
+          placeholder={t("Google 帳號 email")}
           tokenSeparators={[",", ";", " ", "\n", "\t"]}
           open={false}
           suffix={null}
@@ -256,6 +256,7 @@ function Members(props: Props) {
       <Button type="primary" htmlType="submit">
         {t("授權")}</Button>
     </Form>
+    <Typography.Text type="secondary" className={styles.grantHint}>{t("可一次貼上多個 email，以逗號、空白、換行或 Tab 分隔。")}</Typography.Text>
     {preview.length > 0 && (
       <Alert
         className={styles.preview}
