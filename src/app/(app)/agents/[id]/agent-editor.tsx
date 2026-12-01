@@ -1329,12 +1329,13 @@ function ToolsEditor(props: {
           canAttach={!props.readOnly}
           onClose={() => setManagerOpen(false)}
           onAttach={(id) => {
-            if (skills.ids.includes(id)) return;
+            if (skills.ids.includes(id)) return true;
             if (skills.ids.length >= maxToolSkills) {
               message.error(t("最多可加入 {0} 個 skill", [maxToolSkills]));
-              return;
+              return false;
             }
             setText(JSON.stringify(skills.apply([...skills.ids, id]), null, 2));
+            return true;
           }}
           onChanged={() => setProjectSkills(null)}
         />

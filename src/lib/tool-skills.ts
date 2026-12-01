@@ -29,7 +29,7 @@ export function toolSkills(tool: Tool) {
   return {
     ids: references.map((entry) => entry.skill_id),
     /** The pinned version of each reference; absent means the skill's default. */
-    versions: Object.fromEntries(references.flatMap((entry) => (typeof entry.version === "string" ? [[entry.skill_id, entry.version]] : []))) as Record<string, string | undefined>,
+    versions: Object.fromEntries(references.flatMap((entry) => (typeof entry.version === "string" || typeof entry.version === "number" ? [[entry.skill_id, String(entry.version)]] : []))) as Record<string, string | undefined>,
     // Any entry that is not a plain reference (for example an inline skill) must survive a selection change untouched.
     apply: (ids: string[]) => {
       const kept = entries.filter((entry) => !isReference(entry));

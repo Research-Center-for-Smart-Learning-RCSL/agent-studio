@@ -59,6 +59,7 @@ describe("toolSkills", () => {
       inline,
     ]);
     expect(skills.setVersion("skill_missing", "3")).toEqual(tool);
+    expect(toolSkills({ type: "shell", environment: { type: "container_auto", skills: [{ type: "skill_reference", skill_id: "skill_n", version: 2 }] } })!.versions).toEqual({ skill_n: "2" });
   });
 
   it("accepts only latest or a version number as a pin", () => {

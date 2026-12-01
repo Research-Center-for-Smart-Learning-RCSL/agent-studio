@@ -46,7 +46,11 @@ export function parseFrontmatter(text: string): Record<string, string> | null {
   const flush = () => {
     if (key === null) return;
     let value = parts.join(block === "|" ? "\n" : " ").trim();
-    if (!block && value.length >= 2 && /^(["']).*\1$/.test(value)) value = value.slice(1, -1);
+    if (!block) {
+      if (/^"(?:[^"\\]|\\.)*"/.test(value)) value = value.slice(1, value.lastIndexOf('"')).replace(/\\(["\\])/g, "$1");
+      else if (/^'(?:[^']|'')*'/.test(value)) value = value.slice(1, value.lastIndexOf("'")).replace(/''/g, "'");
+      else value = value.replace(/\s+#.*$/, "");
+    }
     fields[key] = value;
   };
   for (const line of lines.slice(1, end)) {

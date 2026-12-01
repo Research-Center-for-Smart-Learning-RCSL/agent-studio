@@ -714,7 +714,7 @@
     "管理 Skills": "Manage skills",
     "使用的版本": "Version in use",
     "跟隨預設版本時，skill 換了預設版本就會自動改用新版本；固定版本則不會變動。": "A skill that follows the default switches to the new version automatically when its default changes; a fixed version never changes.",
-    "{0} 個檔案": "{0} files",
+    "{0} 個檔案": "Files: {0}",
     "上傳後設為預設版本": "Make it the default version after uploading",
     "檢視內容": "View contents",
     "SKILL.md 超過 1 MB，無法在這裡預覽，請下載查看。": "SKILL.md is larger than 1 MB and cannot be previewed here. Download it to read it.",
@@ -729,7 +729,7 @@
     "已把 v{0} 設為預設版本": "v{0} is now the default version",
     "設為預設": "Make default",
     "刪除 v{0}？": "Delete v{0}?",
-    "{0} 個代理人正在使用這個版本，刪除後它們執行時會失敗。": "{0} agents use this version and will fail when they run after it is deleted.",
+    "{0} 個代理人正在使用這個版本，刪除後它們執行時會失敗。": "Agents using this version: {0}. They will fail when they run after it is deleted.",
     "刪除後無法復原。": "This cannot be undone.",
     "已刪除 v{0}": "v{0} deleted",
     "預設版本不能刪除，請先把其他版本設為預設": "The default version cannot be deleted. Make another version the default first.",
@@ -738,7 +738,7 @@
     "已上傳 v{0} 並設為預設版本": "Uploaded v{0} and made it the default version",
     "已上傳 v{0}": "Uploaded v{0}",
     "刪除這個 skill？": "Delete this skill?",
-    "{0} 個代理人正在使用它，刪除後它們執行時會失敗。所有版本都會一併刪除，無法復原。": "{0} agents use it and will fail when they run after it is deleted. All versions are deleted with it, and this cannot be undone.",
+    "{0} 個代理人正在使用它，刪除後它們執行時會失敗。所有版本都會一併刪除，無法復原。": "Agents using it: {0}. They will fail when they run after it is deleted. All versions are deleted with it, and this cannot be undone.",
     "所有版本都會一併刪除，無法復原。": "All versions are deleted with it, and this cannot be undone.",
     "已刪除 {0}": "{0} deleted",
     "刪除這個 skill": "Delete this skill",
@@ -784,7 +784,8 @@
     "目前無法執行這個操作，請重新整理後再試": "This action cannot be done right now. Refresh and try again.",
     "OpenAI 拒絕了這個 skill 套件，請確認內容符合格式後再試": "OpenAI rejected this skill package. Check that it follows the format and try again.",
     "暫時無法連線到 OpenAI Skills，請稍後再試": "OpenAI Skills cannot be reached right now. Try again later.",
-    "請選擇一個 ZIP 檔": "Choose a ZIP file"
+    "請選擇一個 ZIP 檔": "Choose a ZIP file",
+    "已上傳 v{0}，但還沒有設為預設版本，請在清單中手動設定": "Uploaded v{0}, but it was not made the default version. Set it from the list."
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1510,7 +1511,7 @@
     "使用中的代理人": "Agenty, które go używają",
     "目前沒有代理人使用這個 skill。": "Żaden agent nie używa jeszcze tego skilla.",
     "跟隨預設版本": "Śledź wersję domyślną",
-    "最新版": "Najnowsza",
+    "最新版": "Najnowsze",
     "預設": "Domyślna",
     "使用中": "W użyciu",
     "已把 v{0} 設為預設版本": "v{0} jest teraz wersją domyślną",
@@ -1530,7 +1531,7 @@
     "已刪除 {0}": "Usunięto {0}",
     "刪除這個 skill": "Usuń ten skill",
     "已上傳，但 OpenAI 還在處理這個 skill，請稍後再重新整理。": "Przesłano, ale OpenAI wciąż przetwarza ten skill. Odśwież za chwilę.",
-    "已上傳 {0}，並加入這個代理人（按「套用」後生效）": "Przesłano {0} i dodano do tego agenta (zacznie działać po naciśnięciu Zastosuj)",
+    "已上傳 {0}，並加入這個代理人（按「套用」後生效）": "Przesłano {0} i dodano do tego agenta (zacznie działać po naciśnięciu Stosować)",
     "已上傳 {0}": "Przesłano {0}",
     "Skill 是一個 ZIP：裡面放一個資料夾，資料夾最上層有 SKILL.md，並可附上 scripts/、references/、assets/ 等檔案。": "Skill to plik ZIP z jednym folderem. Na najwyższym poziomie folderu znajduje się SKILL.md, a obok mogą być pliki, np. w scripts/, references/ i assets/.",
     "資料夾名稱必須與 SKILL.md 開頭 YAML 欄位中的 name 相同；name 只能用小寫英文字母、數字與連字號，另需 description。": "Nazwa folderu musi być taka sama jak name w nagłówku YAML pliku SKILL.md. Nazwa może zawierać tylko małe litery, cyfry i myślniki, a wymagany jest też description.",
@@ -1571,6 +1572,7 @@
     "目前無法執行這個操作，請重新整理後再試": "Nie można teraz wykonać tej operacji. Odśwież stronę i spróbuj ponownie.",
     "OpenAI 拒絕了這個 skill 套件，請確認內容符合格式後再試": "OpenAI odrzucił ten pakiet skilla. Sprawdź, czy ma właściwy format, i spróbuj ponownie.",
     "暫時無法連線到 OpenAI Skills，請稍後再試": "Nie można teraz połączyć się z OpenAI Skills. Spróbuj ponownie później.",
-    "請選擇一個 ZIP 檔": "Wybierz plik ZIP"
+    "請選擇一個 ZIP 檔": "Wybierz plik ZIP",
+    "已上傳 v{0}，但還沒有設為預設版本，請在清單中手動設定": "Przesłano v{0}, ale nie ustawiono jej jako wersji domyślnej. Ustaw ją z listy."
   }
 }

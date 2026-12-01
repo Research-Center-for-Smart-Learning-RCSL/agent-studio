@@ -78,13 +78,35 @@ describe("uploading", () => {
     expect(JSON.parse(upstream.mock.calls[2][1].body)).toEqual({ default_version: "2" });
   });
 
-  it("does not wait on or touch the default when it was not asked to", async () => {
+  it("leaves the default alone when it was not asked to", async () => {
     const upstream = vi.fn()
       .mockResolvedValueOnce(reply({ version: "3" }))
       .mockResolvedValueOnce(reply({ version: "3" }));
     vi.stubGlobal("fetch", upstream);
     expect(await createSkillVersion(access, "skill_one", zip, "v3.zip", false)).toMatchObject({ ready: true, madeDefault: false });
     expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the upload when the readiness check or the default switch fails afterwards", async () => {
+    const upstream = vi.fn()
+      .mockResolvedValueOnce(reply({ version: "2" }))
+      .mockResolvedValueOnce(reply({ error: { code: "rate_limit" } }, { status: 429 }));
+    vi.stubGlobal("fetch", upstream);
+    expect(await createSkillVersion(access, "skill_one", zip, "v2.zip", true)).toMatchObject({ ready: false, madeDefault: false });
+
+    const second = vi.fn()
+      .mockResolvedValueOnce(reply({ version: "3" }))
+      .mockResolvedValueOnce(reply({ version: "3" }))
+      .mockResolvedValueOnce(reply({ error: { code: "server_error" } }, { status: 500 }));
+    vi.stubGlobal("fetch", second);
+    expect(await createSkillVersion(access, "skill_one", zip, "v3.zip", true)).toMatchObject({ ready: true, madeDefault: false });
+  });
+
+  it("still raises a project mismatch found after the upload", async () => {
+    const upstream = vi.fn()
+      .mockResolvedValueOnce(reply({ version: "2" }, { project: "proj_other" }));
+    vi.stubGlobal("fetch", upstream);
+    await expect(createSkillVersion(access, "skill_one", zip, "v2.zip", false)).rejects.toMatchObject({ code: "project_mismatch" });
   });
 
   it("rejects an answer that is not a skill", async () => {

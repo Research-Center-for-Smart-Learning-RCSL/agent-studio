@@ -37,6 +37,7 @@ export async function PATCH(request: Request, context: SkillRoute) {
   const version = typeof body?.defaultVersion === "string" ? body.defaultVersion : "";
   if (!skillVersionPattern.test(version)) return failure("版本號無效", 400);
   try {
+    await getSkill(access, skillId);
     const skill = await setDefaultVersion(access, skillId, version);
     await recordSkillEvent(access.user.email, access.agentId, "skills.default", {
       projectId: access.projectId, skillId, name: skill.name, version,
@@ -54,8 +55,8 @@ export async function DELETE(request: Request, context: SkillRoute) {
   const { skillId } = await context.params;
   if (!toolSkillId.test(skillId)) return failure("skill ID 無效", 400);
   try {
-    // The name only makes the audit record readable, so a failed read does not stop the deletion.
-    const name = await getSkill(access, skillId).then((skill) => skill.name, () => "");
+    // The read proves the skill belongs to this project before anything is deleted, so its errors must stop the request.
+    const { name } = await getSkill(access, skillId);
     await deleteSkill(access, skillId);
     await recordSkillEvent(access.user.email, access.agentId, "skills.delete", { projectId: access.projectId, skillId, name }).catch(audit);
     return Response.json({ deleted: true }, { headers: noStore });

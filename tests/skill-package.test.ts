@@ -44,6 +44,9 @@ describe("inspectSkillZip", () => {
     expect(parseFrontmatter(folded)).toMatchObject({ name: "a", description: "Counts words in a file.", license: "MIT" });
     expect(parseFrontmatter("---\r\nname: \"a\"\r\ndescription: 'It works'\r\n---\r\n")).toMatchObject({ name: "a", description: "It works" });
     expect(parseFrontmatter("---\nname: a\nmetadata:\n  author: me\n---\n")).toMatchObject({ name: "a" });
+    const commented = ["---", "name: a # why", 'description: "say \\"hi\\" # kept" # note', "---", ""].join("\n");
+    expect(parseFrontmatter(commented)).toMatchObject({ name: "a", description: 'say "hi" # kept' });
+    expect(parseFrontmatter(["---", "name: a", "description: 'it''s'", "---", ""].join("\n"))).toMatchObject({ description: "it's" });
     expect(parseFrontmatter("name: a")).toBeNull();
     expect(parseFrontmatter("---\nname: a\n")).toBeNull();
     expect(inspectSkillZip(zip({ "a/SKILL.md": folded }))).toMatchObject({ description: "Counts words in a file." });

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { App, Alert, Button, Checkbox, Collapse, Modal, Popconfirm, Select, Space, Spin, Table, Tag, Typography } from "antd";
 import { DeleteOutlined, DownloadOutlined, EyeOutlined, UploadOutlined } from "@ant-design/icons";
@@ -31,7 +31,7 @@ function downloadExample() {
   link.href = url;
   link.download = exampleSkillFilename;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Picks a zip and checks it here first, so a mistake is explained before anything is uploaded. */
@@ -42,15 +42,20 @@ function ZipPicker(props: { id: string; busy: boolean; offerDefault?: boolean; a
   const [problem, setProblem] = useState<string>();
   const [makeDefault, setMakeDefault] = useState(false);
 
+  const latest = useRef(0);
   async function choose(chosen: File | undefined) {
+    const turn = ++latest.current;
     setFile(undefined);
     setSummary(undefined);
     setProblem(undefined);
     if (!chosen) return;
     try {
-      setSummary(inspectSkillZip(new Uint8Array(await chosen.arrayBuffer())));
+      const checked = inspectSkillZip(new Uint8Array(await chosen.arrayBuffer()));
+      if (turn !== latest.current) return;
+      setSummary(checked);
       setFile(chosen);
     } catch (issue) {
+      if (turn !== latest.current) return;
       setProblem(issue instanceof SkillPackageError ? issue.message : "這不是有效的 ZIP 檔");
     }
   }
@@ -130,6 +135,7 @@ function SkillDetail(props: { agentId: string; detail: Detail; busy: boolean; ru
   const { message } = App.useApp();
   const { skill, versions, users } = props.detail;
   const base = `${skillsBase(props.agentId)}/${encodeURIComponent(skill.id)}`;
+  const attempt = (work: () => Promise<void>) => props.run(work).catch(() => undefined);
   const failTranslated = (issue: unknown): never => {
     message.error(issue instanceof Error ? translate(issue.message) : t("操作失敗，請稍後再試"));
     throw issue;
@@ -179,13 +185,13 @@ function SkillDetail(props: { agentId: string; detail: Detail; busy: boolean; ru
               return (
                 <Space size={0} wrap>
                   <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => props.onView(row.version)}>{t("檢視")}</Button>
-                  <Button type="link" size="small" icon={<DownloadOutlined />} href={`${base}/versions/${encodeURIComponent(row.version)}?download=1`}>{t("下載")}</Button>
+                  <Button type="link" size="small" icon={<DownloadOutlined />} href={`${base}/versions/${encodeURIComponent(row.version)}?download=1`} target="_blank" rel="noopener">{t("下載")}</Button>
                   {!isDefault && (
                     <Button
                       type="link"
                       size="small"
                       disabled={props.busy}
-                      onClick={() => void props.run(async () => {
+                      onClick={() => void attempt(async () => {
                         await call(base, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defaultVersion: row.version }) }).catch(failTranslated);
                         message.success(t("已把 v{0} 設為預設版本", [row.version]));
                         await props.reload();
@@ -199,7 +205,7 @@ function SkillDetail(props: { agentId: string; detail: Detail; busy: boolean; ru
                     cancelText={t("取消")}
                     okButtonProps={{ danger: true }}
                     disabled={isDefault || props.busy}
-                    onConfirm={() => props.run(async () => {
+                    onConfirm={() => attempt(async () => {
                       await call(`${base}/versions/${encodeURIComponent(row.version)}`, { method: "DELETE" }).catch(failTranslated);
                       message.success(t("已刪除 v{0}", [row.version]));
                       await props.reload();
@@ -226,6 +232,7 @@ function SkillDetail(props: { agentId: string; detail: Detail; busy: boolean; ru
             body.set("makeDefault", String(makeDefault));
             const result = await call<{ version: Version; ready: boolean; madeDefault: boolean }>(`${base}/versions`, { method: "POST", body }).catch(failTranslated);
             if (!result.ready) message.warning(t("已上傳，但 OpenAI 還在處理這個版本，請稍後再重新整理。"));
+            else if (makeDefault && !result.madeDefault) message.warning(t("已上傳 v{0}，但還沒有設為預設版本，請在清單中手動設定", [result.version.version]));
             else message.success(result.madeDefault ? t("已上傳 v{0} 並設為預設版本", [result.version.version]) : t("已上傳 v{0}", [result.version.version]));
             await props.reload();
           })}
@@ -238,7 +245,7 @@ function SkillDetail(props: { agentId: string; detail: Detail; busy: boolean; ru
         cancelText={t("取消")}
         okButtonProps={{ danger: true }}
         disabled={props.busy}
-        onConfirm={() => props.run(async () => {
+        onConfirm={() => attempt(async () => {
           await call(base, { method: "DELETE" }).catch(failTranslated);
           message.success(t("已刪除 {0}", [skill.name]));
           await props.reload();
@@ -257,7 +264,7 @@ export function SkillManager(props: {
   attachedIds: string[];
   canAttach: boolean;
   onClose: () => void;
-  onAttach: (skillId: string) => void;
+  onAttach: (skillId: string) => boolean;
   onChanged: () => void;
 }) {
   const { t, error: translate, locale } = useI18n();
@@ -291,8 +298,12 @@ export function SkillManager(props: {
   }, [base]);
 
   useEffect(() => {
-    if (props.open) void loadList();
-  }, [props.open, loadList]);
+    if (!props.open) return;
+    void loadList();
+    for (const id of openKeys) void loadDetail(id);
+    // Only opening the dialog refreshes; later changes reload what they touched themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.open, loadList, loadDetail]);
 
   /** Runs one change at a time and refreshes everything it may have touched. */
   const run = useCallback(async (work: () => Promise<void>) => {
@@ -316,9 +327,9 @@ export function SkillManager(props: {
       body.set("file", file);
       try {
         const result = await call<{ skill: Skill; ready: boolean }>(base, { method: "POST", body });
-        if (props.canAttach) props.onAttach(result.skill.id);
+        const attached = props.canAttach && props.onAttach(result.skill.id);
         if (!result.ready) message.warning(t("已上傳，但 OpenAI 還在處理這個 skill，請稍後再重新整理。"));
-        else message.success(props.canAttach ? t("已上傳 {0}，並加入這個代理人（按「套用」後生效）", [result.skill.name]) : t("已上傳 {0}", [result.skill.name]));
+        else message.success(attached ? t("已上傳 {0}，並加入這個代理人（按「套用」後生效）", [result.skill.name]) : t("已上傳 {0}", [result.skill.name]));
         await reloadAll([]);
         setOpenKeys((keys) => [...keys, result.skill.id]);
         await loadDetail(result.skill.id);
@@ -385,7 +396,7 @@ export function SkillManager(props: {
                   extra: props.canAttach ? (
                     attached
                       ? <Tag color="green">{t("已加入")}</Tag>
-                      : <Button size="small" onClick={(event) => { event.stopPropagation(); props.onAttach(skill.id); }}>{t("加入這個代理人")}</Button>
+                      : <Button size="small" disabled={busy} onClick={(event) => { event.stopPropagation(); props.onAttach(skill.id); }}>{t("加入這個代理人")}</Button>
                   ) : undefined,
                   children: !detail
                     ? <Spin />
@@ -425,7 +436,7 @@ export function SkillVersionSelect(props: {
   const [versions, setVersions] = useState<string[]>();
   const [problem, setProblem] = useState<string>();
   const load = () => {
-    if (versions || !props.canList) return;
+    if (!props.canList) return;
     call<Detail>(`${skillsBase(props.agentId)}/${encodeURIComponent(props.skillId)}`)
       .then((detail) => { setVersions(detail.versions.map((version) => version.version)); setProblem(undefined); }, (issue: Error) => setProblem(issue.message));
   };

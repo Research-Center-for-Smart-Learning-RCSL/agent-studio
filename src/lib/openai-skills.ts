@@ -81,7 +81,8 @@ function zipPart(bytes: Uint8Array, filename: string) {
 
 /**
  * A new version is not always readable at once, and attaching it before it is would fail at run time.
- * Returns false if it still was not there after the wait; the upload itself stands.
+ * Returns false if it still was not there after the wait or the check itself failed; the upload itself
+ * stands either way, so only a project mismatch is raised.
  */
 export async function waitForVersion(access: ToolFileAccess, skillId: string, version: string, attempts = 6) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -89,7 +90,9 @@ export async function waitForVersion(access: ToolFileAccess, skillId: string, ve
       await provider(access, `skills/${encoded(skillId)}/versions/${encoded(version)}`);
       return true;
     } catch (error) {
-      if (!(error instanceof ProviderError && error.status === 404)) throw error;
+      if (!(error instanceof ProviderError)) return false;
+      if (error.code === "project_mismatch") throw error;
+      if (error.status !== 404) return false;
       await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
     }
   }
@@ -110,8 +113,12 @@ export async function createSkillVersion(access: ToolFileAccess, skillId: string
   if (!created) throw new Error("OpenAI returned an invalid skill version");
   const ready = await waitForVersion(access, skillId, created.version);
   // Switching the default is a separate, documented call, made only once the version can be read.
-  if (makeDefault && ready) await setDefaultVersion(access, skillId, created.version);
-  return { version: created, ready, madeDefault: makeDefault && ready };
+  const madeDefault = makeDefault && ready
+    && await setDefaultVersion(access, skillId, created.version).then(() => true, (error: unknown) => {
+      if (error instanceof ProviderError && error.code === "project_mismatch") throw error;
+      return false;
+    });
+  return { version: created, ready, madeDefault };
 }
 
 export async function setDefaultVersion(access: ToolFileAccess, skillId: string, version: string) {
