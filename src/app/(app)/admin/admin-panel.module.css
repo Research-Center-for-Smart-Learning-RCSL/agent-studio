@@ -142,6 +142,17 @@
 }
 .loginRow { display: contents; }
 
+/* A small icon button set apart from the time it sits next to. */
+.page .historyToggle:global(.ant-btn) {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  margin-inline-start: 10px;
+  vertical-align: middle;
+}
+.page .historyToggle :global(.anticon) { font-size: 12px; }
+
 /* On a phone each member is a card: account, permissions, then the admin switch, last sign-in and actions, each under its label. */
 @media (max-width: 640px) {
   .membersTable :global(.ant-table-thead),

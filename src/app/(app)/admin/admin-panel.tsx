@@ -364,6 +364,7 @@ function Members(props: Props) {
                     <Tooltip title={t("歷史")}>
                       <Button
                         size="small"
+                        className={styles.historyToggle}
                         type={openLogins.includes(u.email) ? "primary" : "text"}
                         ghost={openLogins.includes(u.email)}
                         icon={<HistoryOutlined />}
