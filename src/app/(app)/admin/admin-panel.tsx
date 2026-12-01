@@ -5,7 +5,8 @@ import { formatTaipei } from "@/lib/format-time";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Radio, Segmented, Select, Space, Switch, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Radio, Segmented, Select, Space, Switch, Table, Tabs, Tag, Tooltip, Typography } from "antd";
+import { HistoryOutlined } from "@ant-design/icons";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import type { SecretGrant } from "@/db/schema";
 import { maxModelPresets, type ModelPreset } from "@/lib/models";
@@ -360,7 +361,17 @@ function Members(props: Props) {
                 <Space orientation="vertical" size={0}>
                   <span>
                     {time(u.lastSeenAt, locale)}
-                    <Button size="small" type="link" onClick={() => setOpenLogins((keys) => (keys.includes(u.email) ? keys.filter((k) => k !== u.email) : [...keys, u.email]))}>{t("歷史")}</Button>
+                    <Tooltip title={t("歷史")}>
+                      <Button
+                        size="small"
+                        type={openLogins.includes(u.email) ? "primary" : "text"}
+                        ghost={openLogins.includes(u.email)}
+                        icon={<HistoryOutlined />}
+                        aria-label={t("歷史")}
+                        aria-expanded={openLogins.includes(u.email)}
+                        onClick={() => setOpenLogins((keys) => (keys.includes(u.email) ? keys.filter((k) => k !== u.email) : [...keys, u.email]))}
+                      />
+                    </Tooltip>
                   </span>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>{last.ip ?? "-"}</Typography.Text>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }} title={last.isp ?? undefined}>
