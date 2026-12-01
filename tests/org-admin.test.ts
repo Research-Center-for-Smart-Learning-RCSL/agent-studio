@@ -37,6 +37,11 @@ describe("grantEffect", () => {
     expect(grantEffect("editor", null, "editor")).toBe("ineffective");
     expect(grantEffect("editor", "viewer", "manager")).toBe("ineffective");
   });
+  it("still lowers a project role that the organization role does not cover", () => {
+    // Organization viewer plus project editor: granting viewer on the project takes effective access from editor to viewer.
+    expect(grantEffect("viewer", "editor", "viewer")).toBe("lower");
+    expect(grantEffect("editor", "viewer", "viewer")).toBe("raise");
+  });
 });
 
 describe("organization manager rules", () => {

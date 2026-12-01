@@ -704,7 +704,8 @@
     "{0} 已透過整個組織擁有「{1}」的{2}，這項授權不會改變權限": "{0} already has {2} in \"{1}\" through the organization; this grant changes nothing",
     "另有 {0} 項": "{0} more",
     "請選擇一個組織與至少一個專案": "Select one organization and at least one project",
-    "一次最多 200 筆授權": "At most 200 grants at once"
+    "一次最多 200 筆授權": "At most 200 grants at once",
+    "所選專案不屬於這個組織": "The selected projects do not belong to this organization"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1411,6 +1412,7 @@
     "{0} 已透過整個組織擁有「{1}」的{2}，這項授權不會改變權限": "{0} ma już rolę {2} w \"{1}\" przez organizację; to uprawnienie nic nie zmieni",
     "另有 {0} 項": "Jeszcze {0}",
     "請選擇一個組織與至少一個專案": "Wybierz jedną organizację i co najmniej jeden projekt",
-    "一次最多 200 筆授權": "Najwyżej 200 uprawnień naraz"
+    "一次最多 200 筆授權": "Najwyżej 200 uprawnień naraz",
+    "所選專案不屬於這個組織": "Wybrane projekty nie należą do tej organizacji"
   }
 }

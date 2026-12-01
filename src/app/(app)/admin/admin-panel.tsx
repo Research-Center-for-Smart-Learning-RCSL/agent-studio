@@ -191,7 +191,7 @@ function Members(props: Props) {
           mode="tags"
           aria-label={t("Google 帳號 email")}
           placeholder={t("Google 帳號 email（可貼上多個）")}
-          tokenSeparators={[",", ";", " ", "\n"]}
+          tokenSeparators={[",", ";", " ", "\n", "\t"]}
           open={false}
           suffix={null}
         />

@@ -34,7 +34,8 @@ export type GrantEffect = "new" | "unchanged" | "raise" | "lower" | "ineffective
  */
 export function grantEffect(role: MembershipRole, current: MembershipRole | null, inherited: MembershipRole | null): GrantEffect {
   if (current === role) return "unchanged";
-  if (inherited && roleRank[inherited] >= roleRank[role]) return "ineffective";
+  // Covered means access stays what it already is: the organization role is at least the new role and at least the project role being replaced.
+  if (inherited && roleRank[inherited] >= roleRank[role] && (!current || roleRank[inherited] >= roleRank[current])) return "ineffective";
   if (current) return roleRank[role] > roleRank[current] ? "raise" : "lower";
   return "new";
 }
