@@ -120,6 +120,9 @@
   bottom: 8px;
   z-index: 5;
   box-shadow: 0 -4px 18px #2b405326;
+  /* The default card border is nearly the page colour; a stronger border and an accent top edge keep the form from blending into the background. */
+  border: 1px solid #8ea2b4;
+  border-top: 3px solid var(--studio-accent);
 }
 
 /* The floating music button sits at the bottom right; keep the submit button clear of it. */
