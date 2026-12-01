@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { asc, desc, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { announcements, auditEvents, memberships, modelPresets, organizations, projects, secrets, users } from "@/db/schema";
+import { announcements, auditEvents, loginEvents, memberships, modelPresets, organizations, projects, secrets, users } from "@/db/schema";
 import { canOpenAdmin, requireUser } from "@/lib/authz";
 import { credentialGranted, mcpCredentialReferences } from "@/lib/mcp-credentials";
 import { AdminPanel } from "./admin-panel";
@@ -73,6 +73,9 @@ export default async function AdminPage() {
     ? await db.select({ model: modelPresets.model, costly: modelPresets.costly, limits: modelPresets.limits, price: modelPresets.price }).from(modelPresets).orderBy(asc(modelPresets.position))
     : [];
 
+  // Sign-in addresses are personal data, so only administrators get them (not organization managers).
+  const loginRows = user.isAdmin ? await db.select().from(loginEvents).orderBy(desc(loginEvents.id)).limit(1000) : [];
+
   const announcementRows = user.isAdmin ? await db.select().from(announcements).orderBy(desc(announcements.publishedAt), desc(announcements.id)) : [];
 
   return (
@@ -94,6 +97,7 @@ export default async function AdminPage() {
       mcpWithoutSecret={mcpWithoutSecret}
       unapprovedReferences={unapprovedReferences}
       modelPresets={presetRows}
+      logins={loginRows.map((l) => ({ id: l.id, email: l.userEmail, ip: l.ip, country: l.country, region: l.region, city: l.city, isp: l.isp, at: l.createdAt.toISOString() }))}
       announcements={announcementRows.map((a) => ({ id: a.id, title: a.title, body: a.body, banner: a.banner, publishedAt: a.publishedAt.toISOString(), updatedAt: a.updatedAt.toISOString() }))}
     />
   );

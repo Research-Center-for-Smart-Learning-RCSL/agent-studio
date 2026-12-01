@@ -9,6 +9,7 @@ import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Popconfirm,
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import type { SecretGrant } from "@/db/schema";
 import { maxModelPresets, type ModelPreset } from "@/lib/models";
+import { formatPlace, isPublicIp } from "@/lib/login-place";
 import { grantEffect, type MembershipRole, type MembershipScope } from "@/lib/org-admin";
 import { parseModelLimits, type ModelLimits } from "@/lib/model-limits";
 import { formatPrice, type ModelPrice } from "@/lib/model-price";
@@ -45,6 +46,8 @@ type Props = {
   unapprovedReferences: { id: string; name: string; projectId: string; serverUrl: string | null; field: string; secret: string }[];
   modelPresets: ModelPreset[];
   announcements: AdminAnnouncement[];
+  /** Newest first; empty unless the viewer is an administrator. */
+  logins: { id: number; email: string; ip: string | null; country: string | null; region: string | null; city: string | null; isp: string | null; at: string }[];
 };
 
 const time = (value: string | null, locale: string) => (value ? formatTaipei(value, locale) : "-");
@@ -132,6 +135,7 @@ function Members(props: Props) {
   const { t, locale } = useI18n();
   const act = useAction();
   const { message } = App.useApp();
+  const [openLogins, setOpenLogins] = useState<string[]>([]);
   const [form] = Form.useForm<GrantValues>();
   const scope = Form.useWatch("scope", form) ?? "organization";
   const emails = Form.useWatch("emails", form);
@@ -344,13 +348,54 @@ function Members(props: Props) {
               <Switch size="small" checked={u.isAdmin} disabled={u.email === props.me} onChange={(on) => act(setAdminAction(u.email, on))} />
             ),
           }] : []),
-          { title: t("最近登入"), ...labelled(t("最近登入")), width: 170, render: (_, u) => time(u.lastSeenAt, locale) },
+          {
+            title: t("最近登入"),
+            ...labelled(t("最近登入")),
+            width: props.isAdmin ? 230 : 170,
+            render: (_, u) => {
+              const last = props.isAdmin ? props.logins.find((l) => l.email === u.email) : undefined;
+              if (!last) return time(u.lastSeenAt, locale);
+              const place = formatPlace(last);
+              return (
+                <Space orientation="vertical" size={0}>
+                  <span>
+                    {time(u.lastSeenAt, locale)}
+                    <Button size="small" type="link" onClick={() => setOpenLogins((keys) => (keys.includes(u.email) ? keys.filter((k) => k !== u.email) : [...keys, u.email]))}>{t("歷史")}</Button>
+                  </span>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>{last.ip ?? "-"}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }} title={last.isp ?? undefined}>
+                    {place || (last.ip && !isPublicIp(last.ip) ? t("內部網路") : "-")}
+                  </Typography.Text>
+                </Space>
+              );
+            },
+          },
           ...(props.isAdmin ? [{ title: t("操作"), ...labelled(""), width: 80, render: (_: unknown, u: Props["users"][number]) => u.email === props.me ? null : (
             <Popconfirm title={t("刪除 {0}？", [u.email])} description={t("此帳號的所有組織及專案權限也會移除；再次登入會重新建立帳號；環境設定中的管理員仍會自動取得管理員權限。")} okText={t("刪除")} cancelText={t("取消")} onConfirm={() => act(deleteUserAction(u.email), t("帳號已刪除"))}>
               <Button size="small" type="link" danger>{t("刪除")}</Button>
             </Popconfirm>
           ) }] : []),
         ]}
+        expandable={props.isAdmin ? {
+          showExpandColumn: false,
+          expandedRowKeys: openLogins,
+          rowExpandable: (u) => props.logins.some((l) => l.email === u.email),
+          expandedRowRender: (u) => (
+            <Table
+              size="small"
+              rowKey="id"
+              pagination={false}
+              scroll={{ x: 460 }}
+              dataSource={props.logins.filter((l) => l.email === u.email)}
+              columns={[
+                { title: t("時間"), dataIndex: "at", width: 170, render: (v: string) => time(v, locale) },
+                { title: "IP", dataIndex: "ip", width: 150, render: (v: string | null) => v ?? "-" },
+                { title: t("地區"), render: (_: unknown, l: Props["logins"][number]) => formatPlace(l) || (l.ip && !isPublicIp(l.ip) ? t("內部網路") : "-") },
+                { title: t("網路業者"), dataIndex: "isp", render: (v: string | null) => v ?? "-" },
+              ]}
+            />
+          ),
+        } : undefined}
       />
       {phone ? (
         <>
