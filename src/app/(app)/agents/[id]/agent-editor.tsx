@@ -14,11 +14,12 @@ import { useRouter } from "next/navigation";
 import { leaveTarget } from "@/lib/leave-guard";
 import Editor from "@monaco-editor/react";
 import { CloudUploadOutlined, CopyOutlined, DiffOutlined, ExclamationCircleOutlined, FileTextOutlined, FullscreenOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Card, Col, Collapse, Dropdown, Flex, Form, Input, InputNumber, Modal, Popconfirm, Popover, Row, Select, Space, Switch, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Checkbox, Col, Collapse, Dropdown, Flex, Form, Input, InputNumber, Modal, Popconfirm, Popover, Row, Select, Space, Switch, Tabs, Tag, Typography } from "antd";
 import type { AgentSettings, InstructionMessage } from "@/db/schema";
 import { attachmentNames, maxToolFiles, maxToolUploadBytes, maxToolUploadCount, readToolJson, toolAttachments, toolFileId, toolVectorStoreId, withAttachmentNames, type ToolUploadAttachment } from "@/lib/tool-attachments";
 import { maxToolSkills, toolSkillId, toolSkills } from "@/lib/tool-skills";
 import { SkillManager, SkillVersionSelect } from "./skill-manager";
+import { removedAny, type RemovedResources as RemovedResourcesList } from "@/lib/agent-copy-tools";
 import { checkSettingsAction, copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
 import type { SettingsCheck } from "@/lib/settings-check-result";
 import { formatPrice, pricingPageUrl } from "@/lib/model-price";
@@ -381,7 +382,31 @@ function Header(props: Pick<Parameters<typeof AgentEditor>[0], "agent" | "canEdi
   const { message } = App.useApp();
   const [editing, setEditing] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [archiveAsk, setArchiveAsk] = useState<{ id: string; name: string }[] | null>(null);
+  const [alsoDelete, setAlsoDelete] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [form] = Form.useForm<{ name: string; description: string }>();
+
+  async function archive(deleting: { id: string; name: string }[]) {
+    setArchiving(true);
+    try {
+      const r = await setArchivedAction(props.agent.id, true);
+      const failed: string[] = [];
+      if (r.ok) {
+        for (const skill of deleting) {
+          const response = await fetch(`/api/agents/${encodeURIComponent(props.agent.id)}/skills/${encodeURIComponent(skill.id)}?guard=exclusive`, { method: "DELETE" }).catch(() => null);
+          if (!response?.ok) failed.push(skill.name);
+        }
+      }
+      if (!r.ok) message.error(error(r.error));
+      else if (failed.length > 0) message.warning(t("已封存，但這些 skills 無法刪除：{0}", [failed.join("、")]));
+      else if (deleting.length > 0) message.success(t("已封存，並刪除 {0} 個 skills", [deleting.length]));
+      router.refresh();
+    } finally {
+      setArchiving(false);
+      setArchiveAsk(null);
+    }
+  }
 
   return (
     <div className="agent-editor-heading">
@@ -427,8 +452,19 @@ function Header(props: Pick<Parameters<typeof AgentEditor>[0], "agent" | "canEdi
                   setEditing(true);
                 } else if (key === "copy") {
                   setCopying(true);
+                } else if (key === "archive" && !props.agent.archived) {
+                  // Skills are shared by the project; only the ones no other agent attaches are offered for deletion.
+                  const exclusive = await fetch(`/api/agents/${encodeURIComponent(props.agent.id)}/skills/exclusive`)
+                    .then((response) => (response.ok ? response.json() as Promise<{ skills: { id: string; name: string }[] }> : { skills: [] }))
+                    .catch(() => ({ skills: [] }));
+                  if (exclusive.skills.length > 0) {
+                    setAlsoDelete(false);
+                    setArchiveAsk(exclusive.skills);
+                  } else {
+                    await archive([]);
+                  }
                 } else if (key === "archive") {
-                  const r = await setArchivedAction(props.agent.id, !props.agent.archived);
+                  const r = await setArchivedAction(props.agent.id, false);
                   if (!r.ok) message.error(error(r.error));
                   router.refresh();
                 }
@@ -465,6 +501,26 @@ function Header(props: Pick<Parameters<typeof AgentEditor>[0], "agent" | "canEdi
         />
       )}
       <Modal
+        open={archiveAsk !== null}
+        title={t("封存這個 Agent")}
+        okText={t("封存")}
+        cancelText={t("取消")}
+        okButtonProps={{ danger: alsoDelete }}
+        confirmLoading={archiving}
+        closable={!archiving}
+        keyboard={!archiving}
+        cancelButtonProps={{ disabled: archiving }}
+        onCancel={() => { if (!archiving) setArchiveAsk(null); }}
+        onOk={() => void archive(alsoDelete ? archiveAsk ?? [] : [])}
+      >
+        <Space orientation="vertical" size={8}>
+          <Typography.Text>{t("這些 skills 只有這個 Agent 使用：{0}", [(archiveAsk ?? []).map((skill) => skill.name).join("、")])}</Typography.Text>
+          <Checkbox checked={alsoDelete} disabled={archiving} onChange={(event) => setAlsoDelete(event.target.checked)}>
+            {t("同時刪除這些 skills（無法復原，取消封存後這個 Agent 會失去它們）")}
+          </Checkbox>
+        </Space>
+      </Modal>
+      <Modal
         title={t("名稱與說明")}
         open={editing}
         onCancel={() => setEditing(false)}
@@ -489,6 +545,28 @@ function Header(props: Pick<Parameters<typeof AgentEditor>[0], "agent" | "canEdi
   );
 }
 
+function RemovedResources(props: { removed: RemovedResourcesList }) {
+  const { t } = useI18n();
+  const groups = [
+    [t("附加的檔案"), props.removed.files],
+    [t("向量儲存庫（檔案搜尋）"), props.removed.searches],
+    [t("Skills（ID）"), props.removed.skills],
+    [t("容器（已改為自動建立新容器）"), props.removed.containers],
+    [t("因此一併移除的工具"), props.removed.tools],
+  ] as const;
+  return (
+    <Space orientation="vertical" size={8} style={{ width: "100%" }}>
+      <Typography.Text>{t("OpenAI 的檔案、向量儲存庫與 Skills 屬於各自的專案，無法帶到另一個專案。以下項目已從新 Agent 移除，請在目的專案重新上傳或建立後，再儲存新版本。")}</Typography.Text>
+      {groups.filter(([, items]) => items.length > 0).map(([label, items]) => (
+        <div key={label}>
+          <Typography.Text strong>{label}</Typography.Text>
+          <ul style={{ margin: "4px 0 0", paddingInlineStart: 20 }}>{items.map((item) => <li key={item} style={{ wordBreak: "break-all" }}>{item}</li>)}</ul>
+        </div>
+      ))}
+    </Space>
+  );
+}
+
 function CopyAgentModal(props: {
   agent: Parameters<typeof AgentEditor>[0]["agent"];
   version: number;
@@ -497,7 +575,7 @@ function CopyAgentModal(props: {
   onClose: () => void;
 }) {
   const { t, error } = useI18n();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const router = useRouter();
   const [target, setTarget] = useState(() => props.projects.find((project) => project.id === props.agent.projectId)?.id);
   const [pending, setPending] = useState(false);
@@ -525,7 +603,19 @@ function CopyAgentModal(props: {
           }
           message.success(t("已複製 Agent"));
           props.onClose();
-          router.push(`/agents/${result.data}`);
+          const { id, removed } = result.data!;
+          const open = () => router.push(`/agents/${id}`);
+          if (!removedAny(removed)) {
+            open();
+            return;
+          }
+          modal.warning({
+            title: t("已複製，但移除了不屬於目的專案的項目"),
+            content: <RemovedResources removed={removed} />,
+            okText: t("前往新 Agent"),
+            keyboard: false,
+            onOk: open,
+          });
         } catch {
           message.error(t("無法複製 Agent"));
         } finally {
@@ -549,7 +639,7 @@ function CopyAgentModal(props: {
         </Form.Item>
       </Form>
       {target && target !== props.agent.projectId && (
-        <Typography.Paragraph type="secondary">{t("跨專案複製後，可能需要重新綁定 OpenAI 檔案、向量儲存庫或 Skills。")}</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t("跨專案複製時，附加的檔案、向量儲存庫與 Skills 不會帶過去，複製後會列出被移除的項目。")}</Typography.Paragraph>
       )}
       {props.dirty && <Alert type="warning" showIcon message={t("複製成功後會切換到新 Agent，離開時將捨棄未儲存的修改。")} />}
     </Modal>

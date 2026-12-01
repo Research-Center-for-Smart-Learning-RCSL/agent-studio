@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { agentCopyName } from "@/lib/agent-copy-name";
+import type { RemovedResources } from "@/lib/agent-copy-tools";
 import {
   agents,
   agentVersions,
@@ -107,7 +108,7 @@ export async function createAgent(
   sourceName: string,
   actor: string,
   initial: VersionInput,
-  copyOf?: { id: string; version: number; description: string },
+  copyOf?: { id: string; version: number; description: string; removed?: RemovedResources },
 ) {
   const id = `agt_${randomBytes(16).toString("hex")}`;
   await db.transaction(async (tx) => {
@@ -129,7 +130,7 @@ export async function createAgent(
       action: copyOf ? "agent.copy" : "agent.create",
       targetType: "agent",
       targetId: id,
-      detail: { projectId, name, ...(copyOf && { sourceAgentId: copyOf.id, sourceVersion: copyOf.version }) },
+      detail: { projectId, name, ...(copyOf && { sourceAgentId: copyOf.id, sourceVersion: copyOf.version, ...(copyOf.removed && { removed: copyOf.removed }) }) },
     });
   });
   return id;
