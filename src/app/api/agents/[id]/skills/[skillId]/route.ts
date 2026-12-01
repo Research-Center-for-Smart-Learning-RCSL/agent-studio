@@ -1,6 +1,7 @@
 import { deleteSkill, getSkill, listSkillVersions, setDefaultVersion, skillVersionPattern } from "@/lib/openai-skills";
 import { failure, providerFailure, skillAccess } from "@/lib/skill-route";
-import { skillUsers } from "@/lib/skill-usage";
+import { cleanupGuards, guardAllows, type CleanupGuard } from "@/lib/skill-cleanup";
+import { skillReferences, skillUsers } from "@/lib/skill-usage";
 import { recordSkillEvent } from "@/lib/tool-file-usage";
 import { toolSkillId } from "@/lib/tool-skills";
 
@@ -54,11 +55,17 @@ export async function DELETE(request: Request, context: SkillRoute) {
   if (access instanceof Response) return access;
   const { skillId } = await context.params;
   if (!toolSkillId.test(skillId)) return failure("skill ID 無效", 400);
+  const guard = new URL(request.url).searchParams.get("guard");
+  if (guard !== null && !cleanupGuards.includes(guard)) return failure("清理條件無效", 400);
   try {
     // The read proves the skill belongs to this project before anything is deleted, so its errors must stop the request.
     const { name } = await getSkill(access, skillId);
+    // Cleanup flows pass a guard so a skill that was attached in the meantime is not removed from under an agent.
+    if (guard && !guardAllows(guard as CleanupGuard, await skillReferences(access.projectId), skillId, access.agentId)) {
+      return failure("還有其他 Agent 正在使用這個 skill，未刪除", 409);
+    }
     await deleteSkill(access, skillId);
-    await recordSkillEvent(access.user.email, access.agentId, "skills.delete", { projectId: access.projectId, skillId, name }).catch(audit);
+    await recordSkillEvent(access.user.email, access.agentId, "skills.delete", { projectId: access.projectId, skillId, name, ...(guard && { guard }) }).catch(audit);
     return Response.json({ deleted: true }, { headers: noStore });
   } catch (error) {
     return providerFailure(error, access.projectId, "delete");

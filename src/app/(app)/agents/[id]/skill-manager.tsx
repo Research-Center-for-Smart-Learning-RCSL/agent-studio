@@ -7,7 +7,7 @@ import { formatTaipei } from "@/lib/format-time";
 import { useI18n } from "@/lib/i18n-client";
 import { exampleSkillFilename, exampleSkillZip, inspectSkillZip, SkillPackageError, type SkillBundle, type SkillSummary } from "@/lib/skill-package";
 
-type Skill = { id: string; name: string; description: string; defaultVersion: string; latestVersion: string; createdAt: number | null };
+type Skill = { id: string; name: string; description: string; defaultVersion: string; latestVersion: string; createdAt: number | null; unused?: boolean };
 type Version = { version: string; createdAt: number | null };
 type SkillUser = { agentId: string; name: string; pins: (string | null)[] };
 type Detail = { skill: Skill; versions: Version[]; users: SkillUser[] };
@@ -321,6 +321,23 @@ export function SkillManager(props: {
     onChanged();
   }, [loadList, loadDetail, onChanged]);
 
+  // A skill added to the open editor but not saved yet looks unused to the server, so it is left out.
+  const deletable = (skills ?? []).filter((skill) => skill.unused && !props.attachedIds.includes(skill.id));
+
+  async function cleanUnused() {
+    await run(async () => {
+      let failed = 0;
+      for (const skill of deletable) {
+        const response = await fetch(`${base}/${encodeURIComponent(skill.id)}?guard=unused`, { method: "DELETE" }).catch(() => null);
+        if (!response?.ok) failed += 1;
+      }
+      setOpenKeys((keys) => keys.filter((key) => !deletable.some((skill) => skill.id === key)));
+      if (failed > 0) message.warning(t("已刪除 {0} 個未使用的 skills，{1} 個無法刪除", [deletable.length - failed, failed]));
+      else message.success(t("已刪除 {0} 個未使用的 skills", [deletable.length]));
+      await reloadAll([]);
+    });
+  }
+
   async function createFrom(file: File) {
     await run(async () => {
       const body = new FormData();
@@ -373,6 +390,19 @@ export function SkillManager(props: {
           {listError && <Alert type="error" showIcon title={translate(listError)} action={<Button size="small" onClick={() => void loadList()}>{t("重新載入")}</Button>} />}
           {!skills && !listError && <Spin />}
           {skills && skills.length === 0 && <Typography.Text type="secondary">{t("這個專案還沒有 skill。")}</Typography.Text>}
+          {deletable.length > 0 && (
+            <Popconfirm
+              title={t("刪除未使用的 skills？")}
+              description={t("沒有任何 Agent 使用（含已封存的 Agent）：{0}。刪除後無法復原。", [deletable.map((skill) => skill.name).join("、")])}
+              okText={t("刪除")}
+              cancelText={t("取消")}
+              okButtonProps={{ danger: true }}
+              disabled={busy}
+              onConfirm={() => cleanUnused()}
+            >
+              <Button danger icon={<DeleteOutlined />} disabled={busy}>{t("刪除未使用的 skills（{0}）", [deletable.length])}</Button>
+            </Popconfirm>
+          )}
           {skills && skills.length > 0 && (
             <Collapse
               activeKey={openKeys}
@@ -390,6 +420,7 @@ export function SkillManager(props: {
                     <Space size={8} wrap>
                       <strong>{skill.name}</strong>
                       {skill.defaultVersion && <Tag color="blue">{t("預設")} v{skill.defaultVersion}</Tag>}
+                      {deletable.some((entry) => entry.id === skill.id) && <Tag color="orange">{t("未使用")}</Tag>}
                       {skill.createdAt && <Typography.Text type="secondary">{formatTaipei(skill.createdAt * 1000, locale, false)}</Typography.Text>}
                     </Space>
                   ),

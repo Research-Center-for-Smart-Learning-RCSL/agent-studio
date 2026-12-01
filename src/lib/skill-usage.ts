@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { toolSkills } from "./tool-skills";
+import type { SkillReferences } from "./skill-cleanup";
 
 export type SkillUser = { agentId: string; name: string; pins: (string | null)[] };
 
@@ -29,4 +30,29 @@ export async function skillUsers(projectId: string, skillId: string): Promise<Sk
     }
   }
   return [...users.values()];
+}
+
+/**
+ * Every agent of the project, archived ones included, whose published or newest version attaches a skill,
+ * keyed by skill. Cleanup decisions use it because an archived agent can be restored.
+ */
+export async function skillReferences(projectId: string): Promise<SkillReferences> {
+  const { rows } = await db.execute<{ id: string; name: string; archived: boolean; tools: unknown }>(sql`
+    select a.id, a.name, a.archived_at is not null as archived, v.tools
+    from agents a join agent_versions v on v.agent_id = a.id
+    where a.project_id = ${projectId}
+      and (v.version = a.published_version or v.version = (select max(m.version) from agent_versions m where m.agent_id = a.id))
+      and v.tools::text like '%"skill_id":%'`);
+  const references: SkillReferences = new Map();
+  for (const row of rows) {
+    for (const tool of Array.isArray(row.tools) ? row.tools : []) {
+      const skills = tool && typeof tool === "object" ? toolSkills(tool as Record<string, unknown>) : null;
+      for (const id of skills?.ids ?? []) {
+        const users = references.get(id) ?? [];
+        if (!users.some((user) => user.agentId === row.id)) users.push({ agentId: row.id, name: row.name, archived: row.archived });
+        references.set(id, users);
+      }
+    }
+  }
+  return references;
 }

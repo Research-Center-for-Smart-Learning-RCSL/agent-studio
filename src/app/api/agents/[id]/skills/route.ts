@@ -1,5 +1,6 @@
 import { listProjectSkills, createSkill } from "@/lib/openai-skills";
 import { failure, providerFailure, readSkillUpload, skillAccess } from "@/lib/skill-route";
+import { skillReferences } from "@/lib/skill-usage";
 import { recordSkillEvent, skillUploadAction, uploadLimited } from "@/lib/tool-file-usage";
 
 type SkillsRoute = RouteContext<"/api/agents/[id]/skills">;
@@ -11,7 +12,8 @@ export async function GET(request: Request, context: SkillsRoute) {
   const access = await skillAccess(request, context, false);
   if (access instanceof Response) return access;
   try {
-    return Response.json({ skills: await listProjectSkills(access) }, { headers: noStore });
+    const [skills, references] = await Promise.all([listProjectSkills(access), skillReferences(access.projectId)]);
+    return Response.json({ skills: skills.map((skill) => ({ ...skill, unused: !references.has(skill.id) })) }, { headers: noStore });
   } catch (error) {
     const response = providerFailure(error, access.projectId, "listing");
     return response.status === 502 ? failure("暫時無法讀取專案的 skills，仍可手動輸入 skill ID", 502) : response;
