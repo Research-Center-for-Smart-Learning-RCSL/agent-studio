@@ -64,11 +64,10 @@ export function AdminPanel(props: Props) {
         items={[
           { key: "members", label: t("成員與權限"), children: <Members {...props} /> },
           { key: "secrets", label: t("憑證"), children: <Secrets {...props} /> },
-          ...(props.isAdmin ? [{ key: "announcements", label: t("系統公告"), children: <Announcements {...props} /> }] : []),
-          ...(props.isAdmin ? [{ key: "models", label: t("模型"), children: <ModelPresets key={JSON.stringify(props.modelPresets)} {...props} /> }] : []),
-          ...(props.isAdmin ? [{ key: "sync", label: t("RCSL 同步"), children: <Sync {...props} /> }] : []),
-          { key: "audit", label: t("操作紀錄"), children: <Audit {...props} /> },
-          ...(props.isAdmin ? [{ key: "requests", label: t("請求紀錄"), children: <RequestLogsTab /> }] : []),
+          // Named differently from the "系統公告" page in the header, which is where announcements are read.
+          ...(props.isAdmin ? [{ key: "announcements", label: t("公告管理"), children: <Announcements {...props} /> }] : []),
+          { key: "records", label: t("紀錄"), children: <Records {...props} /> },
+          ...(props.isAdmin ? [{ key: "more", label: t("更多"), children: <More {...props} /> }] : []),
         ]}
       />
     </App>
@@ -88,6 +87,35 @@ function useAction() {
     }
     return r;
   };
+}
+
+/** Two views behind one tab, so the tab bar stays short. */
+function Views({ views }: { views: { key: string; label: string; content: React.ReactNode }[] }) {
+  const [view, setView] = useState(views[0].key);
+  const current = views.find((v) => v.key === view) ?? views[0];
+  return (
+    <div className={styles.stack}>
+      {views.length > 1 && <Segmented value={current.key} onChange={setView} options={views.map((v) => ({ value: v.key, label: v.label }))} />}
+      {current.content}
+    </div>
+  );
+}
+
+function Records(props: Props) {
+  const { t } = useI18n();
+  return <Views views={[{ key: "audit", label: t("操作紀錄"), content: <Audit {...props} /> }, ...(props.isAdmin ? [{ key: "requests", label: t("請求紀錄"), content: <RequestLogsTab /> }] : [])]} />;
+}
+
+function More(props: Props) {
+  const { t } = useI18n();
+  return (
+    <Views
+      views={[
+        { key: "models", label: t("模型"), content: <ModelPresets key={JSON.stringify(props.modelPresets)} {...props} /> },
+        { key: "sync", label: t("RCSL 同步"), content: <Sync {...props} /> },
+      ]}
+    />
+  );
 }
 
 function Announcements(props: Props) {

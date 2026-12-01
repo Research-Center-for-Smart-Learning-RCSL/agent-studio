@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Select } from "antd";
 import { useI18n } from "@/lib/i18n-client";
 
@@ -17,7 +18,14 @@ function announceScope(scope: Scope, userInitiated = false) {
   window.dispatchEvent(new CustomEvent("agent-studio-scope", { detail: { ...scope, userInitiated } }));
 }
 
-export function ScopeFilter({ projects, userEmail }: { projects: Project[]; userEmail: string }) {
+/** Only the agent list and the logs follow this choice, so it is shown nowhere else; each page reads the stored scope itself when it opens. */
+export function ScopeFilter(props: { projects: Project[]; userEmail: string }) {
+  const pathname = usePathname();
+  if (pathname !== "/" && !pathname.startsWith("/logs")) return null;
+  return <ScopeSelects {...props} />;
+}
+
+function ScopeSelects({ projects, userEmail }: { projects: Project[]; userEmail: string }) {
   const { t } = useI18n();
   const storageKey = `agent-studio:scope:${userEmail}`;
   const [organization, setOrganization] = useState<string>();
