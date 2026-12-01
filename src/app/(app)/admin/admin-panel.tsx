@@ -381,19 +381,16 @@ function Members(props: Props) {
           expandedRowKeys: openLogins,
           rowExpandable: (u) => props.logins.some((l) => l.email === u.email),
           expandedRowRender: (u) => (
-            <Table
-              size="small"
-              rowKey="id"
-              pagination={false}
-              scroll={{ x: 460 }}
-              dataSource={props.logins.filter((l) => l.email === u.email)}
-              columns={[
-                { title: t("時間"), dataIndex: "at", width: 170, render: (v: string) => time(v, locale) },
-                { title: "IP", dataIndex: "ip", width: 150, render: (v: string | null) => v ?? "-" },
-                { title: t("地區"), render: (_: unknown, l: Props["logins"][number]) => formatPlace(l) || (l.ip && !isPublicIp(l.ip) ? t("內部網路") : "-") },
-                { title: t("網路業者"), dataIndex: "isp", render: (v: string | null) => v ?? "-" },
-              ]}
-            />
+            <div className={styles.loginHistory}>
+              {props.logins.filter((l) => l.email === u.email).map((l) => (
+                <div key={l.id} className={styles.loginRow}>
+                  <span>{time(l.at, locale)}</span>
+                  <span>{l.ip ?? "-"}</span>
+                  <span>{formatPlace(l) || (l.ip && !isPublicIp(l.ip) ? t("內部網路") : "-")}</span>
+                  <Typography.Text type="secondary">{l.isp ?? ""}</Typography.Text>
+                </div>
+              ))}
+            </div>
           ),
         } : undefined}
       />

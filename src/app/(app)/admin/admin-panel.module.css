@@ -131,6 +131,17 @@
 .memberships { max-width: 640px; }
 .memberships :global(.ant-tag) { margin-inline-end: 0; white-space: normal; overflow-wrap: anywhere; }
 
+/* One sign-in per line; the rows share the grid's columns so addresses and places line up. */
+.loginHistory {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 24px;
+  row-gap: 4px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.loginRow { display: contents; }
+
 /* On a phone each member is a card: account, permissions, then the admin switch, last sign-in and actions, each under its label. */
 @media (max-width: 640px) {
   .membersTable :global(.ant-table-thead),
@@ -157,6 +168,9 @@
     border: 0;
     overflow-wrap: anywhere;
   }
+
+  .loginHistory { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .loginRow { display: grid; padding-block: 6px; border-block-end: 1px solid var(--studio-border); overflow-wrap: anywhere; }
 
   .membersTable td[data-label]:not([data-label=""])::before {
     display: block;

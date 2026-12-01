@@ -22,7 +22,7 @@ describe("clientIp", () => {
 
 describe("isPublicIp", () => {
   it("rejects loopback, private, link-local and shared ranges", () => {
-    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.100.18", "169.254.1.1", "100.64.0.1", "::1", "fe80::1", "fd12::1"]) {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.100.18", "169.254.1.1", "100.64.0.1", "::1", "fe80::1", "fd12::1", "ff02::1", "2001:db8::1"]) {
       expect(isPublicIp(ip), ip).toBe(false);
     }
   });

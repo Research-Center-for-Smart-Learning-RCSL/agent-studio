@@ -4,8 +4,10 @@ import type { Geo } from "./login-place";
 export const loginRetentionDays = 90;
 
 /**
- * The address the reverse proxy saw. Nginx Proxy Manager overwrites X-Real-IP with the peer address, so a client
- * cannot choose it; X-Forwarded-For is only a fallback, and only its last entry (the one the proxy appended) counts.
+ * The address the reverse proxy saw. Nginx Proxy Manager overwrites X-Real-IP with the peer address, so through it a
+ * client cannot choose it; X-Forwarded-For is only a fallback, and only its last entry (the one the proxy appended)
+ * counts. The app port is also reachable on the LAN, where a caller can set these headers, so the address is
+ * trustworthy only for sign-ins that came through the proxy.
  */
 export function clientIp(headers: { get(name: string): string | null }): string | null {
   const candidates = [headers.get("x-real-ip"), headers.get("x-forwarded-for")?.split(",").pop()];

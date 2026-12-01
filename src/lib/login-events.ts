@@ -11,7 +11,7 @@ const lookupUrl = (ip: string) => `https://ipwho.is/${encodeURIComponent(ip)}?fi
 /** The same address resolves to the same place for a month, so a person signing in daily costs one lookup. */
 const reuseDays = 30;
 
-async function lookup(ip: string): Promise<Geo | null> {
+async function lookup(ip: string): Promise<(Geo & { at?: Date }) | null> {
   const known = await db
     .select()
     .from(loginEvents)
@@ -19,8 +19,9 @@ async function lookup(ip: string): Promise<Geo | null> {
     .orderBy(desc(loginEvents.id))
     .limit(1);
   if (known[0]) {
-    const { countryCode, country, region, city, isp } = known[0];
-    return { countryCode, country, region, city, isp };
+    const { countryCode, country, region, city, isp, geoAt } = known[0];
+    // Keeping the original lookup time lets an address that signs in every day still be looked up again after the reuse window.
+    return { countryCode, country, region, city, isp, at: geoAt ?? undefined };
   }
   const response = await fetch(lookupUrl(ip), { signal: AbortSignal.timeout(5000), cache: "no-store" });
   return response.ok ? parseGeo(await response.json()) : null;
@@ -37,7 +38,11 @@ export async function recordLogin(email: string): Promise<void> {
     await db.delete(loginEvents).where(lt(loginEvents.createdAt, sql`now() - make_interval(days => ${loginRetentionDays})`));
     if (ip && isPublicIp(ip)) {
       void lookup(ip)
-        .then((geo) => geo && db.update(loginEvents).set({ ...geo, geoAt: new Date() }).where(eq(loginEvents.id, row.id)))
+        .then((found) => {
+          if (!found) return;
+          const { at, ...geo } = found;
+          return db.update(loginEvents).set({ ...geo, geoAt: at ?? new Date() }).where(eq(loginEvents.id, row.id));
+        })
         .catch(() => {});
     }
   } catch {
