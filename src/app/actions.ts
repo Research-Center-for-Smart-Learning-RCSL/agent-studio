@@ -181,11 +181,12 @@ export async function copyAgentAction(agentId: string, version: number, targetPr
     const selected = await getVersion(agentId, z.number().int().min(1).max(2_147_483_647).parse(version));
     if (!selected) throw new Error("來源版本不存在");
     // Files, vector stores and skills live in the source project's OpenAI account; another project cannot use them.
-    const { tools, removed } = projectId === source.agent.projectId
-      ? { tools: selected.tools, removed: noRemovedResources() }
-      : withoutProjectResources(selected.tools);
+    const { tools, instructions, removed } = projectId === source.agent.projectId
+      ? { tools: selected.tools, instructions: selected.instructions, removed: noRemovedResources() }
+      : withoutProjectResources({ tools: selected.tools, instructions: selected.instructions });
     const initial = await validateVersion(projectId, {
       ...selected,
+      instructions,
       tools,
       note: `複製自 ${agentId}`,
     });

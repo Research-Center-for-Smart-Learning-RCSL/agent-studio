@@ -17,14 +17,14 @@ type AgentContext = { params: Promise<{ id: string }> };
  * Project editors manage the skills of the agent's OpenAI project. A change must come from this site's own pages,
  * and a stopped agent or project takes none.
  */
-export async function skillAccess(request: Request, context: AgentContext, change: boolean) {
+export async function skillAccess(request: Request, context: AgentContext, change: boolean, allowArchived = false) {
   if (change && !fromOwnSite(request)) return failure("只能從 RCSL Agent Studio 管理 skills", 403);
   const user = await getCurrentUser();
   if (!user) return failure("請先登入", 401);
   const { id } = await context.params;
   const found = await getAgent(id);
   if (!found || !can(user, found.agent.projectId, "editor")) return failure("沒有專案編輯權限", 403);
-  if (change && (found.agent.archivedAt || !found.projectActive)) return failure("此 Agent 或專案已停用，無法管理 skills", 409);
+  if (change && ((found.agent.archivedAt && !allowArchived) || !found.projectActive)) return failure("此 Agent 或專案已停用，無法管理 skills", 409);
   const projectId = found.agent.projectId;
   if (!canResolveToolFileKey(projectId)) return failure("專案尚未啟用 OpenAI 憑證查詢", 503);
   try {

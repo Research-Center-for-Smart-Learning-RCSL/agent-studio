@@ -390,12 +390,14 @@ function Header(props: Pick<Parameters<typeof AgentEditor>[0], "agent" | "canEdi
   async function archive(deleting: { id: string; name: string }[]) {
     setArchiving(true);
     try {
-      const failed: string[] = [];
-      for (const skill of deleting) {
-        const response = await fetch(`/api/agents/${encodeURIComponent(props.agent.id)}/skills/${encodeURIComponent(skill.id)}?guard=exclusive`, { method: "DELETE" }).catch(() => null);
-        if (!response?.ok) failed.push(skill.name);
-      }
       const r = await setArchivedAction(props.agent.id, true);
+      const failed: string[] = [];
+      if (r.ok) {
+        for (const skill of deleting) {
+          const response = await fetch(`/api/agents/${encodeURIComponent(props.agent.id)}/skills/${encodeURIComponent(skill.id)}?guard=exclusive`, { method: "DELETE" }).catch(() => null);
+          if (!response?.ok) failed.push(skill.name);
+        }
+      }
       if (!r.ok) message.error(error(r.error));
       else if (failed.length > 0) message.warning(t("已封存，但這些 skills 無法刪除：{0}", [failed.join("、")]));
       else if (deleting.length > 0) message.success(t("已封存，並刪除 {0} 個 skills", [deleting.length]));
@@ -549,6 +551,7 @@ function RemovedResources(props: { removed: RemovedResourcesList }) {
     [t("附加的檔案"), props.removed.files],
     [t("向量儲存庫（檔案搜尋）"), props.removed.searches],
     [t("Skills（ID）"), props.removed.skills],
+    [t("容器（已改為自動建立新容器）"), props.removed.containers],
     [t("因此一併移除的工具"), props.removed.tools],
   ] as const;
   return (
@@ -610,6 +613,7 @@ function CopyAgentModal(props: {
             title: t("已複製，但移除了不屬於目的專案的項目"),
             content: <RemovedResources removed={removed} />,
             okText: t("前往新 Agent"),
+            keyboard: false,
             onOk: open,
           });
         } catch {

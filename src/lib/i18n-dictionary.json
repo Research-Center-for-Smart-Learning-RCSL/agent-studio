@@ -217,7 +217,6 @@
     "來源版本不存在": "The source version does not exist",
     "將已儲存的 v{0} 複製為新 Agent 的 v1。": "Copy saved v{0} as v1 of the new agent.",
     "目的專案": "Destination project",
-    "跨專案複製後，可能需要重新綁定 OpenAI 檔案、向量儲存庫或 Skills。": "When copying to another project, you may need to reconnect OpenAI files, vector stores, or skills.",
     "複製成功後會切換到新 Agent，離開時將捨棄未儲存的修改。": "After copying, the new agent will open and your unsaved changes will be discarded.",
     "不能刪除自己的帳號": "Cannot delete own account",
     "帳號不存在": "Account does not exist",
@@ -807,7 +806,9 @@
     "未使用": "Unused",
     "暫時無法讀取專案的 skills": "Project skills cannot be read right now",
     "清理條件無效": "The cleanup condition is not valid",
-    "還有其他 Agent 正在使用這個 skill，未刪除": "Another agent still uses this skill, so it was not deleted"
+    "還有其他 Agent 正在使用這個 skill，未刪除": "Another agent still uses this skill, so it was not deleted",
+    "Skills（ID）": "Skills (IDs)",
+    "容器（已改為自動建立新容器）": "Containers (replaced by a new automatic container)"
   },
   "pl": {
     "以下發布版本需要 MCP 憑證授權": "Opublikowane wersje wymagające poświadczeń MCP",
@@ -1027,7 +1028,6 @@
     "來源版本不存在": "Wersja źródłowa nie istnieje",
     "將已儲存的 v{0} 複製為新 Agent 的 v1。": "Skopiuj zapisaną wersję v{0} jako wersję v1 nowego agenta.",
     "目的專案": "Projekt docelowy",
-    "跨專案複製後，可能需要重新綁定 OpenAI 檔案、向量儲存庫或 Skills。": "Po skopiowaniu do innego projektu może być konieczne ponowne powiązanie plików, magazynów wektorowych lub umiejętności OpenAI.",
     "複製成功後會切換到新 Agent，離開時將捨棄未儲存的修改。": "Po skopiowaniu otworzy się nowy agent, a niezapisane zmiany zostaną odrzucone.",
     "不能刪除自己的帳號": "Nie można usunąć własnego konta",
     "帳號不存在": "Konto nie istnieje",
@@ -1617,6 +1617,8 @@
     "未使用": "Nieużywany",
     "暫時無法讀取專案的 skills": "Nie można teraz odczytać skilli projektu",
     "清理條件無效": "Warunek czyszczenia jest nieprawidłowy",
-    "還有其他 Agent 正在使用這個 skill，未刪除": "Inny agent wciąż używa tego skilla, więc nie został usunięty"
+    "還有其他 Agent 正在使用這個 skill，未刪除": "Inny agent wciąż używa tego skilla, więc nie został usunięty",
+    "Skills（ID）": "Skille (ID)",
+    "容器（已改為自動建立新容器）": "Kontenery (zastąpione nowym kontenerem automatycznym)"
   }
 }

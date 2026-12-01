@@ -51,11 +51,12 @@ export async function PATCH(request: Request, context: SkillRoute) {
 
 /** Deletes the skill and every version of it. */
 export async function DELETE(request: Request, context: SkillRoute) {
-  const access = await skillAccess(request, context, true);
+  const guard = new URL(request.url).searchParams.get("guard");
+  // Archiving an agent comes first, and only then are the skills it alone attached deleted.
+  const access = await skillAccess(request, context, true, guard === "exclusive");
   if (access instanceof Response) return access;
   const { skillId } = await context.params;
   if (!toolSkillId.test(skillId)) return failure("skill ID 無效", 400);
-  const guard = new URL(request.url).searchParams.get("guard");
   if (guard !== null && !cleanupGuards.includes(guard)) return failure("清理條件無效", 400);
   try {
     // The read proves the skill belongs to this project before anything is deleted, so its errors must stop the request.
