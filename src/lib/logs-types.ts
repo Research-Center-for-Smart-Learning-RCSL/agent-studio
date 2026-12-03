@@ -1,7 +1,7 @@
 /** Shapes of the Logs API responses the pages use (fields as the API names them). */
 
 /** Where an agent is kept, as the Logs API tells it from the prompt id; known for an unlisted agent too. */
-export type AgentPlatform = "openai" | "studio" | "school";
+export type AgentPlatform = "studio" | "school";
 
 export type Page<T> = { items: T[]; next_cursor: string | null };
 

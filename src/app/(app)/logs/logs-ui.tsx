@@ -102,7 +102,6 @@ export function SearchSyntaxHelp() {
 }
 
 const PLATFORM_LABEL: Record<AgentPlatform, { text: string; color: string }> = {
-  openai: { text: "OpenAI", color: "default" },
   studio: { text: "Studio", color: "geekblue" },
   school: { text: "School", color: "green" },
 };
