@@ -40,7 +40,8 @@ describe("agent platform tag", () => {
   it("names the platform an agent is kept on, and nothing for an unknown one", () => {
     expect(renderToStaticMarkup(<PlatformTag platform="school" />)).toContain("School");
     expect(renderToStaticMarkup(<PlatformTag platform="studio" />)).toContain("Studio");
-    expect(renderToStaticMarkup(<PlatformTag platform="openai" />)).toContain("OpenAI");
+    // A pmpt_ agent was imported into Studio and is kept there; an older API that still says openai shows nothing.
+    expect(renderToStaticMarkup(<PlatformTag platform={"openai" as never} />)).toBe("");
     expect(renderToStaticMarkup(<PlatformTag platform={null} />)).toBe("");
     expect(renderToStaticMarkup(<PlatformTag />)).toBe("");
     expect(renderToStaticMarkup(<PlatformTag platform={"other" as never} />)).toBe("");
@@ -54,9 +55,9 @@ describe("agent platform tag", () => {
   it("keeps the name and the tag apart in copied text, and gives each platform its own colour", () => {
     const html = renderToStaticMarkup(<AgentLine agent="小派" platform="studio" />);
     expect(html).toContain("小派 <span");
-    const colours = (["openai", "studio", "school"] as const).map((p) => renderToStaticMarkup(<PlatformTag platform={p} />));
-    expect(new Set(colours).size).toBe(3);
-    expect(colours[2]).toContain("ant-tag-green");
+    const colours = (["studio", "school"] as const).map((p) => renderToStaticMarkup(<PlatformTag platform={p} />));
+    expect(new Set(colours).size).toBe(2);
+    expect(colours[1]).toContain("ant-tag-green");
   });
 
   it("shows nothing for a record with neither a name nor a known platform, and the tag alone for an unnamed agent", () => {
