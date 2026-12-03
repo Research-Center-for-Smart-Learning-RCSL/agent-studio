@@ -1,5 +1,8 @@
 /** Shapes of the Logs API responses the pages use (fields as the API names them). */
 
+/** Where an agent is kept, as the Logs API tells it from the prompt id; known for an unlisted agent too. */
+export type AgentPlatform = "openai" | "studio" | "school";
+
 export type Page<T> = { items: T[]; next_cursor: string | null };
 
 export type ConversationSummary = {
@@ -17,6 +20,7 @@ export type ConversationSummary = {
   org: string | null;
   project: string | null;
   agent: string | null;
+  agent_platform?: AgentPlatform | null;
   match_turn_id: string | null;
   match_snippet: string | null;
 };
@@ -58,6 +62,7 @@ export type Turn = {
   org: string | null;
   project: string | null;
   agent: string | null;
+  agent_platform?: AgentPlatform | null;
 };
 
 export type TurnDetail = Turn & {
@@ -97,6 +102,7 @@ export type SpeechEvent = {
   org: string | null;
   project: string | null;
   agent: string | null;
+  agent_platform?: AgentPlatform | null;
 };
 
 export type ExportJob = {

@@ -5,7 +5,7 @@ import { agentWhere, byteSize, durationText, recordingUrl, wallClock } from "@/l
 import type { SpeechEvent } from "@/lib/logs-types";
 import { usePagedLogs } from "./logs-client";
 import { FilterBar, useUrlFilters } from "./logs-filters";
-import { ErrorNote, LoadMore, RuntimeTag, StatusTag } from "./logs-ui";
+import { AgentLine, ErrorNote, LoadMore, RuntimeTag, StatusTag } from "./logs-ui";
 import styles from "./logs.module.css";
 
 export function SpeechList() {
@@ -35,7 +35,7 @@ export function SpeechList() {
               { title: t("執行環境"), render: (_: unknown, row) => <RuntimeTag endpoint={row.endpoint} robotSerial={row.robot_serial} robotName={row.robot_name} /> },
               {
                 title: "Agent",
-                render: (_: unknown, row) => row.agent ? <span>{row.agent}<span className={styles.sub}>{agentWhere(row)}</span></span> : null,
+                render: (_: unknown, row) => <AgentLine agent={row.agent} platform={row.agent_platform} where={agentWhere(row)} />,
               },
               {
                 title: t("內容"),

@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n-client";
 import { agentWhere, durationText, hasMedia, wallClock } from "@/lib/logs-format";
 import type { Turn } from "@/lib/logs-types";
 import { TurnExtras } from "./curation";
-import { MediaList, MessageText, RuntimeTag, StatusTag, Uploads } from "./logs-ui";
+import { MediaList, AgentLine, MessageText, RuntimeTag, StatusTag, Uploads } from "./logs-ui";
 import styles from "./logs.module.css";
 
 /** The page of one conversation; `search` carries the list's filters so the list beside it stays as it was. */
@@ -35,7 +35,7 @@ export function TurnCard({ turn, highlight = false, query = "", showConversation
         <StatusTag status={turn.status} />
         {turn.latency_ms != null && <span>{durationText(turn.latency_ms)}</span>}
         <RuntimeTag endpoint={turn.endpoint} robotSerial={turn.robot_serial} robotName={turn.robot_name} />
-        {turn.agent && <span title={agentWhere(turn)}>{turn.agent}</span>}
+        <AgentLine agent={turn.agent} platform={turn.agent_platform} title={agentWhere(turn)} />
         {(tags ?? turn.tags).map((tag) => <Tag key={tag}>{tag}</Tag>)}
         {showConversation && turn.conversation && (
           <span className={styles.push}><Link className={styles.open} href={openHref ?? conversationHref(turn.conversation, turn.id)}>{t("在對話中查看")}<span aria-hidden="true"> ›</span></Link></span>

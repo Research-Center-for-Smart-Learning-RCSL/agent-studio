@@ -8,7 +8,8 @@ vi.mock("../src/app/(app)/logs/logs-client", () => ({
   LogsError: class extends Error {},
 }));
 
-const { RuntimeTag } = await import("../src/app/(app)/logs/logs-ui");
+const { AgentLine, PlatformTag, RuntimeTag, knownPlatform } = await import("../src/app/(app)/logs/logs-ui");
+const { TurnCard } = await import("../src/app/(app)/logs/turn-card");
 const { FilterBar } = await import("../src/app/(app)/logs/logs-filters");
 
 const bar = (runtime: string) =>
@@ -32,6 +33,68 @@ describe("runtime tag", () => {
 
   it("shows nothing when the record carries no endpoint", () => {
     expect(renderToStaticMarkup(<RuntimeTag endpoint={null} robotSerial={null} robotName={null} />)).toBe("");
+  });
+});
+
+describe("agent platform tag", () => {
+  it("names the platform an agent is kept on, and nothing for an unknown one", () => {
+    expect(renderToStaticMarkup(<PlatformTag platform="school" />)).toContain("School");
+    expect(renderToStaticMarkup(<PlatformTag platform="studio" />)).toContain("Studio");
+    expect(renderToStaticMarkup(<PlatformTag platform="openai" />)).toContain("OpenAI");
+    expect(renderToStaticMarkup(<PlatformTag platform={null} />)).toBe("");
+    expect(renderToStaticMarkup(<PlatformTag />)).toBe("");
+    expect(renderToStaticMarkup(<PlatformTag platform={"other" as never} />)).toBe("");
+    // A name that only the object prototype has is not a platform.
+    for (const inherited of ["constructor", "toString", "__proto__"]) {
+      expect(knownPlatform(inherited)).toBe(false);
+      expect(renderToStaticMarkup(<PlatformTag platform={inherited as never} />)).toBe("");
+    }
+  });
+
+  it("keeps the name and the tag apart in copied text, and gives each platform its own colour", () => {
+    const html = renderToStaticMarkup(<AgentLine agent="小派" platform="studio" />);
+    expect(html).toContain("小派 <span");
+    const colours = (["openai", "studio", "school"] as const).map((p) => renderToStaticMarkup(<PlatformTag platform={p} />));
+    expect(new Set(colours).size).toBe(3);
+    expect(colours[2]).toContain("ant-tag-green");
+  });
+
+  it("shows nothing for a record with neither a name nor a known platform, and the tag alone for an unnamed agent", () => {
+    expect(renderToStaticMarkup(<AgentLine agent={null} />)).toBe("");
+    expect(renderToStaticMarkup(<AgentLine agent={null} platform={"future" as never} />)).toBe("");
+    expect(renderToStaticMarkup(<AgentLine agent="" platform={undefined} pane />)).toBe("");
+    const unnamed = renderToStaticMarkup(<AgentLine agent={null} platform="school" where="" />);
+    expect(unnamed).toContain("School");
+    expect(unnamed).not.toContain("sub");
+    // A name the page cannot place a tag for still shows, without an empty tag.
+    expect(renderToStaticMarkup(<AgentLine agent="小派" platform={"future" as never} />)).toBe("<span>小派</span>");
+  });
+
+  it("cuts a long name in a narrow pane, never the tag", () => {
+    const pane = renderToStaticMarkup(<AgentLine pane agent={"很長的名稱".repeat(20)} platform="school" where="Org / Project" />);
+    expect(pane).toMatch(/<div class="[^"]*paneAgent[^"]*"><span class="[^"]*paneAgentName[^"]*">很長/);
+    // The tag sits outside the span that is cut.
+    expect(pane.indexOf("School")).toBeGreaterThan(pane.indexOf("</span>"));
+    expect(pane).toContain("Org / Project");
+  });
+
+  const turn = (over: object) => ({
+    id: "t1", started_at: "2026-12-03T21:58:18.720+08:00", ended_at: null, latency_ms: 10, endpoint: "chat_v2",
+    robot_serial: null, robot_name: null, prompt_id: "x", status: "ok", http_status: 200, error_text: null,
+    input_text: "hi", output_text: "yo", media: null, conversation: null, conversation_title: null, conversation_seq: null,
+    conversation_turns: null, tags: [], control_labels: [], attachments: [], org: null, project: null, agent: null, ...over,
+  });
+  const card = (over: object) => renderToStaticMarkup(<TurnCard turn={turn(over) as never} />);
+
+  it("shows it on a turn card beside the agent's name, and for an agent no list names", () => {
+    const named = card({ agent: "進階功能測試", project: "Advanced PAIA designs", agent_platform: "school" });
+    expect(named).toContain("進階功能測試");
+    expect(named).toContain("School");
+    const unnamed = card({ agent_platform: "school" });
+    expect(unnamed).toContain("School");
+    expect(card({ agent: "小派", agent_platform: "studio" })).toContain("Studio");
+    // An older answer without the field shows no tag.
+    expect(card({ agent: "小派" })).not.toMatch(/School|Studio|OpenAI/);
   });
 });
 

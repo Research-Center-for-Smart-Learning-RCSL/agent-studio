@@ -10,7 +10,7 @@ import type { ConversationSummary } from "@/lib/logs-types";
 import { ConversationExport } from "./export-control";
 import { usePagedLogs } from "./logs-client";
 import { FilterBar, useUrlFilters } from "./logs-filters";
-import { ErrorNote, Highlight, LoadMore, OpenLink, RuntimeTag, useRowOpen } from "./logs-ui";
+import { ErrorNote, Highlight, LoadMore, AgentLine, OpenLink, RuntimeTag, useRowOpen } from "./logs-ui";
 import styles from "./logs.module.css";
 import { listSearchOf } from "./split-layout";
 import { conversationHref } from "./turn-card";
@@ -61,7 +61,7 @@ export function ConversationList({ pane = false, selected = null }: { pane?: boo
               <RuntimeTag endpoint={row.endpoint} robotSerial={row.robot_serial} robotName={row.robot_name} />
               <span>{row.turns}{row.failures > 0 && <span className={styles.failed}> {t("{0} 次失敗", [row.failures])}</span>}</span>
             </div>
-            {row.agent && <div className={styles.paneAgent}>{row.agent}{agentWhere(row) && <span className={styles.sub}>{agentWhere(row)}</span>}</div>}
+            <AgentLine pane agent={row.agent} platform={row.agent_platform} where={agentWhere(row)} />
             {row.title && <div className={styles.title}><Highlight text={row.title} query={filters.q} /></div>}
             {text && <div className={styles.clip}><Highlight text={text} query={filters.q} /></div>}
           </div>
@@ -78,9 +78,7 @@ export function ConversationList({ pane = false, selected = null }: { pane?: boo
       { title: t("執行環境"), render: (_: unknown, row) => <RuntimeTag endpoint={row.endpoint} robotSerial={row.robot_serial} robotName={row.robot_name} /> },
       {
         title: "Agent",
-        render: (_: unknown, row) => row.agent ? (
-          <span>{row.agent}{agentWhere(row) && <span className={styles.sub}>{agentWhere(row)}</span>}</span>
-        ) : null,
+        render: (_: unknown, row) => <AgentLine agent={row.agent} platform={row.agent_platform} where={agentWhere(row)} />,
       },
       {
         title: t("回合"),

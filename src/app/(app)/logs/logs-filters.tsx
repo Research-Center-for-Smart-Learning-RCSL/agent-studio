@@ -7,7 +7,8 @@ import { useI18n } from "@/lib/i18n-client";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { badRange, emptyFilters, filterParams, hiddenFilterCount, runtimeChoice, runtimePatch, type ListFilters } from "@/lib/logs-format";
 import { useLogsResource } from "./logs-client";
-import { SearchSyntaxHelp } from "./logs-ui";
+import type { AgentPlatform } from "@/lib/logs-types";
+import { PlatformTag, SearchSyntaxHelp } from "./logs-ui";
 import styles from "./logs.module.css";
 
 const keys = Object.keys(emptyFilters) as (keyof ListFilters)[];
@@ -70,7 +71,7 @@ function RobotSelect({ value, onChange }: { value: string; onChange: (robot: str
   );
 }
 
-type AgentOption = { prompt_id: string; org: string; project: string; name: string; version: string | null };
+type AgentOption = { prompt_id: string; org: string; project: string; name: string; version: string | null; agent_platform?: AgentPlatform | null };
 
 /** Agents are picked by name; an id that is not among the listed agents is still matched by the id. */
 function AgentSelect({ value, onChange }: { value: string; onChange: (prompt: string) => void }) {
@@ -81,6 +82,7 @@ function AgentSelect({ value, onChange }: { value: string; onChange: (prompt: st
     value: agent.prompt_id,
     label: agent.name,
     where: [agent.org, agent.project].filter(Boolean).join(" / "),
+    platform: agent.agent_platform ?? null,
   }));
   const known = options.find((option) => option.value === value);
   return (
@@ -93,11 +95,11 @@ function AgentSelect({ value, onChange }: { value: string; onChange: (prompt: st
       loading={agents.loading}
       value={value || undefined}
       onChange={(prompt) => onChange(prompt ?? "")}
-      options={value && !known ? [{ value, label: value, where: "" }, ...options] : options}
+      options={value && !known ? [{ value, label: value, where: "", platform: null }, ...options] : options}
       // The menu is as wide as its field on a phone, so it cannot reach past the screen.
       popupMatchSelectWidth={phone ? true : 440}
       optionRender={(option) => (
-        <span>{option.label}{option.data.where && <span className={styles.sub}>{option.data.where}</span>}</span>
+        <span>{option.label}<PlatformTag platform={option.data.platform} />{option.data.where && <span className={styles.sub}>{option.data.where}</span>}</span>
       )}
       filterOption={(input, option) => `${option?.label ?? ""} ${option?.where ?? ""} ${option?.value ?? ""}`.toLowerCase().includes(input.trim().toLowerCase())}
     />

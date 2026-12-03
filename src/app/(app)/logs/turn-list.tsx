@@ -10,7 +10,7 @@ import type { Turn } from "@/lib/logs-types";
 import { ListExport, useRobotLabel } from "./export-control";
 import { usePagedLogs } from "./logs-client";
 import { FilterBar, useUrlFilters } from "./logs-filters";
-import { ErrorNote, Highlight, LoadMore, OpenLink, RuntimeTag, StatusTag, useRowOpen } from "./logs-ui";
+import { ErrorNote, Highlight, LoadMore, AgentLine, OpenLink, RuntimeTag, StatusTag, useRowOpen } from "./logs-ui";
 import styles from "./logs.module.css";
 import { listSearchOf } from "./split-layout";
 import { conversationHref } from "./turn-card";
@@ -102,7 +102,7 @@ export function TurnList({ pane = false, selected = null }: { pane?: boolean; se
               <StatusTag status={turn.status} />
               <RuntimeTag endpoint={turn.endpoint} robotSerial={turn.robot_serial} robotName={turn.robot_name} />
             </div>
-            {turn.agent && <div className={styles.paneAgent}>{turn.agent}</div>}
+            <AgentLine pane agent={turn.agent} platform={turn.agent_platform} />
             {text && <div className={styles.clip}><Highlight text={text} query={filters.q} /></div>}
           </div>
         );
