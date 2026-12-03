@@ -13,7 +13,7 @@ import { LogsError, logsGet, logsSend, useLogsScope, type Params } from "./logs-
 import { ConversationNotes, ConversationTitle } from "./curation";
 import { ActionDock } from "./action-dock";
 import { ConversationExportPanel } from "./export-control";
-import { ErrorNote } from "./logs-ui";
+import { AgentLine, ErrorNote } from "./logs-ui";
 import styles from "./logs.module.css";
 import { TurnCard } from "./turn-card";
 
@@ -119,7 +119,7 @@ export function ConversationView({ id, listPath = "/logs" }: { id: string; listP
       </div>
       {head && (
         <div className={styles.status}>
-          {head.agent && <span>{head.agent}</span>}
+          <AgentLine agent={head.agent} platform={head.agent_platform} />
           {agentWhere(head) && <span>{agentWhere(head)}</span>}
           <span>{t("共 {0} 則", [total])}</span>
           <a onClick={() => setStart({ seq: 1 })}>{t("第一則")}</a>

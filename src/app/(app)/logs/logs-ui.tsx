@@ -10,7 +10,7 @@ import {
   SAFE_IMAGE_TYPES, attachmentUrl, bareType, byteSize, entriesOf, hasMedia, highlightParts, imageOf, inlineImageSrc, isHttpUrl,
   searchTerms, textSegments,
 } from "@/lib/logs-format";
-import type { Attachment } from "@/lib/logs-types";
+import type { AgentPlatform, Attachment } from "@/lib/logs-types";
 import { LogsError } from "./logs-client";
 import styles from "./logs.module.css";
 
@@ -99,6 +99,45 @@ export function SearchSyntaxHelp() {
       </button>
     </Popover>
   );
+}
+
+const PLATFORM_LABEL: Record<AgentPlatform, { text: string; color: string }> = {
+  openai: { text: "OpenAI", color: "default" },
+  studio: { text: "Studio", color: "geekblue" },
+  school: { text: "School", color: "green" },
+};
+
+/** A platform this page knows how to name; a value a newer API adds is not one, and shows nothing. */
+export function knownPlatform(platform: unknown): platform is AgentPlatform {
+  return typeof platform === "string" && Object.hasOwn(PLATFORM_LABEL, platform);
+}
+
+/** Which platform the agent is kept on, so a record of a school agent is not taken for a Studio one. */
+export function PlatformTag({ platform }: { platform?: AgentPlatform | null }) {
+  if (!knownPlatform(platform)) return null;
+  const { text, color } = PLATFORM_LABEL[platform];
+  // The space keeps copied text and a screen reader from reading the name and the tag as one word.
+  return <>{" "}<Tag className={styles.platformTag} color={color}>{text}</Tag></>;
+}
+
+/**
+ * The agent of a record: its name, the platform it is kept on and, when given, where it is listed.
+ * Nothing when the record has neither a name nor a known platform; an agent no list names still has the platform.
+ * `pane` is the compact row of a list beside a record, which cuts a long name and never the tag.
+ */
+export function AgentLine({ agent, platform, where, pane, title }: {
+  agent: string | null; platform?: AgentPlatform | null; where?: string; pane?: boolean; title?: string;
+}) {
+  if (!agent && !knownPlatform(platform)) return null;
+  const rest = (
+    <>
+      <PlatformTag platform={platform} />
+      {where && <span className={styles.sub}>{where}</span>}
+    </>
+  );
+  return pane
+    ? <div className={styles.paneAgent}><span className={styles.paneAgentName}>{agent}</span>{rest}</div>
+    : <span title={title}>{agent}{rest}</span>;
 }
 
 export function RuntimeTag({ endpoint, robotSerial, robotName }: { endpoint: string | null; robotSerial: string | null; robotName: string | null }) {
