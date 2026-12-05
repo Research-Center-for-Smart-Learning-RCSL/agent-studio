@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, registryFingerprints, registryStatus } from "../src/lib/project-key-rows";
+import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, registryFingerprints, registryStatus } from "../src/lib/project-key-rows";
 import type { RegistryProject } from "../src/lib/rcsl-registry";
 
 const KEY_A = "sk-proj-aaaaaaaaaaaaaaaa11111";
@@ -36,52 +36,54 @@ describe("comparison with the registry", () => {
     expect(registryFingerprints([entry("", "", KEY_A)], "", "")).toBeNull();
   });
 
-  it("reports the same key, a different key, and no registry project", () => {
-    const registered = new Set([fingerprintOf(KEY_A)]);
-    expect(registryStatus(fingerprintOf(KEY_A), registered)).toBe("same");
-    expect(registryStatus(fingerprintOf(KEY_B), registered)).toBe("different");
-    expect(registryStatus(fingerprintOf(KEY_A), null)).toBe("missing");
+  it("collects the fingerprint of every key in the registry, whatever it lists them under", () => {
+    expect(allRegistryFingerprints(registry)).toEqual(new Set([fingerprintOf(KEY_A), fingerprintOf(KEY_B)]));
+  });
+});
+
+describe("registry status", () => {
+  const anywhere = new Set([fingerprintOf(KEY_A)]);
+
+  it("is same when the registry holds the key, even under names that differ from Studio's", () => {
+    expect(registryStatus(fingerprintOf(KEY_A), anywhere, null)).toBe("same");
+  });
+
+  it("is different when the registry lists the project, but with other keys", () => {
+    expect(registryStatus(fingerprintOf(KEY_B), anywhere, new Set([fingerprintOf(KEY_A)]))).toBe("different");
+  });
+
+  it("is missing when neither the key nor the project is in the registry", () => {
+    expect(registryStatus(fingerprintOf(KEY_B), anywhere, null)).toBe("missing");
+  });
+
+  it("prefers same over a project that is listed with other keys", () => {
+    expect(registryStatus(fingerprintOf(KEY_A), anywhere, new Set([fingerprintOf(KEY_B)]))).toBe("same");
   });
 });
 
 describe("planImport", () => {
-  const studio = [
-    { id: "proj_a1", name: "A One", organizationName: "Lab A" },
-    { id: "proj_a2", name: "A Two", organizationName: "Lab A" },
-    { id: "proj_dup1", name: "Look Alike", organizationName: "Lab A" },
-    { id: "proj_dup2", name: "Look-alike", organizationName: "Lab A" },
-  ];
   const odd = "sk-chinese-cccccccccccccccc33333";
   const user = "sk-abcdefghijklmnopqrstuvwx44444";
-  const plan = (registry: RegistryProject[], stored: string[] = []) => planImport(registry, new Set(stored.map(fingerprintOf)), studio);
+  const plan = (registry: RegistryProject[], stored: string[] = []) => planImport(registry, new Set(stored.map(fingerprintOf)));
 
-  it("sends a key whose project Studio holds to OpenAI, with that project's id", () => {
-    expect(plan([entry("Lab A", "A One", KEY_A)])).toEqual([{ organization: "Lab A", project: "A One", apiKey: KEY_A, outcome: "to_verify", projectId: "proj_a1" }]);
+  it("sends a project key Studio does not hold to OpenAI, keeping the registry's names for the report", () => {
+    expect(plan([entry("Lab A", "A One", KEY_A)])).toEqual([{ organization: "Lab A", project: "A One", apiKey: KEY_A, outcome: "to_verify" }]);
   });
 
-  it("matches the names the way Studio took them from the registry", () => {
-    expect(plan([entry("LAB a", "a-one", KEY_A)])[0]).toMatchObject({ outcome: "to_verify", projectId: "proj_a1" });
+  it("does not look at names: whatever the registry calls the project, OpenAI decides where the key belongs", () => {
+    expect(plan([entry("", "", KEY_A), entry("No such organization", "No such project", KEY_B)]).map((item) => item.outcome)).toEqual(["to_verify", "to_verify"]);
   });
 
   it("leaves out keys that are not project keys, whatever their project", () => {
     expect(plan([entry("Lab A", "A One", odd), entry("Lab A", "A One", user)]).map((item) => item.outcome)).toEqual(["not_project_key", "not_project_key"]);
   });
 
-  it("counts a key Studio already holds as present, even when its project cannot be found", () => {
+  it("counts a key Studio already holds as present, so it is not sent to OpenAI again", () => {
     expect(plan([entry("Lab A", "A One", KEY_A), entry("Nowhere", "Nothing", KEY_B)], [KEY_A, KEY_B]).map((item) => item.outcome)).toEqual(["present", "present"]);
   });
 
-  it("reports a project Studio does not hold instead of creating it", () => {
-    expect(plan([entry("Lab A", "Missing", KEY_A), entry("Lab Z", "A One", KEY_B)]).map((item) => item.outcome)).toEqual(["unknown_project", "unknown_project"]);
-  });
-
-  it("does not guess between two Studio projects whose names look alike", () => {
-    expect(plan([entry("Lab A", "Look Alike", KEY_A)])[0]).toMatchObject({ outcome: "ambiguous_project" });
-    expect(plan([entry("Lab A", "Look Alike", KEY_A)])[0].projectId).toBeUndefined();
-  });
-
-  it("treats a registry entry without names as unknown", () => {
-    expect(plan([entry("", "", KEY_A)])[0].outcome).toBe("unknown_project");
+  it("checks the project-key rule before the stored rule, so a held key of another kind still counts as not a project key", () => {
+    expect(plan([entry("Lab A", "A One", odd)], [odd])[0].outcome).toBe("not_project_key");
   });
 
   it("keeps the registry's order", () => {

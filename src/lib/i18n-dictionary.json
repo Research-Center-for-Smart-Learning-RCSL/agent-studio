@@ -836,10 +836,7 @@
     "登錄表沒有這個專案，平板與機器人讀不到這把金鑰。": "The registry does not list this project, so tablets and robots cannot read this key.",
     "登錄表沒有": "Not in registry",
     "不是專案金鑰": "Not a project key",
-    "Studio 沒有這個專案": "Studio does not have this project",
-    "Studio 有多個名稱相近的專案": "Studio has several projects with similar names",
     "OpenAI 拒絕這把金鑰": "OpenAI rejected this key",
-    "OpenAI 回報的專案與 Studio 不同": "OpenAI reports a different project than Studio",
     "這把金鑰已經存在": "This key already exists",
     "已建立專案「{0}」並加入金鑰（…{1}）": "Created project “{0}” and added the key (…{1})",
     "已加入金鑰（…{0}）": "Key added (…{0})",
@@ -881,7 +878,8 @@
     "金鑰格式不正確": "The key format is not valid",
     "專案名稱過長": "The project name is too long",
     "請選擇專案，或選擇組織並輸入新專案名稱": "Choose a project, or choose an organization and enter a new project name",
-    "無法讀取 RCSL 登錄表，匯入已中止": "The RCSL registry could not be read, so the import was stopped"
+    "無法讀取 RCSL 登錄表，匯入已中止": "The RCSL registry could not be read, so the import was stopped",
+    "Studio 沒有這把金鑰所屬的專案": "Studio does not have the project this key belongs to"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -1720,10 +1718,7 @@
     "登錄表沒有這個專案，平板與機器人讀不到這把金鑰。": "Rejestr nie zawiera tego projektu, więc tablety i roboty nie mogą odczytać tego klucza.",
     "登錄表沒有": "Brak w rejestrze",
     "不是專案金鑰": "To nie jest klucz projektu",
-    "Studio 沒有這個專案": "Studio nie ma tego projektu",
-    "Studio 有多個名稱相近的專案": "Studio ma kilka projektów o podobnych nazwach",
     "OpenAI 拒絕這把金鑰": "OpenAI odrzuciło ten klucz",
-    "OpenAI 回報的專案與 Studio 不同": "OpenAI zgłasza inny projekt niż Studio",
     "這把金鑰已經存在": "Ten klucz już istnieje",
     "已建立專案「{0}」並加入金鑰（…{1}）": "Utworzono projekt „{0}” i dodano klucz (…{1})",
     "已加入金鑰（…{0}）": "Dodano klucz (…{0})",
@@ -1765,6 +1760,7 @@
     "金鑰格式不正確": "Nieprawidłowy format klucza",
     "專案名稱過長": "Nazwa projektu jest zbyt długa",
     "請選擇專案，或選擇組織並輸入新專案名稱": "Wybierz projekt albo wybierz organizację i wpisz nazwę nowego projektu",
-    "無法讀取 RCSL 登錄表，匯入已中止": "Nie można odczytać rejestru RCSL, więc import został przerwany"
+    "無法讀取 RCSL 登錄表，匯入已中止": "Nie można odczytać rejestru RCSL, więc import został przerwany",
+    "Studio 沒有這把金鑰所屬的專案": "Studio nie ma projektu, do którego należy ten klucz"
   }
 }

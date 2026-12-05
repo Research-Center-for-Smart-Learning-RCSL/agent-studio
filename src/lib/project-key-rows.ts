@@ -17,7 +17,7 @@ export type RegistryStatus = "same" | "different" | "missing";
 export type KeyView = { id: number; lastFour: string; fingerprint: string; createdBy: string; createdAt: string; verifiedAt: string | null; registry: RegistryStatus | null };
 export type ProjectKeysView = { projectId: string; name: string; organizationId: string; organizationName: string; keys: KeyView[]; registryKeys: number | null };
 export type ProjectKeyOverview = { projects: ProjectKeysView[]; registryAvailable: boolean };
-export type ImportReason = "not_project_key" | "unknown_project" | "ambiguous_project" | "refused" | "mismatch";
+export type ImportReason = "not_project_key" | "unknown_project" | "refused";
 export type ImportReport = { imported: number; present: number; problems: { organization: string; project: string; reason: ImportReason }[] };
 
 /**
@@ -32,38 +32,30 @@ export function registryFingerprints(registry: RegistryProject[], organization: 
   return found.length ? new Set(found.map((entry) => fingerprintOf(entry.apiKey))) : null;
 }
 
-export const registryStatus = (fingerprint: string, registered: ReadonlySet<string> | null): RegistryStatus =>
-  !registered ? "missing" : registered.has(fingerprint) ? "same" : "different";
+export const allRegistryFingerprints = (registry: RegistryProject[]): Set<string> => new Set(registry.map((entry) => fingerprintOf(entry.apiKey)));
 
-export type ImportOutcome = "not_project_key" | "present" | "unknown_project" | "ambiguous_project" | "to_verify";
+/**
+ * How a stored key stands against the registry. The registry is searched for the key itself, under any names,
+ * because Studio and the registry do not always call a project the same thing; `registeredForProject` only tells a
+ * project the registry lists with other keys from one it does not list at all.
+ */
+export const registryStatus = (fingerprint: string, registeredAnywhere: ReadonlySet<string>, registeredForProject: ReadonlySet<string> | null): RegistryStatus =>
+  registeredAnywhere.has(fingerprint) ? "same" : registeredForProject ? "different" : "missing";
 
-export type ImportItem = { organization: string; project: string; apiKey: string; outcome: ImportOutcome; projectId?: string };
+export type ImportOutcome = "not_project_key" | "present" | "to_verify";
+
+export type ImportItem = { organization: string; project: string; apiKey: string; outcome: ImportOutcome };
 
 /**
  * What importing the registry's keys would do with each of them, before OpenAI is asked anything. A key that is not
- * a project key cannot be tied to a project by OpenAI, and a key whose project Studio does not hold (or holds twice
- * under look-alike names) is reported instead of guessed.
+ * a project key cannot be tied to a project by OpenAI, and a key Studio already holds needs nothing. Every other key
+ * goes to OpenAI, whose answer, not the registry's names, decides which Studio project it belongs to.
  */
-export function planImport(
-  registry: RegistryProject[],
-  storedFingerprints: ReadonlySet<string>,
-  studioProjects: { id: string; name: string; organizationName: string }[],
-): ImportItem[] {
-  const byNames = new Map<string, Set<string>>();
-  for (const project of studioProjects) {
-    const organizationKey = nameKey(project.organizationName);
-    const projectKey = nameKey(project.name);
-    if (!organizationKey || !projectKey) continue;
-    const id = `${organizationKey}\n${projectKey}`;
-    byNames.set(id, (byNames.get(id) ?? new Set()).add(project.id));
-  }
+export function planImport(registry: RegistryProject[], storedFingerprints: ReadonlySet<string>): ImportItem[] {
   return registry.map((entry) => {
     const item = { organization: entry.organization, project: entry.project, apiKey: entry.apiKey };
     if (!isProjectKey(entry.apiKey)) return { ...item, outcome: "not_project_key" as const };
     if (storedFingerprints.has(fingerprintOf(entry.apiKey))) return { ...item, outcome: "present" as const };
-    const ids = byNames.get(`${nameKey(entry.organization)}\n${nameKey(entry.project)}`);
-    if (!ids) return { ...item, outcome: "unknown_project" as const };
-    if (ids.size > 1) return { ...item, outcome: "ambiguous_project" as const };
-    return { ...item, outcome: "to_verify" as const, projectId: [...ids][0] };
+    return { ...item, outcome: "to_verify" as const };
   });
 }

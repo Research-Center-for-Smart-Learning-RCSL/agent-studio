@@ -91,13 +91,9 @@ export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props)
       case "not_project_key":
         return t("不是專案金鑰");
       case "unknown_project":
-        return t("Studio 沒有這個專案");
-      case "ambiguous_project":
-        return t("Studio 有多個名稱相近的專案");
+        return t("Studio 沒有這把金鑰所屬的專案");
       case "refused":
         return t("OpenAI 拒絕這把金鑰");
-      case "mismatch":
-        return t("OpenAI 回報的專案與 Studio 不同");
     }
   };
 

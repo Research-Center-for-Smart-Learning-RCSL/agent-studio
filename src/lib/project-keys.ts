@@ -5,7 +5,7 @@ import { auditEvents, organizations, projectKeys, projects } from "@/db/schema";
 import { ForbiddenError } from "./authz";
 import { env } from "./env";
 import { canManageOrganization } from "./org-admin";
-import { FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, registryFingerprints, registryStatus, type ImportReason, type ImportReport, type ProjectKeyOverview } from "./project-key-rows";
+import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, registryFingerprints, registryStatus, type ImportReason, type ImportReport, type ProjectKeyOverview } from "./project-key-rows";
 import { fetchRegistry, isProjectKey, projectIdOfKey } from "./rcsl-registry";
 import { logEvent, shortMessage } from "./request-log";
 import { decryptSecret, encryptSecret } from "./secrets";
@@ -188,6 +188,7 @@ export async function projectKeyOverview(actor: KeyActor): Promise<ProjectKeyOve
   } catch (error) {
     logEvent("registry_unavailable", { message: shortMessage(error) });
   }
+  const registeredAnywhere = registry ? allRegistryFingerprints(registry) : new Set<string>();
   return {
     registryAvailable: registry !== null,
     projects: rows.map((row) => {
@@ -204,7 +205,7 @@ export async function projectKeyOverview(actor: KeyActor): Promise<ProjectKeyOve
             createdBy: key.createdBy,
             createdAt: key.createdAt.toISOString(),
             verifiedAt: key.verifiedAt?.toISOString() ?? null,
-            registry: registry ? registryStatus(key.fingerprint, registered) : null,
+            registry: registry ? registryStatus(key.fingerprint, registeredAnywhere, registered) : null,
           })),
       };
     }),
@@ -225,9 +226,13 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
+/** How many keys are sent to OpenAI at once during an import. */
+const IMPORT_CONCURRENCY = 8;
+
 /**
- * One-time import of the registry's keys, administrators only. Each key is confirmed by OpenAI against the project
- * Studio holds under the registry's names; whatever cannot be confirmed is reported and left out, never guessed.
+ * One-time import of the registry's keys, administrators only. The registry's names are not trusted: OpenAI says which
+ * project each key belongs to, and the key is filed under the Studio project with that identifier. A key whose project
+ * Studio does not hold, or that OpenAI refuses, is reported and left out, never guessed.
  */
 export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetch = fetch): Promise<ImportReport> {
   if (!actor.isAdmin) throw new ForbiddenError();
@@ -236,11 +241,11 @@ export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetc
     throw new Error("無法讀取 RCSL 登錄表，匯入已中止");
   });
   const [studioProjects, stored] = await Promise.all([
-    db.select({ id: projects.id, name: projects.name, organizationId: projects.organizationId, organizationName: organizations.name }).from(projects).innerJoin(organizations, eq(organizations.id, projects.organizationId)).where(eq(projects.active, true)),
+    db.select({ id: projects.id, organizationId: projects.organizationId }).from(projects).where(eq(projects.active, true)),
     db.select({ fingerprint: projectKeys.fingerprint }).from(projectKeys).where(isNull(projectKeys.revokedAt)),
   ]);
   const organizationOf = new Map(studioProjects.map((project) => [project.id, project.organizationId]));
-  const plan = planImport(registry, new Set(stored.map((row) => row.fingerprint)), studioProjects);
+  const plan = planImport(registry, new Set(stored.map((row) => row.fingerprint)));
 
   const report: ImportReport = { imported: 0, present: 0, problems: [] };
   const problem = (item: { organization: string; project: string }, reason: ImportReason) => report.problems.push({ organization: item.organization, project: item.project, reason });
@@ -251,16 +256,15 @@ export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetc
     else problem(item, item.outcome);
   }
 
-  const confirmed = await mapLimit(toConfirm, 6, async (item) => ({ item, reported: await projectIdOfKey(item.apiKey, fetchImpl) }));
+  const confirmed = await mapLimit(toConfirm, IMPORT_CONCURRENCY, async (item) => ({ item, reported: await projectIdOfKey(item.apiKey, fetchImpl) }));
   for (const { item, reported } of confirmed) {
-    const projectId = item.projectId;
-    if (!projectId) continue;
     if (!reported) {
       problem(item, "refused");
       continue;
     }
-    if (reported !== projectId) {
-      problem(item, "mismatch");
+    const organizationId = organizationOf.get(reported);
+    if (!organizationId) {
+      problem(item, "unknown_project");
       continue;
     }
     const fingerprint = fingerprintOf(item.apiKey);
@@ -269,7 +273,7 @@ export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetc
     const outcome = await db.transaction(async (tx) => {
       const inserted = await tx
         .insert(projectKeys)
-        .values({ projectId, ciphertext: sealed, fingerprint, lastFour, createdBy: actor.email, verifiedAt: new Date() })
+        .values({ projectId: reported, ciphertext: sealed, fingerprint, lastFour, createdBy: actor.email, verifiedAt: new Date() })
         .onConflictDoNothing()
         .returning({ id: projectKeys.id });
       if (!inserted[0]) return "present" as const;
@@ -278,7 +282,8 @@ export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetc
         action: "project_key.import",
         targetType: "project_key",
         targetId: String(inserted[0].id),
-        detail: { ...identity({ projectId, organizationId: organizationOf.get(projectId) ?? "", fingerprint, lastFour }), source: "rcsl-registry" },
+        // The names the registry used are kept because they can differ from Studio's.
+        detail: { ...identity({ projectId: reported, organizationId, fingerprint, lastFour }), source: "rcsl-registry", registryOrganization: item.organization, registryProject: item.project },
       });
       return "imported" as const;
     });

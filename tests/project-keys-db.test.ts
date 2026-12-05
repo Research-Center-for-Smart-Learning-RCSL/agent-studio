@@ -18,7 +18,9 @@ const KEY_B1 = "sk-proj-cccccccccccccccc33333";
 const KEY_NEW = "sk-proj-dddddddddddddddd44444";
 const KEY_USER = "sk-abcdefghijklmnopqrstuvwx55555";
 const KEY_ODD = "sk-chinese-eeeeeeeeeeeeeeee66666";
-const ALL_KEYS = [KEY_A1, KEY_A2, KEY_B1, KEY_NEW, KEY_USER, KEY_ODD];
+const KEY_REFUSED = "sk-proj-gggggggggggggggg88888";
+const KEY_TWO = "sk-proj-hhhhhhhhhhhhhhhh99999";
+const ALL_KEYS = [KEY_A1, KEY_A2, KEY_B1, KEY_NEW, KEY_USER, KEY_ODD, KEY_REFUSED, KEY_TWO];
 
 describe.skipIf(!url)("project keys held by Studio", () => {
   type Lib = typeof import("../src/lib/project-keys");
@@ -308,6 +310,15 @@ describe.skipIf(!url)("project keys held by Studio", () => {
       expect(byName["A Two"]).toMatchObject({ keys: [], registryKeys: 1 });
     });
 
+    it("recognises a key the registry lists under other names than Studio uses", async () => {
+      await add(KEY_A2, "proj_a2");
+      registry = [{ name: "Lab Z", project: [{ name: "Something else", api_key: stored(KEY_A2) }] }];
+      const byName = Object.fromEntries((await lib.projectKeyOverview(admin)).projects.map((p) => [p.name, p]));
+      expect(byName["A Two"].keys[0].registry).toBe("same");
+      expect(byName["A One"].keys[0].registry).toBe("missing");
+      expect(byName["B One"].keys[0].registry).toBe("missing");
+    });
+
     it("says missing when the registry has no such project", async () => {
       registry = [];
       const overview = await lib.projectKeyOverview(admin);
@@ -341,55 +352,88 @@ describe.skipIf(!url)("project keys held by Studio", () => {
 
   describe("importing the registry's keys", () => {
     beforeEach(() => {
-      openai[KEY_A2] = { status: 401 };
-      openai[KEY_B1] = { status: 200, project: "proj_elsewhere" };
+      openai[KEY_REFUSED] = { status: 401 };
+      openai[KEY_TWO] = { status: 200, project: "proj_a1" };
       registry = [
         {
           name: "Lab A",
           project: [
             { name: "A One", api_key: stored(KEY_A1) },
-            { name: "A Two", api_key: stored(KEY_A2) },
+            { name: "Renamed in the registry", api_key: stored(KEY_A2) },
             { name: "Not in Studio", api_key: stored(KEY_NEW) },
             { name: "A One", api_key: stored(KEY_ODD) },
+            { name: "Refused", api_key: stored(KEY_REFUSED) },
           ],
         },
-        { name: "Lab B", project: [{ name: "B One", api_key: stored(KEY_B1) }] },
+        { name: "A different label for Lab B", project: [{ name: "B One (registry spelling)", api_key: stored(KEY_B1) }] },
       ];
     });
 
-    it("stores what OpenAI confirms and reports the rest with a reason, never a key", async () => {
+    it("files each key under the project OpenAI names, whatever the registry calls it, and reports the rest with a reason, never a key", async () => {
       const report = await lib.importRegistryKeys(admin);
       expect(report).toEqual({
-        imported: 1,
+        imported: 3,
         present: 0,
         problems: [
           { organization: "Lab A", project: "A One", reason: "not_project_key" },
-          { organization: "Lab A", project: "A Two", reason: "refused" },
           { organization: "Lab A", project: "Not in Studio", reason: "unknown_project" },
-          { organization: "Lab B", project: "B One", reason: "mismatch" },
+          { organization: "Lab A", project: "Refused", reason: "refused" },
         ],
       });
       expectNoKey(JSON.stringify(report));
-      expect((await keyRows()).map((r) => [r.project_id, r.fingerprint])).toEqual([["proj_a1", sha(KEY_A1)]]);
-      expect(await audits()).toEqual([
-        expect.objectContaining({ actor: admin.email, action: "project_key.import", detail: { projectId: "proj_a1", organizationId: "org-a", lastFour: "1111", fingerprint: sha(KEY_A1).slice(0, 8), source: "rcsl-registry" } }),
+      expect((await keyRows()).map((r) => [r.project_id, r.fingerprint])).toEqual([
+        ["proj_a1", sha(KEY_A1)],
+        ["proj_a2", sha(KEY_A2)],
+        ["proj_b1", sha(KEY_B1)],
       ]);
       expectNoKey(await everythingStored());
     });
 
-    it("sends only project keys to OpenAI, and only those whose project Studio holds", async () => {
+    it("audits each import with the names the registry used, which can differ from Studio's", async () => {
       await lib.importRegistryKeys(admin);
-      // A refused key is tried on a second endpoint, so compare the keys, not the number of requests.
-      expect([...new Set(openaiCalls)].sort()).toEqual([KEY_A1, KEY_A2, KEY_B1].sort());
+      const imports = (await audits()).filter((a) => a.action === "project_key.import");
+      expect(imports.map((a) => a.actor)).toEqual([admin.email, admin.email, admin.email]);
+      expect(imports.map((a) => a.detail)).toEqual([
+        { projectId: "proj_a1", organizationId: "org-a", lastFour: "1111", fingerprint: sha(KEY_A1).slice(0, 8), source: "rcsl-registry", registryOrganization: "Lab A", registryProject: "A One" },
+        { projectId: "proj_a2", organizationId: "org-a", lastFour: "2222", fingerprint: sha(KEY_A2).slice(0, 8), source: "rcsl-registry", registryOrganization: "Lab A", registryProject: "Renamed in the registry" },
+        { projectId: "proj_b1", organizationId: "org-b", lastFour: "3333", fingerprint: sha(KEY_B1).slice(0, 8), source: "rcsl-registry", registryOrganization: "A different label for Lab B", registryProject: "B One (registry spelling)" },
+      ]);
     });
 
-    it("counts what it already holds as present the second time and imports nothing twice", async () => {
+    it("trusts OpenAI over the registry when the registry's names point at another Studio project", async () => {
+      registry = [{ name: "Lab B", project: [{ name: "B One", api_key: stored(KEY_A1) }] }];
+      expect(await lib.importRegistryKeys(admin)).toMatchObject({ imported: 1, problems: [] });
+      expect((await keyRows()).map((r) => r.project_id)).toEqual(["proj_a1"]);
+    });
+
+    it("keeps several keys of one project", async () => {
+      registry = [{ name: "Lab A", project: [{ name: "A One", api_key: stored(KEY_A1) }, { name: "A One", api_key: stored(KEY_TWO) }] }];
+      expect(await lib.importRegistryKeys(admin)).toMatchObject({ imported: 2, problems: [] });
+      expect((await keyRows()).map((r) => r.project_id)).toEqual(["proj_a1", "proj_a1"]);
+    });
+
+    it("reports a key whose project is inactive in Studio as unknown, and stores nothing for it", async () => {
+      await sql("update projects set active = false where id = 'proj_a2'");
+      const report = await lib.importRegistryKeys(admin);
+      expect(report.problems).toContainEqual({ organization: "Lab A", project: "Renamed in the registry", reason: "unknown_project" });
+      expect((await keyRows()).map((r) => r.project_id)).toEqual(["proj_a1", "proj_b1"]);
+    });
+
+    it("sends only project keys it does not hold to OpenAI", async () => {
       await lib.importRegistryKeys(admin);
+      // A refused key is tried on a second endpoint, so compare the keys, not the number of requests.
+      expect([...new Set(openaiCalls)].sort()).toEqual([KEY_A1, KEY_A2, KEY_NEW, KEY_REFUSED, KEY_B1].sort());
+    });
+
+    it("counts what it already holds as present the second time, asks OpenAI only about the rest, and imports nothing twice", async () => {
+      await lib.importRegistryKeys(admin);
+      openaiCalls = [];
       const again = await lib.importRegistryKeys(admin);
-      expect(again).toMatchObject({ imported: 0, present: 1 });
-      expect(again.problems).toHaveLength(4);
-      expect(await keyRows()).toHaveLength(1);
-      expect((await audits()).filter((a) => a.action === "project_key.import")).toHaveLength(1);
+      expect(again).toMatchObject({ imported: 0, present: 3 });
+      expect(again.problems).toHaveLength(3);
+      expect([...new Set(openaiCalls)].sort()).toEqual([KEY_NEW, KEY_REFUSED].sort());
+      expect(await keyRows()).toHaveLength(3);
+      expect((await audits()).filter((a) => a.action === "project_key.import")).toHaveLength(3);
     });
 
     it("is for administrators only, and does not even read the registry for anyone else", async () => {
