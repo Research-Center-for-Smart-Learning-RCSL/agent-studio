@@ -41,10 +41,13 @@ export async function fetchRegistry(base: string, authorization: string, fetchIm
 }
 
 /** OpenAI names the project a key belongs to in the `openai-project` header of any request it accepts. */
-export async function projectIdOfKey(key: string, fetchImpl: typeof fetch = fetch): Promise<string | null> {
+export async function projectIdOfKey(key: string, fetchImpl: typeof fetch = fetch, organizationId?: string): Promise<string | null> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
+  // OpenAI refuses a key sent with the identifier of an organization it does not belong to, which is how one is checked.
+  if (organizationId) headers["OpenAI-Organization"] = organizationId;
   for (const path of ["files", "models"]) {
     try {
-      const response = await fetchImpl(`https://api.openai.com/v1/${path}?limit=1`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(12_000) });
+      const response = await fetchImpl(`https://api.openai.com/v1/${path}?limit=1`, { headers, signal: AbortSignal.timeout(12_000) });
       await response.body?.cancel();
       const scope = response.headers.get("openai-project");
       if (response.ok && scope?.startsWith("proj_")) return scope;

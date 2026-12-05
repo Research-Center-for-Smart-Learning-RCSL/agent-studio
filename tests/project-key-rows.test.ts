@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, registryFingerprints, registryStatus } from "../src/lib/project-key-rows";
+import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, planTeams, proposeProjectName, registryFingerprints, registryStatus } from "../src/lib/project-key-rows";
 import type { RegistryProject } from "../src/lib/rcsl-registry";
 
 const KEY_A = "sk-proj-aaaaaaaaaaaaaaaa11111";
@@ -88,5 +88,73 @@ describe("planImport", () => {
 
   it("keeps the registry's order", () => {
     expect(plan([entry("Lab A", "A Two", KEY_B), entry("Lab A", "A One", KEY_A)]).map((item) => item.project)).toEqual(["A Two", "A One"]);
+  });
+
+  it("does not bring back a key that was revoked in Studio while the registry still lists it", () => {
+    const outcomes = planImport([entry("Lab A", "A One", KEY_A), entry("Lab A", "A Two", KEY_B)], new Set(), new Set([fingerprintOf(KEY_A)])).map((item) => item.outcome);
+    expect(outcomes).toEqual(["revoked", "to_verify"]);
+  });
+
+  it("counts a key as present when it was revoked and then added again", () => {
+    expect(planImport([entry("Lab A", "A One", KEY_A)], new Set([fingerprintOf(KEY_A)]), new Set([fingerprintOf(KEY_A)]))[0].outcome).toBe("present");
+  });
+});
+
+describe("proposing a project name", () => {
+  it("keeps a label the keys share, and trims blanks", () => {
+    expect(proposeProjectName([" Lab course ", "Lab course"])).toBe("Lab course");
+  });
+
+  it("cuts labels that differ in a trailing group number back to the words they share", () => {
+    expect(proposeProjectName(["0818 Pedagogical AI Agents Group 1", "0818 Pedagogical AI Agents Group 9", "0818 Pedagogical AI Agents Group 2"])).toBe("0818 Pedagogical AI Agents Group");
+    expect(proposeProjectName(["Workshop A", "Workshop B"])).toBe("Workshop");
+  });
+
+  it("falls back to the first label in sorted order when too little is shared", () => {
+    expect(proposeProjectName(["第二組", "第一組"])).toBe("第一組");
+    expect(proposeProjectName(["Beta lab", "Alpha lab"])).toBe("Alpha lab");
+  });
+
+  it("is empty when there is no label", () => {
+    expect(proposeProjectName([])).toBe("");
+    expect(proposeProjectName(["  "])).toBe("");
+  });
+});
+
+describe("planning the teams Studio does not hold", () => {
+  const key = (organization: string, project: string, projectId: string) => ({ organization, project, projectId });
+
+  it("groups keys by team, then by the OpenAI project they belong to, counting keys", () => {
+    const teams = planTeams(
+      [key("Lab B", "B1", "proj_b1"), key("Lab A", "Course 1", "proj_a"), key("Lab A", "Course 2", "proj_a"), key("Lab A", "Solo", "proj_s")],
+      [],
+    );
+    expect(teams.map((team) => team.registryOrganization)).toEqual(["Lab A", "Lab B"]);
+    expect(teams[0].projects).toEqual([
+      { projectId: "proj_a", name: "Course", keys: 2 },
+      { projectId: "proj_s", name: "Solo", keys: 1 },
+    ]);
+  });
+
+  it("suggests the Studio organization of the same name, across spacing and case, only when it is unique", () => {
+    const keys = [key("Yuju TELL LAB", "P", "proj_1"), key("Twin Lab", "P", "proj_2"), key("Nobody", "P", "proj_3")];
+    const teams = planTeams(keys, [
+      { id: "org-yuju", name: "yuju tell-lab" },
+      { id: "org-twin1", name: "Twin Lab" },
+      { id: "org-twin2", name: "TWIN LAB" },
+    ]);
+    expect(teams.map((team) => [team.registryOrganization, team.organizationId])).toEqual([
+      ["Nobody", null],
+      ["Twin Lab", null],
+      ["Yuju TELL LAB", "org-yuju"],
+    ]);
+  });
+
+  it("leaves out keys listed without a team name, which cannot start an organization", () => {
+    expect(planTeams([key("", "P", "proj_1"), key("  ", "P", "proj_2")], [])).toEqual([]);
+  });
+
+  it("names a project after its project id when its labels are empty", () => {
+    expect(planTeams([key("Lab A", "", "proj_blank")], [])[0].projects[0].name).toBe("proj_blank");
   });
 });

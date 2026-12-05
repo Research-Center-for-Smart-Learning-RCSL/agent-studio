@@ -1,11 +1,11 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { auditEvents, organizations, projectKeys, projects } from "@/db/schema";
 import { ForbiddenError } from "./authz";
 import { env } from "./env";
 import { canManageOrganization } from "./org-admin";
-import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, registryFingerprints, registryStatus, type ImportReason, type ImportReport, type ProjectKeyOverview } from "./project-key-rows";
+import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, planTeams, registryFingerprints, registryStatus, type ImportReason, type ImportReport, type ProjectKeyOverview } from "./project-key-rows";
 import { fetchRegistry, isProjectKey, projectIdOfKey } from "./rcsl-registry";
 import { logEvent, shortMessage } from "./request-log";
 import { decryptSecret, encryptSecret } from "./secrets";
@@ -20,6 +20,13 @@ export type KeyActor = { email: string; isAdmin: boolean; managedOrgIds: Readonl
 const mayManage = (actor: KeyActor, organizationId: string) => canManageOrganization(actor.isAdmin, actor.managedOrgIds, organizationId);
 
 type KeyIdentity = { projectId: string; organizationId: string; fingerprint: string; lastFour: string };
+
+/**
+ * Someone who may not manage a key or project is told the same thing whether or not it exists, so that the answer
+ * cannot be used to find out what other organizations hold. Only an administrator, who may see everything, is told
+ * that something is missing.
+ */
+const missing = (actor: KeyActor, message: string) => (actor.isAdmin ? new Error(message) : new ForbiddenError());
 
 /** What the audit log keeps of a key. `organizationId` and `projectId` are what let a manager see their own events. */
 const identity = (row: KeyIdentity) => ({
@@ -47,7 +54,7 @@ export async function addProjectKey(input: { key: string; target: KeyTarget }, a
   let chosen: { id: string; organizationId: string; name: string; active: boolean } | undefined;
   if ("projectId" in target) {
     [chosen] = await db.select({ id: projects.id, organizationId: projects.organizationId, name: projects.name, active: projects.active }).from(projects).where(eq(projects.id, target.projectId));
-    if (!chosen) throw new Error("專案不存在");
+    if (!chosen) throw missing(actor, "專案不存在");
     if (!mayManage(actor, chosen.organizationId)) throw new ForbiddenError();
     if (!chosen.active) throw new Error("專案已停用");
     organizationId = chosen.organizationId;
@@ -116,7 +123,7 @@ export async function verifyProjectKey(id: number, actor: KeyActor, fetchImpl: t
     .from(projectKeys)
     .innerJoin(projects, eq(projects.id, projectKeys.projectId))
     .where(eq(projectKeys.id, id));
-  if (!row) throw new Error("找不到金鑰");
+  if (!row) throw missing(actor, "找不到金鑰");
   if (!mayManage(actor, row.organizationId)) throw new ForbiddenError();
   if (row.revokedAt || !row.ciphertext) throw new Error("金鑰已撤銷");
 
@@ -153,7 +160,7 @@ export async function revokeProjectKey(id: number, actor: KeyActor): Promise<{ s
       .innerJoin(projects, eq(projects.id, projectKeys.projectId))
       .where(eq(projectKeys.id, id))
       .for("update", { of: projectKeys });
-    if (!row) throw new Error("找不到金鑰");
+    if (!row) throw missing(actor, "找不到金鑰");
     if (!mayManage(actor, row.organizationId)) throw new ForbiddenError();
     if (row.revokedAt) return { status: "already_revoked" as const };
     await tx.update(projectKeys).set({ revokedAt: new Date(), revokedBy: actor.email, ciphertext: null }).where(eq(projectKeys.id, id));
@@ -229,54 +236,118 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 /** How many keys are sent to OpenAI at once during an import. */
 const IMPORT_CONCURRENCY = 8;
 
+/** What an administrator decides about registry teams Studio does not hold yet; see `importRegistryKeys`. */
+export type Adoption = {
+  /** The OpenAI organization id of each team to bring in, by the team's label in the registry. */
+  organizations: Record<string, string>;
+  /** Project names to use instead of the proposed ones, by OpenAI project id. */
+  names: Record<string, string>;
+};
+
+export const NO_ADOPTION: Adoption = { organizations: {}, names: {} };
+
+/** Longest names Studio keeps, as the forms that create them allow. */
+const ORGANIZATION_NAME_MAX = 300;
+const PROJECT_NAME_MAX = 150;
+
+type Filing = { item: { organization: string; project: string; apiKey: string }; reported: string; organizationId: string; adopt: { projectName: string } | null };
+
 /**
- * One-time import of the registry's keys, administrators only. The registry's names are not trusted: OpenAI says which
- * project each key belongs to, and the key is filed under the Studio project with that identifier. A key whose project
- * Studio does not hold, or that OpenAI refuses, is reported and left out, never guessed.
+ * Import of the registry's keys, administrators only. The registry's names are not trusted: OpenAI says which project
+ * each key belongs to, and the key is filed under the Studio project with that identifier. A key OpenAI refuses is
+ * reported and left out, never guessed, and so is a key revoked in Studio, which must not come back.
+ *
+ * A key whose project Studio does not hold is reported with its team, so the team can be brought in on a later run:
+ * `adoption` gives the OpenAI organization id of such a team, which OpenAI does not reveal from a key. The id is checked
+ * against every key of the team (OpenAI refuses a key sent with the id of another organization) before the organization
+ * and its projects are created, so a mistyped or swapped id creates nothing.
  */
-export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetch = fetch): Promise<ImportReport> {
+export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetch = fetch, adoption: Adoption = NO_ADOPTION): Promise<ImportReport> {
   if (!actor.isAdmin) throw new ForbiddenError();
   // The registry is the only source of the keys, so without it there is nothing to import.
   const registry = await fetchRegistry(env.rcslApi, env.rcslAuthorization).catch(() => {
     throw new Error("無法讀取 RCSL 登錄表，匯入已中止");
   });
-  const [studioProjects, stored] = await Promise.all([
+  const [studioProjects, studioOrganizations, stored, revoked] = await Promise.all([
     db.select({ id: projects.id, organizationId: projects.organizationId }).from(projects).where(eq(projects.active, true)),
+    db.select({ id: organizations.id, name: organizations.name }).from(organizations).where(eq(organizations.active, true)),
     db.select({ fingerprint: projectKeys.fingerprint }).from(projectKeys).where(isNull(projectKeys.revokedAt)),
+    db.select({ fingerprint: projectKeys.fingerprint }).from(projectKeys).where(isNotNull(projectKeys.revokedAt)),
   ]);
   const organizationOf = new Map(studioProjects.map((project) => [project.id, project.organizationId]));
-  const plan = planImport(registry, new Set(stored.map((row) => row.fingerprint)));
+  const plan = planImport(registry, new Set(stored.map((row) => row.fingerprint)), new Set(revoked.map((row) => row.fingerprint)));
 
-  const report: ImportReport = { imported: 0, present: 0, problems: [] };
+  const report: ImportReport = { imported: 0, present: 0, revoked: 0, adopted: { organizations: 0, projects: 0 }, problems: [], teams: [] };
   const problem = (item: { organization: string; project: string }, reason: ImportReason) => report.problems.push({ organization: item.organization, project: item.project, reason });
   const toConfirm: (typeof plan)[number][] = [];
   for (const item of plan) {
     if (item.outcome === "present") report.present++;
+    else if (item.outcome === "revoked") report.revoked++;
     else if (item.outcome === "to_verify") toConfirm.push(item);
     else problem(item, item.outcome);
   }
 
   const confirmed = await mapLimit(toConfirm, IMPORT_CONCURRENCY, async (item) => ({ item, reported: await projectIdOfKey(item.apiKey, fetchImpl) }));
+  const filings: Filing[] = [];
+  const strangers: { item: Filing["item"]; reported: string }[] = [];
   for (const { item, reported } of confirmed) {
-    if (!reported) {
-      problem(item, "refused");
-      continue;
+    if (!reported) problem(item, "refused");
+    else if (organizationOf.has(reported)) filings.push({ item, reported, organizationId: organizationOf.get(reported)!, adopt: null });
+    else strangers.push({ item, reported });
+  }
+
+  // Keys of projects Studio does not hold: each team that was given an organization id has that id checked against its keys.
+  const proposed = new Map(planTeams(strangers.map(({ item, reported }) => ({ organization: item.organization, project: item.project, projectId: reported })), studioOrganizations).flatMap((team) => team.projects.map((p) => [`${team.registryOrganization}\n${p.projectId}`, p.name] as const)));
+  const given = (item: Filing["item"]) => (Object.hasOwn(adoption.organizations, item.organization) ? adoption.organizations[item.organization] : undefined);
+  const checks = await mapLimit(
+    strangers.filter(({ item }) => given(item)),
+    IMPORT_CONCURRENCY,
+    async (stranger) => ({ stranger, checked: await projectIdOfKey(stranger.item.apiKey, fetchImpl, given(stranger.item)) }),
+  );
+  const accepted = new Set(checks.filter(({ stranger, checked }) => checked === stranger.reported).map(({ stranger }) => stranger));
+  const left: typeof strangers = [];
+  for (const stranger of strangers) {
+    const { item, reported } = stranger;
+    if (accepted.has(stranger)) {
+      const name = (Object.hasOwn(adoption.names, reported) ? adoption.names[reported].trim() : "") || proposed.get(`${item.organization}\n${reported}`) || reported;
+      filings.push({ item, reported, organizationId: given(item)!, adopt: { projectName: name.slice(0, PROJECT_NAME_MAX) } });
+    } else {
+      problem(item, given(item) ? "organization_mismatch" : "unknown_project");
+      left.push(stranger);
     }
-    const organizationId = organizationOf.get(reported);
-    if (!organizationId) {
-      problem(item, "unknown_project");
-      continue;
-    }
+  }
+
+  const created: { id: string; name: string }[] = [];
+  for (const { item, reported, organizationId, adopt } of filings) {
     const fingerprint = fingerprintOf(item.apiKey);
     const lastFour = lastFourOf(item.apiKey);
     const sealed = encryptSecret(item.apiKey);
     const outcome = await db.transaction(async (tx) => {
+      let organizationCreated = false;
+      let projectCreated = false;
+      if (adopt) {
+        // Everything that could refuse is read first, so a refusal leaves nothing half made.
+        const [organization] = await tx.select({ active: organizations.active }).from(organizations).where(eq(organizations.id, organizationId));
+        const [project] = await tx.select({ organizationId: projects.organizationId, active: projects.active }).from(projects).where(eq(projects.id, reported));
+        if ((organization && !organization.active) || (project && (project.organizationId !== organizationId || !project.active))) return { result: "conflict" as const, organizationCreated, projectCreated };
+        if (!organization) {
+          const name = item.organization.slice(0, ORGANIZATION_NAME_MAX);
+          await tx.insert(organizations).values({ id: organizationId, name });
+          await tx.insert(auditEvents).values({ actor: actor.email, action: "organization.add", targetType: "organization", targetId: organizationId, detail: { name, source: "rcsl-registry" } });
+          organizationCreated = true;
+        }
+        if (!project) {
+          await tx.insert(projects).values({ id: reported, organizationId, name: adopt.projectName });
+          await tx.insert(auditEvents).values({ actor: actor.email, action: "project.add", targetType: "project", targetId: reported, detail: { organizationId, name: adopt.projectName, source: "rcsl-registry" } });
+          projectCreated = true;
+        }
+      }
       const inserted = await tx
         .insert(projectKeys)
         .values({ projectId: reported, ciphertext: sealed, fingerprint, lastFour, createdBy: actor.email, verifiedAt: new Date() })
         .onConflictDoNothing()
         .returning({ id: projectKeys.id });
-      if (!inserted[0]) return "present" as const;
+      if (!inserted[0]) return { result: "present" as const, organizationCreated, projectCreated };
       await tx.insert(auditEvents).values({
         actor: actor.email,
         action: "project_key.import",
@@ -285,11 +356,19 @@ export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetc
         // The names the registry used are kept because they can differ from Studio's.
         detail: { ...identity({ projectId: reported, organizationId, fingerprint, lastFour }), source: "rcsl-registry", registryOrganization: item.organization, registryProject: item.project },
       });
-      return "imported" as const;
+      return { result: "imported" as const, organizationCreated, projectCreated };
     });
-    if (outcome === "imported") report.imported++;
-    else report.present++;
+    if (outcome.organizationCreated) {
+      report.adopted.organizations++;
+      created.push({ id: organizationId, name: item.organization });
+    }
+    if (outcome.projectCreated) report.adopted.projects++;
+    if (outcome.result === "imported") report.imported++;
+    else if (outcome.result === "present") report.present++;
+    else problem(item, "conflict");
   }
+
+  report.teams = planTeams(left.map(({ item, reported }) => ({ organization: item.organization, project: item.project, projectId: reported })), [...studioOrganizations, ...created]);
   report.problems.sort((a, b) => a.organization.localeCompare(b.organization) || a.project.localeCompare(b.project));
   return report;
 }

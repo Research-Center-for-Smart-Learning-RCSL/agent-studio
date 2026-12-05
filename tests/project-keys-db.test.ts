@@ -20,7 +20,10 @@ const KEY_USER = "sk-abcdefghijklmnopqrstuvwx55555";
 const KEY_ODD = "sk-chinese-eeeeeeeeeeeeeeee66666";
 const KEY_REFUSED = "sk-proj-gggggggggggggggg88888";
 const KEY_TWO = "sk-proj-hhhhhhhhhhhhhhhh99999";
-const ALL_KEYS = [KEY_A1, KEY_A2, KEY_B1, KEY_NEW, KEY_USER, KEY_ODD, KEY_REFUSED, KEY_TWO];
+const KEY_X1 = "sk-proj-iiiiiiiiiiiiiiii00001";
+const KEY_X2 = "sk-proj-jjjjjjjjjjjjjjjj00002";
+const KEY_X3 = "sk-proj-kkkkkkkkkkkkkkkk00003";
+const ALL_KEYS = [KEY_A1, KEY_A2, KEY_B1, KEY_NEW, KEY_USER, KEY_ODD, KEY_REFUSED, KEY_TWO, KEY_X1, KEY_X2, KEY_X3];
 
 describe.skipIf(!url)("project keys held by Studio", () => {
   type Lib = typeof import("../src/lib/project-keys");
@@ -35,8 +38,9 @@ describe.skipIf(!url)("project keys held by Studio", () => {
   const managerB = { email: "manager-b@example.com", isAdmin: false, managedOrgIds: new Set(["org-b"]) };
   const nobody = { email: "nobody@example.com", isAdmin: false, managedOrgIds: new Set<string>() };
 
-  // What the stubbed OpenAI answers per key, what the stubbed registry lists, and which keys were sent to OpenAI.
-  let openai: Record<string, { status: number; project?: string }>;
+  // What the stubbed OpenAI answers per key (`organization` is the one the key really belongs to, which a request naming
+  // another is refused with), what the stubbed registry lists, and which keys were sent to OpenAI.
+  let openai: Record<string, { status: number; project?: string; organization?: string }>;
   let registry: { name: string; project: { name: string; api_key: string }[] }[];
   let registryStatusCode: number;
   let openaiCalls: string[];
@@ -75,6 +79,8 @@ describe.skipIf(!url)("project keys held by Studio", () => {
       const key = String((init?.headers as Record<string, string>).Authorization).replace("Bearer ", "");
       openaiCalls.push(key);
       const answer = openai[key] ?? { status: 401 };
+      const named = (init?.headers as Record<string, string>)["OpenAI-Organization"];
+      if (named && answer.organization && named !== answer.organization) return new Response(null, { status: 401 });
       return new Response(null, { status: answer.status, headers: answer.project ? { "openai-project": answer.project } : {} });
     });
   });
@@ -266,6 +272,28 @@ describe.skipIf(!url)("project keys held by Studio", () => {
     });
   });
 
+  describe("what a manager can learn about other organizations", () => {
+    const outcome = (promise: Promise<unknown>) => promise.then(() => "allowed", (e: unknown) => (e instanceof ForbiddenError ? "forbidden" : (e as Error).message));
+
+    it("is told the same about a key or project that does not exist as about one that belongs to someone else", async () => {
+      const { id } = await add(KEY_A1);
+      openaiCalls = [];
+      expect(await outcome(lib.verifyProjectKey(id, managerB))).toBe("forbidden");
+      expect(await outcome(lib.verifyProjectKey(9999, managerB))).toBe("forbidden");
+      expect(await outcome(lib.revokeProjectKey(id, managerB))).toBe("forbidden");
+      expect(await outcome(lib.revokeProjectKey(9999, managerB))).toBe("forbidden");
+      expect(await outcome(add(KEY_A1, "proj_a1", managerB))).toBe("forbidden");
+      expect(await outcome(add(KEY_A1, "proj_missing", managerB))).toBe("forbidden");
+      expect(openaiCalls).toEqual([]);
+    });
+
+    it("still tells an administrator what is missing", async () => {
+      expect(await outcome(lib.verifyProjectKey(9999, admin))).toBe("找不到金鑰");
+      expect(await outcome(lib.revokeProjectKey(9999, admin))).toBe("找不到金鑰");
+      expect(await outcome(add(KEY_A1, "proj_missing", admin))).toBe("專案不存在");
+    });
+  });
+
   describe("what the database itself guarantees", () => {
     it("holds one active key per fingerprint across all projects", async () => {
       await add(KEY_A1);
@@ -374,11 +402,15 @@ describe.skipIf(!url)("project keys held by Studio", () => {
       expect(report).toEqual({
         imported: 3,
         present: 0,
+        revoked: 0,
+        adopted: { organizations: 0, projects: 0 },
         problems: [
           { organization: "Lab A", project: "A One", reason: "not_project_key" },
           { organization: "Lab A", project: "Not in Studio", reason: "unknown_project" },
           { organization: "Lab A", project: "Refused", reason: "refused" },
         ],
+        // The team is offered to be brought in, with the Studio organization of the same name as the suggestion.
+        teams: [{ registryOrganization: "Lab A", organizationId: "org-a", projects: [{ projectId: "proj_new", name: "Not in Studio", keys: 1 }] }],
       });
       expectNoKey(JSON.stringify(report));
       expect((await keyRows()).map((r) => [r.project_id, r.fingerprint])).toEqual([
@@ -446,6 +478,125 @@ describe.skipIf(!url)("project keys held by Studio", () => {
       registryStatusCode = 502;
       await expect(lib.importRegistryKeys(admin)).rejects.toThrow("無法讀取 RCSL 登錄表，匯入已中止");
       expect(await keyRows()).toEqual([]);
+    });
+
+    it("does not bring back a key revoked in Studio while the registry still lists it, and does not ask OpenAI about it", async () => {
+      await lib.importRegistryKeys(admin);
+      const [first] = await keyRows();
+      await lib.revokeProjectKey(Number(first.id), admin);
+      openaiCalls = [];
+      const again = await lib.importRegistryKeys(admin);
+      expect(again).toMatchObject({ imported: 0, present: 2, revoked: 1 });
+      expect(openaiCalls).not.toContain(KEY_A1);
+      expect((await keyRows()).filter((row) => row.revoked_at === null)).toHaveLength(2);
+      expect(await keyRows()).toHaveLength(3);
+    });
+  });
+
+  describe("bringing in the teams Studio does not hold", () => {
+    beforeEach(() => {
+      openai[KEY_X1] = { status: 200, project: "proj_x1", organization: "org-teamx" };
+      openai[KEY_X2] = { status: 200, project: "proj_x1", organization: "org-teamx" };
+      openai[KEY_X3] = { status: 200, project: "proj_x2", organization: "org-teamx" };
+      openai[KEY_NEW] = { status: 200, project: "proj_new", organization: "org-a" };
+      registry = [
+        {
+          name: "Team X",
+          project: [
+            { name: "Course 1", api_key: stored(KEY_X1) },
+            { name: "Course 2", api_key: stored(KEY_X2) },
+            { name: "Solo", api_key: stored(KEY_X3) },
+          ],
+        },
+        { name: "Lab A", project: [{ name: "Not in Studio", api_key: stored(KEY_NEW) }] },
+      ];
+    });
+
+    const teamX = { organizations: { "Team X": "org-teamx" }, names: {} };
+    const rows = async (table: "organizations" | "projects") => (await sql(`select id, name${table === "projects" ? ", organization_id, active" : ""} from ${table} order by id`)).rows;
+
+    it("offers each team with its projects and key counts, and creates nothing until given an organization id", async () => {
+      const report = await lib.importRegistryKeys(admin);
+      expect(report).toMatchObject({ imported: 0, adopted: { organizations: 0, projects: 0 } });
+      expect(report.teams).toEqual([
+        { registryOrganization: "Lab A", organizationId: "org-a", projects: [{ projectId: "proj_new", name: "Not in Studio", keys: 1 }] },
+        { registryOrganization: "Team X", organizationId: null, projects: [{ projectId: "proj_x1", name: "Course", keys: 2 }, { projectId: "proj_x2", name: "Solo", keys: 1 }] },
+      ]);
+      expect(await rows("organizations")).toHaveLength(2);
+      expect(await rows("projects")).toHaveLength(3);
+    });
+
+    it("creates the organization and projects of a team and files every key, auditing each step, never a key", async () => {
+      const report = await lib.importRegistryKeys(admin, undefined, teamX);
+      expect(report).toMatchObject({ imported: 3, adopted: { organizations: 1, projects: 2 } });
+      expect(report.problems).toEqual([{ organization: "Lab A", project: "Not in Studio", reason: "unknown_project" }]);
+      expect(report.teams.map((team) => team.registryOrganization)).toEqual(["Lab A"]);
+      expect(await rows("organizations")).toContainEqual({ id: "org-teamx", name: "Team X" });
+      expect(await rows("projects")).toEqual(expect.arrayContaining([
+        { id: "proj_x1", name: "Course", organization_id: "org-teamx", active: true },
+        { id: "proj_x2", name: "Solo", organization_id: "org-teamx", active: true },
+      ]));
+      expect((await keyRows()).map((r) => [r.project_id, r.fingerprint])).toEqual([["proj_x1", sha(KEY_X1)], ["proj_x1", sha(KEY_X2)], ["proj_x2", sha(KEY_X3)]]);
+      const events = await audits();
+      expect(events.filter((e) => e.action === "organization.add")).toEqual([expect.objectContaining({ actor: admin.email, target_id: "org-teamx", detail: { name: "Team X", source: "rcsl-registry" } })]);
+      expect(events.filter((e) => e.action === "project.add").map((e) => e.target_id)).toEqual(["proj_x1", "proj_x2"]);
+      expect(events.filter((e) => e.action === "project_key.import").every((e) => (e.detail as { organizationId: string }).organizationId === "org-teamx")).toBe(true);
+      expectNoKey(JSON.stringify(report) + (await everythingStored()));
+    });
+
+    it("uses the project names the administrator gave in place of the proposed ones", async () => {
+      await lib.importRegistryKeys(admin, undefined, { organizations: { "Team X": "org-teamx" }, names: { proj_x1: "  Chosen name  " } });
+      expect((await rows("projects")).filter((p) => String(p.id).startsWith("proj_x")).map((p) => [p.id, p.name])).toEqual([["proj_x1", "Chosen name"], ["proj_x2", "Solo"]]);
+    });
+
+    it("checks the organization id against every key of the team, and creates nothing when it does not match", async () => {
+      const report = await lib.importRegistryKeys(admin, undefined, { organizations: { "Team X": "org-someone-else" }, names: {} });
+      expect(report).toMatchObject({ imported: 0, adopted: { organizations: 0, projects: 0 } });
+      expect(report.problems.filter((p) => p.reason === "organization_mismatch").map((p) => p.project).sort()).toEqual(["Course 1", "Course 2", "Solo"]);
+      expect(report.teams.map((team) => team.registryOrganization)).toContain("Team X");
+      expect(await rows("organizations")).toHaveLength(2);
+      expect(await rows("projects")).toHaveLength(3);
+      expect(await keyRows()).toEqual([]);
+      expect(await audits()).toEqual([]);
+    });
+
+    it("brings in only the keys that match when a team's keys belong to different organizations", async () => {
+      openai[KEY_X3] = { status: 200, project: "proj_x2", organization: "org-another" };
+      const report = await lib.importRegistryKeys(admin, undefined, teamX);
+      expect(report).toMatchObject({ imported: 2, adopted: { organizations: 1, projects: 1 } });
+      expect(report.problems).toContainEqual({ organization: "Team X", project: "Solo", reason: "organization_mismatch" });
+      expect((await rows("projects")).map((p) => p.id)).not.toContain("proj_x2");
+    });
+
+    it("joins an organization Studio already holds when given its id, without creating it again", async () => {
+      const report = await lib.importRegistryKeys(admin, undefined, { organizations: { "Lab A": "org-a" }, names: {} });
+      expect(report).toMatchObject({ imported: 1, adopted: { organizations: 0, projects: 1 } });
+      expect(await rows("projects")).toContainEqual({ id: "proj_new", name: "Not in Studio", organization_id: "org-a", active: true });
+      expect((await audits()).filter((e) => e.action === "organization.add")).toEqual([]);
+    });
+
+    it("refuses when the project or organization exists but cannot take the key, and creates nothing", async () => {
+      await sql("insert into projects (id, organization_id, name, active) values ('proj_new', 'org-b', 'Elsewhere', false)");
+      expect(await lib.importRegistryKeys(admin, undefined, { organizations: { "Lab A": "org-a" }, names: {} })).toMatchObject({ imported: 0, adopted: { organizations: 0, projects: 0 } });
+      await sql("delete from projects where id = 'proj_new'");
+      await sql("update organizations set active = false where id = 'org-a'");
+      const report = await lib.importRegistryKeys(admin, undefined, { organizations: { "Lab A": "org-a" }, names: {} });
+      expect(report.problems).toContainEqual({ organization: "Lab A", project: "Not in Studio", reason: "conflict" });
+      expect(await keyRows()).toEqual([]);
+      expect((await rows("projects")).map((p) => p.id)).not.toContain("proj_new");
+    });
+
+    it("is repeatable: a second run files nothing twice and creates nothing again", async () => {
+      await lib.importRegistryKeys(admin, undefined, teamX);
+      const again = await lib.importRegistryKeys(admin, undefined, teamX);
+      expect(again).toMatchObject({ imported: 0, adopted: { organizations: 0, projects: 0 } });
+      expect(await keyRows()).toHaveLength(3);
+      expect((await audits()).filter((e) => e.action === "organization.add")).toHaveLength(1);
+    });
+
+    it("is for administrators only", async () => {
+      await expect(lib.importRegistryKeys(managerA, undefined, teamX)).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await rows("organizations")).toHaveLength(2);
     });
   });
 });

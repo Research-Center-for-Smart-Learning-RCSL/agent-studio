@@ -289,11 +289,22 @@ export async function revokeProjectKeyAction(id: unknown) {
   });
 }
 
-/** Administrators only: the registry's keys are checked one by one and the ones OpenAI confirms are stored. */
-export async function importRegistryKeysAction() {
+// The keys are the registry's own labels, so they are not trimmed: the import looks a team up by its label as listed.
+const adoptionSchema = z
+  .object({
+    organizations: z.record(z.string().min(1).max(300), z.string().trim().regex(/^org-[A-Za-z0-9]+$/, "組織 ID 的格式應為 org-…")),
+    names: z.record(z.string().min(1).max(100), registryText.max(150, "專案名稱過長")),
+  })
+  .refine((value) => Object.keys(value.organizations).length <= 200 && Object.keys(value.names).length <= 1000, "資料過多");
+
+/**
+ * Administrators only: the registry's keys are checked one by one and the ones OpenAI confirms are stored. With
+ * `adoption`, the teams it names are also brought into Studio, after their organization id is checked against their keys.
+ */
+export async function importRegistryKeysAction(input?: unknown) {
   return run("importRegistryKeysAction", async () => {
     const admin = await requireAdmin();
-    const report = await importRegistryKeys(admin);
+    const report = await importRegistryKeys(admin, undefined, input === undefined ? undefined : adoptionSchema.parse(input));
     revalidatePath("/admin");
     return report;
   });
