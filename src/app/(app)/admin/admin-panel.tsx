@@ -18,6 +18,7 @@ import { formatPrice, type ModelPrice } from "@/lib/model-price";
 import styles from "./admin-panel.module.css";
 import { DirectoryRobot } from "../directory-robot";
 import { AnnouncementsTab, type AdminAnnouncement } from "./announcements-tab";
+import { ProjectKeysTab } from "./project-keys-tab";
 import { RequestLogsTab } from "./request-logs-tab";
 import {
   addMembershipsAction,
@@ -70,6 +71,7 @@ export function AdminPanel(props: Props) {
         items={[
           { key: "members", label: t("成員與權限"), children: <Members {...props} /> },
           { key: "secrets", label: t("憑證"), children: <Secrets {...props} /> },
+          { key: "keys", label: t("金鑰"), children: <ProjectKeys {...props} /> },
           // Named differently from the "系統公告" page in the header, which is where announcements are read.
           ...(props.isAdmin ? [{ key: "announcements", label: t("公告管理"), children: <Announcements {...props} /> }] : []),
           { key: "records", label: t("紀錄"), children: <Records {...props} /> },
@@ -126,6 +128,10 @@ function More(props: Props) {
 
 function Announcements(props: Props) {
   return <AnnouncementsTab announcements={props.announcements} act={useAction()} />;
+}
+
+function ProjectKeys(props: Props) {
+  return <ProjectKeysTab isAdmin={props.isAdmin} organizations={props.organizations} projects={props.projects} act={useAction()} />;
 }
 
 type GrantValues = { emails: string[]; scope: MembershipScope; organizationIds: string[]; organizationId?: string; projectIds: string[]; role: MembershipRole };
