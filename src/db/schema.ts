@@ -25,7 +25,7 @@ export type { AgentSettings };
 export const roleEnum = pgEnum("role", ["viewer", "editor", "manager"]);
 
 export const organizations = pgTable("organizations", {
-  id: text("id").primaryKey(), // RCSL organization_id (org-...)
+  id: text("id").primaryKey(), // OpenAI organization id (org-...)
   name: text("name").notNull(),
   active: boolean("active").notNull().default(true),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
@@ -34,7 +34,7 @@ export const organizations = pgTable("organizations", {
 export const projects = pgTable(
   "projects",
   {
-    id: text("id").primaryKey(), // RCSL project_id (proj_...)
+    id: text("id").primaryKey(), // OpenAI project id (proj_...)
     organizationId: text("organization_id")
       .notNull()
       .references(() => organizations.id),

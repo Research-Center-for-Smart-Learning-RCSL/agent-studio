@@ -25,7 +25,7 @@ import { limitViolations, limitsOf } from "@/lib/model-limits";
 import { PRICING_SOURCE_URL, parseStandardPrices } from "@/lib/model-price";
 import { logEvent, shortMessage } from "@/lib/request-log";
 import { sanitizeTools, toRuntimeMessages } from "@/lib/openai-shape";
-import { syncFromRcsl } from "@/lib/rcsl";
+import { addOrganization, addProjectFromRegistry } from "@/lib/rcsl";
 import { encryptSecret, validateToolSecrets } from "@/lib/secrets";
 import { checkSettings, settingsCheckConfigured } from "@/lib/settings-check";
 
@@ -203,13 +203,39 @@ export async function copyAgentAction(agentId: string, version: number, targetPr
 
 // Admin
 
-export async function syncRcslAction() {
-  return run("syncRcslAction", async () => {
+// A NUL byte is valid JSON text but not valid in PostgreSQL text, and these strings reach the audit log.
+const registryText = z.string().trim().min(1, "必填").max(300).refine((s) => !s.includes("\0"), "不可包含空字元");
+
+const addProjectSchema = z.object({
+  organizationId: z.string().min(1),
+  registryOrganization: registryText,
+  registryProject: registryText,
+});
+
+/** Adds a project from the RCSL registry to one of Studio's organizations; its OpenAI project id is read back with the project's own key. */
+export async function addProjectAction(input: unknown) {
+  return run("addProjectAction", async () => {
     const admin = await requireAdmin();
-    const result = await syncFromRcsl();
-    await db.insert(auditEvents).values({ actor: admin.email, action: "rcsl.sync", targetType: "system", targetId: "rcsl", detail: result });
+    const added = await addProjectFromRegistry(addProjectSchema.parse(input), admin.email);
     revalidatePath("/admin");
-    return result;
+    revalidatePath("/");
+    return added;
+  });
+}
+
+const addOrganizationSchema = z.object({
+  id: z.string().trim().regex(/^org-[A-Za-z0-9]+$/, "組織 ID 的格式應為 org-…"),
+  name: registryText,
+});
+
+export async function addOrganizationAction(input: unknown) {
+  return run("addOrganizationAction", async () => {
+    const admin = await requireAdmin();
+    const parsed = addOrganizationSchema.parse(input);
+    await addOrganization(parsed, admin.email);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return { id: parsed.id };
   });
 }
 
@@ -253,7 +279,7 @@ export async function addMembershipsAction(input: { emails: string[]; scope: "or
     let granted = 0;
     await db.transaction(async (tx) => {
       if (projectIds.length) {
-        // Read under the same transaction and lock: a sync that moves a project to another organization must not slip in between the check and the write.
+        // Read under the same transaction and lock: a change of the project's organization must not slip in between the check and the write.
         const known = await tx.select({ id: projects.id, organizationId: projects.organizationId }).from(projects).where(inArray(projects.id, projectIds)).for("share");
         if (projectsOutsideOrganization(projectIds, known, organizationIds[0]).length) throw new Error("所選專案不屬於這個組織");
       }
