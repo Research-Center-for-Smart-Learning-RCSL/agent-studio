@@ -4,8 +4,8 @@ const base = process.env.RCSL_API?.replace(/\/+$/, "");
 const authorization = process.env.RCSL_AUTHORIZATION;
 if (!base || !authorization) throw new Error("RCSL_API and RCSL_AUTHORIZATION are required");
 
-async function registry(path) {
-  const response = await fetch(`${base}/openai${path}`, {
+async function registry() {
+  const response = await fetch(`${base}/openai`, {
     headers: { Authorization: authorization },
     signal: AbortSignal.timeout(15_000),
   });
@@ -13,8 +13,9 @@ async function registry(path) {
   return (await response.json()).data;
 }
 
-const [summary, legacy] = await Promise.all([registry("/summary"), registry("")]);
-const knownProjects = new Set(summary.flatMap((org) => org.projects.map((project) => project.project_id)));
+// The registry is the only list: the project id comes from OpenAI and is cross-checked below, so a project
+// Studio has not been told about yet is not skipped.
+const legacy = await registry();
 const candidates = [...new Set(legacy.organization.flatMap((org) => org.project
   .map((project) => project.api_key)
   .filter((key) => typeof key === "string" && key.startsWith("sk-") && key.length > 8)
@@ -38,7 +39,7 @@ await Promise.all(Array.from({ length: 5 }, async () => {
   for (let key = candidates.shift(); key; key = candidates.shift()) {
     try {
       const projectId = await probe(key, "files");
-      if (!knownProjects.has(projectId) || await probe(key, "vector_stores", projectId) !== projectId) continue;
+      if (!projectId || await probe(key, "vector_stores", projectId) !== projectId) continue;
       const fingerprint = createHash("sha256").update(key).digest("hex");
       const keys = matches.get(projectId) ?? [];
       matches.set(projectId, [...keys, fingerprint]);
@@ -49,5 +50,5 @@ await Promise.all(Array.from({ length: 5 }, async () => {
 }));
 
 if (!matches.size) throw new Error("No OpenAI projects could be verified");
-console.error(`Verified ${matches.size} of ${knownProjects.size} projects for files and vector stores.`);
+console.error(`Verified ${matches.size} projects for files and vector stores.`);
 console.log(JSON.stringify(Object.fromEntries([...matches].sort(([a], [b]) => a.localeCompare(b)))));

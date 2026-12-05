@@ -81,15 +81,6 @@
   margin-block: 10px 0;
 }
 
-.sync {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-}
-
-.sync p { margin: 0; }
-
 @media (max-width: 640px) {
   /* The title takes a row and the tabs the next one, instead of squeezing every label into a narrow column. */
   .page :global(.ant-tabs-nav) { flex-wrap: wrap; }

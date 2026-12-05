@@ -2,7 +2,7 @@
 import { useI18n } from "@/lib/i18n-client";
 import { formatTaipei } from "@/lib/format-time";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Radio, Segmented, Select, Space, Switch, Table, Tabs, Tag, Tooltip, Typography } from "antd";
@@ -13,10 +13,12 @@ import { maxModelPresets, type ModelPreset } from "@/lib/models";
 import { formatPlace, isPublicIp } from "@/lib/login-place";
 import { grantEffect, type MembershipRole, type MembershipScope } from "@/lib/org-admin";
 import { parseModelLimits, type ModelLimits } from "@/lib/model-limits";
+import type { Candidate } from "@/lib/rcsl-registry";
 import { formatPrice, type ModelPrice } from "@/lib/model-price";
 import styles from "./admin-panel.module.css";
 import { DirectoryRobot } from "../directory-robot";
 import { AnnouncementsTab, type AdminAnnouncement } from "./announcements-tab";
+import { ProjectKeysTab } from "./project-keys-tab";
 import { RequestLogsTab } from "./request-logs-tab";
 import {
   addMembershipsAction,
@@ -28,7 +30,8 @@ import {
   setAdminAction,
   setSecretAction,
   setSecretGrantAction,
-  syncRcslAction,
+  addOrganizationAction,
+  addProjectAction,
   type ActionResult,
 } from "../../actions";
 
@@ -68,6 +71,7 @@ export function AdminPanel(props: Props) {
         items={[
           { key: "members", label: t("成員與權限"), children: <Members {...props} /> },
           { key: "secrets", label: t("憑證"), children: <Secrets {...props} /> },
+          { key: "keys", label: t("金鑰"), children: <ProjectKeys {...props} /> },
           // Named differently from the "系統公告" page in the header, which is where announcements are read.
           ...(props.isAdmin ? [{ key: "announcements", label: t("公告管理"), children: <Announcements {...props} /> }] : []),
           { key: "records", label: t("紀錄"), children: <Records {...props} /> },
@@ -116,7 +120,7 @@ function More(props: Props) {
     <Views
       views={[
         { key: "models", label: t("模型"), content: <ModelPresets key={JSON.stringify(props.modelPresets)} {...props} /> },
-        { key: "sync", label: t("RCSL 同步"), content: <Sync {...props} /> },
+        { key: "directory", label: t("組織與專案"), content: <Directory {...props} /> },
       ]}
     />
   );
@@ -124,6 +128,10 @@ function More(props: Props) {
 
 function Announcements(props: Props) {
   return <AnnouncementsTab announcements={props.announcements} act={useAction()} />;
+}
+
+function ProjectKeys(props: Props) {
+  return <ProjectKeysTab isAdmin={props.isAdmin} organizations={props.organizations} projects={props.projects} act={useAction()} />;
 }
 
 type GrantValues = { emails: string[]; scope: MembershipScope; organizationIds: string[]; organizationId?: string; projectIds: string[]; role: MembershipRole };
@@ -753,25 +761,135 @@ function LimitsField(props: { value: ModelLimits | null | undefined; onChange: (
   );
 }
 
-function Sync(props: Props) {
+type RegistryDirectory = { candidates: Candidate[]; organizations: string[]; unavailable: boolean };
+
+/** Studio holds its own organizations and projects; the RCSL registry only supplies what can be added. */
+function Directory(props: Props) {
   const { t } = useI18n();
   const act = useAction();
-  const [busy, setBusy] = useState(false);
+  const { message } = App.useApp();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [registry, setRegistry] = useState<RegistryDirectory | null>(null);
+  const [projectForm] = Form.useForm<{ candidate: string; organizationId: string }>();
+  const [organizationForm] = Form.useForm<{ name: string; id: string }>();
+  const [busy, setBusy] = useState<"project" | "organization" | null>(null);
+  // What is added changes the list (a project drops out, an organization becomes a suggestion), so it is read again.
+  const signature = `${props.organizations.length}/${props.projects.length}`;
+
+  useEffect(() => {
+    let current = true;
+    fetch("/api/admin/registry-directory", { cache: "no-store" })
+      .then((response) => (response.ok ? (response.json() as Promise<RegistryDirectory>) : Promise.reject(new Error(String(response.status)))))
+      .then((data) => {
+        if (current) setRegistry(data);
+      })
+      .catch(() => {
+        if (current) setRegistry({ candidates: [], organizations: [], unavailable: true });
+      });
+    return () => {
+      current = false;
+    };
+  }, [signature]);
+
+  // A candidate is told apart by its registry names, never by its position: the list is replaced when it is read again.
+  const candidateKey = (c: Candidate) => `${c.organization}\n${c.project}`;
+  const candidates = new Map((registry?.candidates ?? []).map((c) => [candidateKey(c), c]));
+  const dropdown = { popupMatchSelectWidth: phone ? true : 480, classNames: { popup: { root: "admin-scope-dropdown" } } } as const;
   const inactive = props.projects.filter((p) => !p.active).length;
   return (
-    <div className={styles.sync}>
+    <div className={styles.stack}>
       <p>
-        {t("組織與專案以 RCSL 為準。目前有 {0} 個組織、{1} 個專案。", [props.organizations.length, props.projects.length])} {inactive > 0 && t("（其中 {0} 個已不在 RCSL，標記為停用）", [inactive])}
+        {t("目前有 {0} 個組織、{1} 個專案。", [props.organizations.length, props.projects.length])} {inactive > 0 && t("（其中 {0} 個已停用）", [inactive])}
       </p>
-      <Button
-        loading={busy}
-        onClick={async () => {
-          setBusy(true);
-          await act(syncRcslAction(), t("同步完成"));
-          setBusy(false);
-        }}
-      >
-        {t("立即從 RCSL 同步")}</Button>
+      <Card size="small" title={t("加入專案")} className={styles.card}>
+        <Typography.Paragraph type="secondary" className={styles.formHint}>
+          {t("從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。")}
+        </Typography.Paragraph>
+        {registry?.unavailable && <Alert type="warning" showIcon style={{ marginBottom: 8 }} title={t("無法讀取 RCSL 登錄表，暫時不能加入。")} />}
+        <Form
+          className={styles.form}
+          form={projectForm}
+          layout="inline"
+          size="small"
+          onValuesChange={(changed) => {
+            if (changed.candidate !== undefined) projectForm.setFieldValue("organizationId", candidates.get(changed.candidate)?.suggestedOrganizationId ?? undefined);
+          }}
+          onFinish={async (values) => {
+            const picked = candidates.get(values.candidate);
+            if (!picked) {
+              message.error(t("請選擇專案"));
+              return;
+            }
+            setBusy("project");
+            try {
+              const r = await act(addProjectAction({ organizationId: values.organizationId, registryOrganization: picked.organization, registryProject: picked.project }));
+              if (r.ok && r.data) {
+                if (r.data.status === "created") message.success(t("已加入專案「{0}」", [r.data.name]));
+                else if (r.data.status === "reactivated") message.success(t("已重新啟用專案「{0}」", [r.data.name]));
+                else message.info(t("專案已存在：「{0}」", [r.data.name]));
+                projectForm.resetFields();
+              }
+            } finally {
+              setBusy(null);
+            }
+          }}
+        >
+          <Form.Item name="candidate" className={styles.scope} rules={[{ required: true, message: t("請選擇專案") }]}>
+            <Select
+              aria-label={t("選擇登錄表中的專案")}
+              placeholder={t("選擇登錄表中的專案")}
+              loading={registry === null}
+              showSearch={{ optionFilterProp: "label" }}
+              {...dropdown}
+              options={[...candidates].map(([value, c]) => ({ value, label: `${c.organization} / ${c.project}` }))}
+            />
+          </Form.Item>
+          <Form.Item name="organizationId" className={styles.field} rules={[{ required: true, message: t("請選擇組織") }]}>
+            <Select
+              aria-label={t("加入到組織")}
+              placeholder={t("加入到組織")}
+              showSearch={{ optionFilterProp: "label" }}
+              options={props.organizations.map((o) => ({ value: o.id, label: o.name }))}
+            />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={busy === "project"}>{t("加入")}</Button>
+        </Form>
+      </Card>
+      <Card size="small" title={t("加入組織")} className={styles.card}>
+        <Typography.Paragraph type="secondary" className={styles.formHint}>
+          {t("組織名稱只能從登錄表選擇，這樣才會和 agent.rcsl.online 與 Logs 使用的名稱一致。組織 ID（org-…）可在 OpenAI 的組織設定頁複製。")}
+        </Typography.Paragraph>
+        <Form
+          className={styles.form}
+          form={organizationForm}
+          layout="inline"
+          size="small"
+          onFinish={async (values) => {
+            setBusy("organization");
+            try {
+              const r = await act(addOrganizationAction(values), t("已加入組織"));
+              if (r.ok) organizationForm.resetFields();
+            } finally {
+              setBusy(null);
+            }
+          }}
+        >
+          <Form.Item name="name" className={styles.scope} rules={[{ required: true, message: t("必填") }]}>
+            <Select
+              aria-label={t("登錄表中的組織")}
+              placeholder={t("登錄表中的組織")}
+              loading={registry === null}
+              showSearch={{ optionFilterProp: "label" }}
+              {...dropdown}
+              options={(registry?.organizations ?? []).map((name) => ({ value: name, label: name }))}
+            />
+          </Form.Item>
+          <Form.Item name="id" className={styles.field} rules={[{ required: true, message: t("必填") }]}>
+            <Input aria-label={t("組織 ID（org-…）")} placeholder={t("組織 ID（org-…）")} />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={busy === "organization"}>{t("加入")}</Button>
+        </Form>
+      </Card>
     </div>
   );
 }

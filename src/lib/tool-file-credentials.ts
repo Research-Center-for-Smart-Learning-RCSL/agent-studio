@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { env } from "./env";
+import { fetchRegistry } from "./rcsl-registry";
 
 function projectSetting(setting: string | undefined, projectId: string): unknown {
   if (!setting) return undefined;
@@ -32,23 +33,10 @@ let cachedRegistry: { expires: number; keys: Promise<Map<string, string>> } | un
 function registryKeys() {
   if (cachedRegistry && Date.now() < cachedRegistry.expires) return cachedRegistry.keys;
   const keys = (async () => {
-    const response = await fetch(`${env.rcslApi}/openai`, {
-      headers: { Authorization: env.rcslAuthorization },
-      cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (!response.ok) throw new Error("RCSL credential lookup failed");
-    const payload = await response.json() as { data?: { organization?: unknown } };
     const matches = new Map<string, string>();
-    // One malformed organization must not take every project's uploads down.
-    const organizations = Array.isArray(payload?.data?.organization) ? payload.data.organization : [];
-    for (const org of organizations as { project?: unknown }[]) {
-      for (const project of Array.isArray(org?.project) ? org.project as { api_key?: unknown }[] : []) {
-        const stored = project?.api_key;
-        if (typeof stored !== "string" || !stored.startsWith("sk-") || stored.length <= 8) continue;
-        const key = stored.slice(0, -6) + stored.slice(-5);
-        matches.set(createHash("sha256").update(key).digest("hex"), key);
-      }
+    // One malformed organization must not take every project's uploads down (parseRegistry skips it).
+    for (const { apiKey } of await fetchRegistry(env.rcslApi, env.rcslAuthorization)) {
+      matches.set(createHash("sha256").update(apiKey).digest("hex"), apiKey);
     }
     return matches;
   })().catch((error: unknown) => {

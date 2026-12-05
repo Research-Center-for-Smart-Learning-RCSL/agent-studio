@@ -62,5 +62,6 @@ The app listens on 192.168.100.18:8040. Nginx Proxy Manager forwards `studio.rcs
 |---|---|
 | `GET /api/runtime/v1/projects/{project_id}/agents` | `{data: [{id, name, default_version, published}]}` for non-archived agents; `published` is false for an agent that has only drafts |
 | `GET /api/runtime/v1/agents/{id}[?version=N]` | `{id, name, version, published_version, archived, request}`, where `request` holds the inline Responses API fields |
+| `GET /api/runtime/v1/directory` | `{status, msg, data: [{organization_title, organization_id, projects: [{project_title, project_id}]}]}` for active organizations and projects, in the shape of the RCSL `/openai/summary` list |
 
-Both require `Authorization: Bearer $RUNTIME_TOKEN`.
+All of them require `Authorization: Bearer $RUNTIME_TOKEN`.

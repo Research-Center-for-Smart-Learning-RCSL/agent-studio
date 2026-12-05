@@ -25,7 +25,8 @@ import { limitViolations, limitsOf } from "@/lib/model-limits";
 import { PRICING_SOURCE_URL, parseStandardPrices } from "@/lib/model-price";
 import { logEvent, shortMessage } from "@/lib/request-log";
 import { sanitizeTools, toRuntimeMessages } from "@/lib/openai-shape";
-import { syncFromRcsl } from "@/lib/rcsl";
+import { addProjectKey, importRegistryKeys, revokeProjectKey, verifyProjectKey } from "@/lib/project-keys";
+import { addOrganization, addProjectFromRegistry } from "@/lib/rcsl";
 import { encryptSecret, validateToolSecrets } from "@/lib/secrets";
 import { checkSettings, settingsCheckConfigured } from "@/lib/settings-check";
 
@@ -203,13 +204,109 @@ export async function copyAgentAction(agentId: string, version: number, targetPr
 
 // Admin
 
-export async function syncRcslAction() {
-  return run("syncRcslAction", async () => {
+// A NUL byte is valid JSON text but not valid in PostgreSQL text, and these strings reach the audit log.
+const registryText = z.string().trim().min(1, "必填").max(300).refine((s) => !s.includes("\0"), "不可包含空字元");
+
+const addProjectSchema = z.object({
+  organizationId: z.string().min(1),
+  registryOrganization: registryText,
+  registryProject: registryText,
+});
+
+/** Adds a project from the RCSL registry to one of Studio's organizations; its OpenAI project id is read back with the project's own key. */
+export async function addProjectAction(input: unknown) {
+  return run("addProjectAction", async () => {
     const admin = await requireAdmin();
-    const result = await syncFromRcsl();
-    await db.insert(auditEvents).values({ actor: admin.email, action: "rcsl.sync", targetType: "system", targetId: "rcsl", detail: result });
+    const added = await addProjectFromRegistry(addProjectSchema.parse(input), admin.email);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return added;
+  });
+}
+
+const addOrganizationSchema = z.object({
+  id: z.string().trim().regex(/^org-[A-Za-z0-9]+$/, "組織 ID 的格式應為 org-…"),
+  name: registryText,
+});
+
+export async function addOrganizationAction(input: unknown) {
+  return run("addOrganizationAction", async () => {
+    const admin = await requireAdmin();
+    const parsed = addOrganizationSchema.parse(input);
+    await addOrganization(parsed, admin.email);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return { id: parsed.id };
+  });
+}
+
+// Project keys (docs/api-key-management.md). The shape is checked here so a malformed value never reaches OpenAI, and
+// the messages name the field, never the value. No result below carries a key.
+const projectKeyText = z.string().trim().regex(/^[A-Za-z0-9_-]{20,300}$/, "金鑰格式不正確");
+
+const addProjectKeySchema = z
+  .object({
+    key: projectKeyText,
+    projectId: z.string().min(1).optional(),
+    organizationId: z.string().min(1).optional(),
+    projectName: registryText.max(150, "專案名稱過長").optional(),
+  })
+  .refine(
+    (value) => (value.projectId !== undefined && value.organizationId === undefined && value.projectName === undefined) || (value.projectId === undefined && value.organizationId !== undefined && value.projectName !== undefined),
+    "請選擇專案，或選擇組織並輸入新專案名稱",
+  );
+
+const keyIdSchema = z.number().int().positive();
+
+/** An administrator or a manager of the project's organization adds a key to a project; an administrator may also create the project. */
+export async function addProjectKeyAction(input: unknown) {
+  return run("addProjectKeyAction", async () => {
+    const user = await requireManager();
+    const parsed = addProjectKeySchema.parse(input);
+    const target = parsed.projectId !== undefined ? { projectId: parsed.projectId } : { organizationId: parsed.organizationId!, projectName: parsed.projectName! };
+    const added = await addProjectKey({ key: parsed.key, target }, user);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return added;
+  });
+}
+
+export async function verifyProjectKeyAction(id: unknown) {
+  return run("verifyProjectKeyAction", async () => {
+    const user = await requireManager();
+    const result = await verifyProjectKey(keyIdSchema.parse(id), user);
     revalidatePath("/admin");
     return result;
+  });
+}
+
+export async function revokeProjectKeyAction(id: unknown) {
+  return run("revokeProjectKeyAction", async () => {
+    const user = await requireManager();
+    const result = await revokeProjectKey(keyIdSchema.parse(id), user);
+    revalidatePath("/admin");
+    return result;
+  });
+}
+
+// The keys are the registry's own labels, so they are not trimmed: the import looks a team up by its label as listed.
+const adoptionSchema = z
+  .object({
+    organizations: z.record(z.string().min(1).max(300), z.string().trim().regex(/^org-[A-Za-z0-9]+$/, "組織 ID 的格式應為 org-…")),
+    names: z.record(z.string().min(1).max(100), registryText.max(150, "專案名稱過長")),
+  })
+  .refine((value) => Object.keys(value.organizations).length <= 200 && Object.keys(value.names).length <= 1000, "資料過多");
+
+/**
+ * Administrators only: the registry's keys are checked one by one and the ones OpenAI confirms are stored. With
+ * `adoption`, the teams it names are also brought into Studio, after their organization id is checked against their keys.
+ */
+export async function importRegistryKeysAction(input?: unknown) {
+  return run("importRegistryKeysAction", async () => {
+    const admin = await requireAdmin();
+    const report = await importRegistryKeys(admin, undefined, input === undefined ? undefined : adoptionSchema.parse(input));
+    revalidatePath("/admin");
+    return report;
   });
 }
 
@@ -253,7 +350,7 @@ export async function addMembershipsAction(input: { emails: string[]; scope: "or
     let granted = 0;
     await db.transaction(async (tx) => {
       if (projectIds.length) {
-        // Read under the same transaction and lock: a sync that moves a project to another organization must not slip in between the check and the write.
+        // Read under the same transaction and lock: a change of the project's organization must not slip in between the check and the write.
         const known = await tx.select({ id: projects.id, organizationId: projects.organizationId }).from(projects).where(inArray(projects.id, projectIds)).for("share");
         if (projectsOutsideOrganization(projectIds, known, organizationIds[0]).length) throw new Error("所選專案不屬於這個組織");
       }

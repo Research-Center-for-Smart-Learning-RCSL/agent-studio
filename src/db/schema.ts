@@ -25,7 +25,7 @@ export type { AgentSettings };
 export const roleEnum = pgEnum("role", ["viewer", "editor", "manager"]);
 
 export const organizations = pgTable("organizations", {
-  id: text("id").primaryKey(), // RCSL organization_id (org-...)
+  id: text("id").primaryKey(), // OpenAI organization id (org-...)
   name: text("name").notNull(),
   active: boolean("active").notNull().default(true),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
@@ -34,7 +34,7 @@ export const organizations = pgTable("organizations", {
 export const projects = pgTable(
   "projects",
   {
-    id: text("id").primaryKey(), // RCSL project_id (proj_...)
+    id: text("id").primaryKey(), // OpenAI project id (proj_...)
     organizationId: text("organization_id")
       .notNull()
       .references(() => organizations.id),
@@ -161,6 +161,34 @@ export const secrets = pgTable("secrets", {
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * OpenAI project keys, sealed like the other secrets (docs/api-key-management.md). The fingerprint is the SHA-256
+ * of the key, so a presented key is found without decrypting anything. Revoking a key removes the sealed value,
+ * which is why a row has a ciphertext exactly while it is not revoked, and a key can be added again afterwards.
+ */
+export const projectKeys = pgTable(
+  "project_keys",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id),
+    ciphertext: text("ciphertext"),
+    fingerprint: text("fingerprint").notNull(),
+    lastFour: text("last_four").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedBy: text("revoked_by"),
+  },
+  (t) => [
+    index("project_keys_project_idx").on(t.projectId),
+    uniqueIndex("project_keys_active_fingerprint_idx").on(t.fingerprint).where(sql`${t.revokedAt} is null`),
+    check("project_keys_sealed_while_active", sql`(${t.revokedAt} is null) = (${t.ciphertext} is not null)`),
+  ],
+);
 
 export const auditEvents = pgTable(
   "audit_events",
