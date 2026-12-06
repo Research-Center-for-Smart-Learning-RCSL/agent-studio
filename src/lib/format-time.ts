@@ -15,3 +15,6 @@ export function formatTaipei(value: string | number | Date, locale: string, with
   const clock = `${two(t.getUTCHours())}:${two(t.getUTCMinutes())}${withSeconds ? `:${two(t.getUTCSeconds())}` : ""}`;
   return `${day} ${clock}`;
 }
+
+/** The Taipei calendar day of a timestamp, for lists where the time of day adds nothing. */
+export const formatTaipeiDate = (value: string | number | Date, locale: string): string => formatTaipei(value, locale, false).slice(0, 10);

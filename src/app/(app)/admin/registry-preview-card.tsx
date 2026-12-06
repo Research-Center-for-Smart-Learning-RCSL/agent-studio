@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Card } from "antd";
+import { Alert, Button, Typography } from "antd";
 import { useI18n } from "@/lib/i18n-client";
 import type { RegistryPreview } from "@/lib/registry-overlay";
-import styles from "./admin-panel.module.css";
 
 /** How many names of a list are shown before the rest is folded into a count. */
 const LINES = 12;
@@ -32,7 +31,7 @@ export function RegistryPreviewCard() {
 
   const list = (title: string, names: string[]) =>
     names.length > 0 && (
-      <div>
+      <div style={{ marginTop: 6 }}>
         <div>{title}</div>
         <ul style={{ margin: 0, paddingInlineStart: 18 }}>
           {names.slice(0, LINES).map((name, index) => (
@@ -45,8 +44,9 @@ export function RegistryPreviewCard() {
   const why = (reason: "revoked" | "inactive") => (reason === "revoked" ? t("已在 Studio 撤銷") : t("專案或組織已停用"));
 
   return (
-    <Card size="small" title={t("平板讀取預覽")} className={styles.card}>
-      <p style={{ marginTop: 0 }}>{t("平板目前向登錄表讀取金鑰。這裡列出改由 Studio 回應後，平板拿到的清單會有哪些不同，不顯示金鑰。")}</p>
+    <section>
+      <Typography.Text strong>{t("平板讀取預覽")}</Typography.Text>
+      <p style={{ margin: "4px 0 8px" }}>{t("平板目前向登錄表讀取金鑰。這裡列出改由 Studio 回應後，平板拿到的清單會有哪些不同，不顯示金鑰。")}</p>
       <Button loading={busy} onClick={load}>
         {t("產生預覽")}
       </Button>
@@ -56,18 +56,18 @@ export function RegistryPreviewCard() {
           style={{ marginTop: 12 }}
           type={preview.dropped.length ? "warning" : "success"}
           showIcon
-          title={t("平板會拿到 {0} 筆：{1} 筆是 Studio 還沒有的金鑰，照登錄表原樣提供；{2} 筆與登錄表相同；{3} 筆改用 Studio 較新的金鑰；{4} 筆是登錄表沒有的名稱。", [preview.served, preview.passed, preview.same, preview.newer.length, preview.studioOnly.length])}
+          title={t("改由 Studio 回應後，平板會拿到 {0} 筆", [preview.served])}
           description={
-            preview.newer.length || preview.studioOnly.length || preview.dropped.length ? (
-              <>
-                {list(t("改用 Studio 較新的金鑰"), preview.newer)}
-                {list(t("登錄表沒有的名稱，由 Studio 提供"), preview.studioOnly)}
-                {list(t("不再提供"), preview.dropped.map((entry) => `${entry.name}（${why(entry.reason)}）`))}
-              </>
-            ) : undefined
+            <>
+              {preview.same > 0 && <div>{t("{0} 筆與登錄表相同", [preview.same])}</div>}
+              {preview.passed > 0 && <div>{t("{0} 筆是 Studio 還沒有的金鑰，維持登錄表原樣", [preview.passed])}</div>}
+              {list(t("{0} 筆改用 Studio 較新的金鑰", [preview.newer.length]), preview.newer)}
+              {list(t("{0} 筆登錄表沒有的名稱，由 Studio 提供", [preview.studioOnly.length]), preview.studioOnly)}
+              {list(t("{0} 筆不再提供", [preview.dropped.length]), preview.dropped.map((entry) => `${entry.name}（${why(entry.reason)}）`))}
+            </>
           }
         />
       )}
-    </Card>
+    </section>
   );
 }
