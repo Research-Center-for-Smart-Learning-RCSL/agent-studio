@@ -1,11 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/app/(app)/directory-robot", () => ({ DirectoryRobot: ({ variant }: { variant: string }) => <i data-robot={variant} /> }));
-vi.mock("../src/lib/authz", () => ({ requireUser: async () => ({ email: "a@example.test" }) }));
+// The page decides from the user it is given, so each test sets who is signed in.
+let signedIn = { email: "a@example.test", isAdmin: false, isMember: true };
+vi.mock("../src/lib/authz", () => ({ requireUser: async () => signedIn }));
 vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string) => key }));
 
 const { default: RuntimesPage } = await import("../src/app/(app)/runtimes/page");
+
+beforeEach(() => {
+  signedIn = { email: "a@example.test", isAdmin: false, isMember: true };
+});
 
 describe("runtimes page", () => {
   it("lists the website and both app download folders as links that open in a new tab", async () => {
@@ -36,5 +42,17 @@ describe("runtimes page", () => {
     expect(html).toContain("實體機器人");
     expect(html).toContain("平板");
     expect(html).not.toContain("最近更新");
+  });
+
+  it("is shown to someone added to an organization or a project, and to an administrator who was added to none", async () => {
+    for (const user of [{ isAdmin: false, isMember: true }, { isAdmin: true, isMember: false }]) {
+      signedIn = { email: "a@example.test", ...user };
+      expect(renderToStaticMarkup(await RuntimesPage())).toContain("agent.rcsl.online");
+    }
+  });
+
+  it("is not found for an account nobody has added anywhere, and shows none of its links", async () => {
+    signedIn = { email: "nobody@example.test", isAdmin: false, isMember: false };
+    await expect(RuntimesPage()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
   });
 });
