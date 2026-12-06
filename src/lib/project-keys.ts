@@ -5,7 +5,7 @@ import { auditEvents, organizations, projectKeys, projects } from "@/db/schema";
 import { ForbiddenError } from "./authz";
 import { env } from "./env";
 import { canManageOrganization } from "./org-admin";
-import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, planTeams, registryFingerprints, registryStatus, type ImportReason, type ImportReport, type ProjectKeyOverview } from "./project-key-rows";
+import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, planTeams, registryFingerprints, registryGaps, registryStatus, type ImportReason, type ImportReport, type ProjectKeyOverview } from "./project-key-rows";
 import { fetchRegistry, isProjectKey, projectIdOfKey } from "./rcsl-registry";
 import { logEvent, shortMessage } from "./request-log";
 import { decryptSecret, encryptSecret } from "./secrets";
@@ -196,6 +196,10 @@ export async function projectKeyOverview(actor: KeyActor): Promise<ProjectKeyOve
     logEvent("registry_unavailable", { message: shortMessage(error) });
   }
   const registeredAnywhere = registry ? allRegistryFingerprints(registry) : new Set<string>();
+  // Across every project, not only the ones shown: a key can be filed under a project this user does not manage.
+  const everyKey = registry ? await db.select({ projectId: projectKeys.projectId, fingerprint: projectKeys.fingerprint, revokedAt: projectKeys.revokedAt }).from(projectKeys) : [];
+  const live = new Map(everyKey.filter((key) => !key.revokedAt).map((key) => [key.fingerprint, key.projectId]));
+  const revoked = new Set(everyKey.filter((key) => key.revokedAt).map((key) => key.fingerprint));
   return {
     registryAvailable: registry !== null,
     projects: rows.map((row) => {
@@ -203,6 +207,7 @@ export async function projectKeyOverview(actor: KeyActor): Promise<ProjectKeyOve
       return {
         ...row,
         registryKeys: registry ? (registered?.size ?? 0) : null,
+        registryGaps: registry ? registryGaps(registry, row.organizationName, row.name, row.projectId, live, revoked) : null,
         keys: keyRows
           .filter((key) => key.projectId === row.projectId)
           .map((key) => ({
