@@ -8,6 +8,12 @@ import { useI18n } from "@/lib/i18n-client";
 type Project = { id: string; name: string; organizationId: string; organizationName: string };
 type Scope = { organization?: string; project?: string };
 
+const scopePopup = {
+  popupMatchSelectWidth: 480,
+  popupAlign: { overflow: { adjustY: true, shiftX: true } },
+  classNames: { popup: { root: "header-scope-dropdown" } },
+};
+
 function uniqueOptions(options: { value: string; label: string }[]) {
   const counts = new Map<string, number>();
   for (const option of options) counts.set(option.label, (counts.get(option.label) ?? 0) + 1);
@@ -64,6 +70,7 @@ function ScopeSelects({ projects, userEmail }: { projects: Project[]; userEmail:
   return (
     <div className="header-scope" aria-label={t("專案篩選")}>
       <Select
+        {...scopePopup}
         aria-label={t("組織")}
         placeholder={t("所有組織")}
         allowClear
@@ -73,6 +80,7 @@ function ScopeSelects({ projects, userEmail }: { projects: Project[]; userEmail:
         onChange={(value) => updateScope(value, undefined)}
       />
       <Select
+        {...scopePopup}
         aria-label={t("專案")}
         placeholder={organization ? t("所有專案") : t("請先選擇組織")}
         disabled={!organization}

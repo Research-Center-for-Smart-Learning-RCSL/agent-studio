@@ -56,7 +56,10 @@ a {
   max-width: 520px;
 }
 
-.header-scope .ant-select { min-width: 0; flex: 1 1 0; }
+.header-scope .ant-select {
+  flex: 1 1 max-content;
+  min-width: min(6rem, 40%);
+}
 .header-scope .ant-select-selector { border-color: var(--studio-border) !important; }
 
 .studio-brand {
@@ -749,7 +752,6 @@ a {
 @media (max-width: 640px) {
   .studio-header-inner { flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 10px; }
   .header-scope { order: 3; flex: 1 0 100%; max-width: none; }
-  .header-scope .ant-select { flex-basis: 50%; }
   .studio-account { margin-inline-start: 0; }
   .studio-account { flex-wrap: wrap; justify-content: flex-end; }
   .studio-main .ant-form-inline { display: flex; flex-direction: column; align-items: stretch; }
@@ -857,6 +859,8 @@ a {
 @media (max-width: 640px) { .available-tool-row { align-items: flex-start; } }
 
 .admin-scope-dropdown { max-width: calc(100vw - 32px); }
+.header-scope-dropdown { max-width: calc(100vw - 16px); }
+.ant-select-dropdown.header-scope-dropdown .ant-select-item-option-content,
 .ant-select-dropdown.admin-scope-dropdown .ant-select-item-option .ant-select-item-option-content {
   white-space: normal;
   overflow-wrap: anywhere;
