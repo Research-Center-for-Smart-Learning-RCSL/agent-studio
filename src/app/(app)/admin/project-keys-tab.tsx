@@ -8,6 +8,7 @@ import type { ImportReport, KeyView, ProjectKeyOverview, ProjectKeysView, Regist
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { addProjectKeyAction, importRegistryKeysAction, revokeProjectKeyAction, verifyProjectKeyAction, type ActionResult } from "../../actions";
 import styles from "./admin-panel.module.css";
+import { RegistryPreviewCard } from "./registry-preview-card";
 
 type Act = <T>(promise: Promise<ActionResult<T>>, ok?: string) => Promise<ActionResult<T>>;
 
@@ -260,6 +261,7 @@ export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props)
           }
         />
       )}
+      {isAdmin && <RegistryPreviewCard />}
       {isAdmin && report && report.teams.length > 0 && (
         <Card size="small" title={t("納入 Studio 還沒有的團隊")} className={styles.card}>
           <Typography.Paragraph type="secondary" className={styles.formHint}>
