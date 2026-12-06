@@ -13,6 +13,8 @@ export type CurrentUser = {
   email: string;
   name: string | null;
   isAdmin: boolean;
+  /** Added to at least one organization or project, as opposed to an account nobody has given access to. */
+  isMember: boolean;
   /** Organizations this user manages: their members and credentials, and an editor's rights in every project. */
   managedOrgIds: Set<string>;
   /** Effective role per project id; admins are not listed and may do anything. */
@@ -55,7 +57,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   for (const membership of rows.filter((r) => r.projectId)) {
     projectRoles.set(membership.projectId!, higher(projectRoles.get(membership.projectId!), membership.role));
   }
-  return { email, name: user.name, isAdmin: user.isAdmin, managedOrgIds: managedOrganizations(rows), projectRoles };
+  return { email, name: user.name, isAdmin: user.isAdmin, isMember: rows.length > 0, managedOrgIds: managedOrganizations(rows), projectRoles };
 });
 
 export async function requireUser(): Promise<CurrentUser> {

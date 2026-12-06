@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { canOpenRuntimes } from "@/lib/access";
 import { getTranslator } from "@/lib/i18n-server";
 import { requireUser } from "@/lib/authz";
 import { runtimes } from "@/lib/runtimes";
@@ -5,7 +7,8 @@ import { DirectoryRobot } from "../directory-robot";
 import styles from "./runtimes.module.css";
 
 export default async function RuntimesPage() {
-  await requireUser();
+  const user = await requireUser();
+  if (!canOpenRuntimes(user)) notFound();
   const t = await getTranslator();
   const text = {
     web: { tag: t("網頁"), body: t("在瀏覽器直接執行 Agent。來源選擇「Studio」，就能使用在這裡建立的 Agent。"), action: t("開啟網站") },

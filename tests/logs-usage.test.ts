@@ -31,6 +31,7 @@ const user = (over: Partial<CurrentUser> = {}): CurrentUser => ({
   email: `user${++counter}@example.test`,
   name: null,
   isAdmin: false,
+  isMember: true,
   managedOrgIds: new Set(),
   projectRoles: new Map([["p1", "viewer"], ["p2", "viewer"]]),
   ...over,
