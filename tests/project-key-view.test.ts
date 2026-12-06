@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KeyView, ProjectKeysView, RegistryStatus } from "../src/lib/project-key-rows";
-import { PAGE_SIZE, clampPage, pageOf, registryDiffers, startsOrganization, startsProject, tally, visibleRows } from "../src/lib/project-key-view";
+import { PAGE_SIZE, clampPage, effectiveFilter, inOrganization, keysView, organizationsOf, pageOf, registryDiffers, startsOrganization, startsProject, tally, visibleRows } from "../src/lib/project-key-view";
 
 let nextKey = 1;
 const key = (registry: RegistryStatus | null = "same"): KeyView => ({
@@ -121,5 +121,106 @@ describe("paging", () => {
     expect(pageOf(rows, 0)).toEqual(pageOf(rows, 1));
     expect(clampPage(0, 4)).toBe(1);
     expect(pageOf([], 4)).toEqual([]);
+  });
+});
+
+describe("choosing an organization", () => {
+  const projects = [
+    project("Lab B", "b1", [key()]),
+    project("Lab A", "a2"),
+    project("Lab A", "a10", [key("different")]),
+    project("Lab A", "a1", [key()]),
+    project("Lab C", "c1"),
+  ];
+
+  it("lists each organization once, in the table's order, with its number of projects", () => {
+    expect(organizationsOf(projects)).toEqual([
+      { id: "org-Lab A", name: "Lab A", projects: 3 },
+      { id: "org-Lab B", name: "Lab B", projects: 1 },
+      { id: "org-Lab C", name: "Lab C", projects: 1 },
+    ]);
+    expect(organizationsOf([])).toEqual([]);
+  });
+
+  it("keeps two organizations that share a name apart", () => {
+    const same = [project("Lab", "x", [], { organizationId: "org-2" }), project("Lab", "y", [], { organizationId: "org-1" }), project("Lab", "z", [], { organizationId: "org-2" })];
+    expect(organizationsOf(same)).toEqual([
+      { id: "org-1", name: "Lab", projects: 1 },
+      { id: "org-2", name: "Lab", projects: 2 },
+    ]);
+  });
+
+  it("keeps the projects of the chosen organization, or all of them when none is chosen", () => {
+    expect(inOrganization(projects, "org-Lab A").map((p) => p.name)).toEqual(["a2", "a10", "a1"]);
+    expect(inOrganization(projects, null)).toBe(projects);
+    expect(inOrganization(projects, "org-gone")).toEqual([]);
+  });
+
+  it("narrows what the filters and the search see, and what the counts add up", () => {
+    const lab = inOrganization(projects, "org-Lab A");
+    expect(tally(lab)).toEqual({ all: 3, noKey: 1, registry: 1 });
+    expect(tally(projects)).toEqual({ all: 5, noKey: 2, registry: 1 });
+    expect(visibleRows(lab, "no_key", "").map((row) => row.project.name)).toEqual(["a2"]);
+    expect(visibleRows(lab, "all", "a1").map((row) => row.project.name)).toEqual(["a1", "a10"]);
+    expect(visibleRows(lab, "all", "lab b")).toEqual([]);
+  });
+});
+
+describe("the filter in force", () => {
+  it("keeps the filters that always apply", () => {
+    expect(effectiveFilter("all", 0, false)).toBe("all");
+    expect(effectiveFilter("no_key", 0, false)).toBe("no_key");
+  });
+
+  it("drops the registry filter when the registry is out of reach or differs on nothing, and keeps it otherwise", () => {
+    expect(effectiveFilter("registry", 3, true)).toBe("registry");
+    expect(effectiveFilter("registry", 0, true)).toBe("all");
+    expect(effectiveFilter("registry", 3, false)).toBe("all");
+  });
+});
+
+describe("what the tab shows", () => {
+  const projects = [
+    project("Lab A", "a1", [key("same")]),
+    project("Lab A", "a2"),
+    project("Lab A", "a3", [key("different")]),
+    project("Lab B", "b1"),
+    project("Lab B", "b2", [key("missing")]),
+  ];
+  const none = { filter: "all" as const, search: "", organizationId: null };
+
+  it("shows every project, and every organization to choose from, until one is chosen", () => {
+    const view = keysView(projects, none, true);
+    expect(view.rows.map((row) => row.project.name)).toEqual(["a1", "a2", "a3", "b1", "b2"]);
+    expect(view.choices.map((choice) => choice.name)).toEqual(["Lab A", "Lab B"]);
+    expect(view.counts).toEqual({ all: 5, noKey: 2, registry: 2 });
+    expect(view.organizationId).toBeNull();
+  });
+
+  it("narrows the table and the counts together to the chosen organization", () => {
+    const view = keysView(projects, { ...none, organizationId: "org-Lab B" }, true);
+    expect(view.rows.map((row) => row.project.name)).toEqual(["b1", "b2"]);
+    expect(view.counts).toEqual({ all: 2, noKey: 1, registry: 1 });
+    expect(view.choices).toHaveLength(2);
+    expect(view.organizationId).toBe("org-Lab B");
+  });
+
+  it("applies the filter and the search inside the chosen organization", () => {
+    expect(keysView(projects, { filter: "no_key", search: "", organizationId: "org-Lab A" }, true).rows.map((row) => row.project.name)).toEqual(["a2"]);
+    expect(keysView(projects, { filter: "all", search: "b1", organizationId: "org-Lab A" }, true).rows).toEqual([]);
+  });
+
+  it("stops narrowing by an organization that is no longer among the projects", () => {
+    const view = keysView(projects, { ...none, organizationId: "org-gone" }, true);
+    expect(view.organizationId).toBeNull();
+    expect(view.rows).toHaveLength(5);
+  });
+
+  it("drops the registry filter when the chosen organization has nothing the registry differs on", () => {
+    expect(keysView(projects, { ...none, filter: "registry" }, true).rows.map((row) => row.project.name)).toEqual(["a3", "b2"]);
+    const onlyClean = [project("Lab A", "a1", [key("same")]), project("Lab B", "b1", [key("missing")])];
+    const view = keysView(onlyClean, { filter: "registry", search: "", organizationId: "org-Lab A" }, true);
+    expect(view.filter).toBe("all");
+    expect(view.rows.map((row) => row.project.name)).toEqual(["a1"]);
   });
 });
