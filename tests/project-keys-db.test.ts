@@ -335,7 +335,22 @@ describe.skipIf(!url)("project keys held by Studio", () => {
       const byName = Object.fromEntries((await lib.projectKeyOverview(admin)).projects.map((p) => [p.name, p]));
       expect(byName["A One"].keys[0].registry).toBe("same");
       expect(byName["B One"].keys[0].registry).toBe("different");
-      expect(byName["A Two"]).toMatchObject({ keys: [], registryKeys: 1 });
+      expect(byName["A Two"]).toMatchObject({ keys: [], registryKeys: 1, registryGaps: { notProjectKey: 0, revoked: 0, elsewhere: 0, notHeld: 1 } });
+    });
+
+    it("says why the registry lists a key for a project Studio holds none for, whichever projects the viewer manages", async () => {
+      await add(KEY_A2, "proj_a2");
+      const [, , third] = await keyRows();
+      await lib.revokeProjectKey(Number(third.id), admin);
+      registry = [{ name: "Lab A", project: [{ name: "A Two", api_key: stored(KEY_A2) }, { name: "A Two", api_key: stored(KEY_B1) }, { name: "A Two", api_key: stored(KEY_USER) }, { name: "A Two", api_key: stored(KEY_TWO) }] }];
+      for (const viewer of [admin, managerA]) {
+        const overview = await lib.projectKeyOverview(viewer);
+        const aTwo = overview.projects.find((p) => p.name === "A Two");
+        // KEY_B1 is held under a project of Lab B, which a manager of Lab A cannot see; it is still a key filed elsewhere.
+        expect(aTwo).toMatchObject({ keys: [], registryKeys: 4, registryGaps: { notProjectKey: 1, revoked: 1, elsewhere: 1, notHeld: 1 } });
+        expect(overview.projects.find((p) => p.name === "A One")?.registryGaps).toEqual({ notProjectKey: 0, revoked: 0, elsewhere: 0, notHeld: 0 });
+        expectNoKey(JSON.stringify(overview));
+      }
     });
 
     it("recognises a key the registry lists under other names than Studio uses", async () => {
@@ -369,6 +384,7 @@ describe.skipIf(!url)("project keys held by Studio", () => {
       expect(overview.registryAvailable).toBe(false);
       expect(overview.projects.flatMap((p) => p.keys).map((k) => k.registry)).toEqual([null, null]);
       expect(overview.projects.map((p) => p.registryKeys)).toEqual([null, null, null]);
+      expect(overview.projects.map((p) => p.registryGaps)).toEqual([null, null, null]);
     });
 
     it("does not show a revoked key", async () => {

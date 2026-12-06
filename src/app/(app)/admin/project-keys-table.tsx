@@ -72,14 +72,32 @@ export function ProjectKeysTable({ rows, page, onPage, loading, phone, busy, onA
   // The table gets only the rows of this page, so the first row of a page always names its organization and project.
   const shown = pageOf(rows, page);
 
+  // Why the registry lists a key for a project Studio holds none for, one line per reason that applies.
+  const gapNotes = (row: Row) => {
+    const gaps = row.project.registryGaps;
+    if (!gaps) return [];
+    return [
+      { n: gaps.notProjectKey, text: t("登錄表有 {0} 把非專案金鑰", [gaps.notProjectKey]), why: t("OpenAI 無法從這種金鑰判斷它屬於哪個專案，所以 Studio 不存它；平板仍讀得到登錄表的這把。") },
+      { n: gaps.notHeld, text: t("登錄表有 {0} 把，Studio 尚未存入", [gaps.notHeld]), why: t("可能是 OpenAI 已拒絕的舊金鑰，或在上次匯入後才加進登錄表。管理員按「從登錄表匯入」會重新檢查。") },
+      { n: gaps.elsewhere, text: t("登錄表有 {0} 把，Studio 歸在其他專案", [gaps.elsewhere]), why: t("登錄表用的名稱與 OpenAI 回報的專案不同，這把金鑰在 Studio 屬於另一個專案。") },
+      { n: gaps.revoked, text: t("登錄表有 {0} 把，已在 Studio 撤銷", [gaps.revoked]), why: t("匯入不會把撤銷的金鑰帶回來，要回復請重新新增。") },
+    ].filter((note) => note.n > 0);
+  };
+
   const status = (row: Row) =>
     row.key ? (
       <RegistryTag status={row.key.registry} />
     ) : (
-      <Space size={6} wrap>
+      <div>
         <Tag color="orange">{t("尚無金鑰")}</Tag>
-        {!!row.project.registryKeys && <Typography.Text type="secondary">{t("登錄表有 {0} 把", [row.project.registryKeys])}</Typography.Text>}
-      </Space>
+        {gapNotes(row).map((note) => (
+          <div key={note.text}>
+            <Tooltip title={note.why}>
+              <Typography.Text type="secondary">{note.text}</Typography.Text>
+            </Tooltip>
+          </div>
+        ))}
+      </div>
     );
 
   const actions = (row: Row) => {

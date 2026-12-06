@@ -26,6 +26,7 @@ const project = (organizationName: string, name: string, keys: KeyView[] = [], o
   organizationName,
   keys,
   registryKeys: null,
+  registryGaps: null,
   ...over,
 });
 
@@ -48,7 +49,7 @@ const render = (projects: ProjectKeysView[], over: Partial<Parameters<typeof Pro
 const count = (html: string, text: string) => html.split(`>${text}<`).length - 1;
 
 describe("the project keys table on a wide screen", () => {
-  const projects = [project("Org Alpha", "Proj One", [key("same", "1111"), key("different", "2222")]), project("Org Alpha", "Proj Two", [], { registryKeys: 2 }), project("Org Beta", "Proj Three", [key("missing", "3333")])];
+  const projects = [project("Org Alpha", "Proj One", [key("same", "1111"), key("different", "2222")]), project("Org Alpha", "Proj Two", [], { registryKeys: 2, registryGaps: { notProjectKey: 1, revoked: 0, elsewhere: 0, notHeld: 1 } }), project("Org Beta", "Proj Three", [key("missing", "3333")])];
   const html = render(projects);
 
   it("has a column each for organization, project, key, status, last verified and actions", () => {
@@ -68,7 +69,9 @@ describe("the project keys table on a wide screen", () => {
     expect(html).toContain("不同");
     expect(html).toContain("登錄表沒有");
     expect(html).toContain("尚無金鑰");
-    expect(html).toContain("登錄表有 2 把");
+    expect(html).toContain("登錄表有 1 把非專案金鑰");
+    expect(html).toContain("登錄表有 1 把，Studio 尚未存入");
+    expect(html).not.toContain("已在 Studio 撤銷");
   });
 
   it("offers to verify and revoke each key and to add a key only where there is none", () => {
@@ -80,6 +83,19 @@ describe("the project keys table on a wide screen", () => {
   it("shows the day a key was last verified in Taipei time, not the time of day", () => {
     expect(html).toContain("2026/12/06");
     expect(html).not.toContain("2026/12/06 04:00");
+  });
+
+  it("says why the registry lists a key Studio does not hold, one line per reason and none for a reason that does not apply", () => {
+    const gaps = (over: Partial<NonNullable<ProjectKeysView["registryGaps"]>>) => ({ notProjectKey: 0, revoked: 0, elsewhere: 0, notHeld: 0, ...over });
+    const only = (over: Partial<NonNullable<ProjectKeysView["registryGaps"]>>) => render([project("Org", "Proj", [], { registryGaps: gaps(over) })]);
+    expect(only({ notProjectKey: 2 })).toContain("登錄表有 2 把非專案金鑰");
+    expect(only({ notHeld: 3 })).toContain("登錄表有 3 把，Studio 尚未存入");
+    expect(only({ elsewhere: 1 })).toContain("登錄表有 1 把，Studio 歸在其他專案");
+    expect(only({ revoked: 1 })).toContain("登錄表有 1 把，已在 Studio 撤銷");
+    const none = only({});
+    expect(none).toContain("尚無金鑰");
+    expect(none).not.toContain("登錄表有");
+    expect(render([project("Org", "Proj", [], { registryGaps: null })])).not.toContain("登錄表有");
   });
 
   it("says so when no project matches", () => {

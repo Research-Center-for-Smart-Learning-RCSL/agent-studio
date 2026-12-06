@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, planTeams, proposeProjectName, registryFingerprints, registryStatus } from "../src/lib/project-key-rows";
+import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, planTeams, proposeProjectName, registryFingerprints, registryGaps, registryStatus } from "../src/lib/project-key-rows";
 import type { RegistryProject } from "../src/lib/rcsl-registry";
 
 const KEY_A = "sk-proj-aaaaaaaaaaaaaaaa11111";
@@ -156,5 +156,41 @@ describe("planning the teams Studio does not hold", () => {
 
   it("names a project after its project id when its labels are empty", () => {
     expect(planTeams([key("Lab A", "", "proj_blank")], [])[0].projects[0].name).toBe("proj_blank");
+  });
+});
+
+describe("why the registry lists a key Studio does not hold for a project", () => {
+  const USER_KEY = "sk-abcdefghijklmnopqrstuvwx55555";
+  const KEY_C = "sk-proj-cccccccccccccccc33333";
+  const KEY_D = "sk-proj-dddddddddddddddd44444";
+  const registry = [entry("Lab", "One", USER_KEY), entry("Lab", "One", KEY_A), entry("Lab", "One", KEY_B), entry("Lab", "One", KEY_C), entry("Lab", "One", KEY_D), entry("Lab", "Other", KEY_A)];
+  const live = new Map([[fingerprintOf(KEY_B), "proj_other"], [fingerprintOf(KEY_C), "proj_one"]]);
+  const revoked = new Set([fingerprintOf(KEY_A)]);
+
+  it("sorts each key by the first reason that applies, and leaves out a key the project holds", () => {
+    expect(registryGaps(registry, "Lab", "One", "proj_one", live, revoked)).toEqual({ notProjectKey: 1, revoked: 1, elsewhere: 1, notHeld: 1 });
+  });
+
+  it("calls a key held under another project elsewhere, even when it was also revoked once", () => {
+    const both = new Map([[fingerprintOf(KEY_A), "proj_other"]]);
+    expect(registryGaps(registry, "Lab", "One", "proj_one", both, new Set([fingerprintOf(KEY_A)]))).toMatchObject({ elsewhere: 1, revoked: 0 });
+  });
+
+  it("counts a key listed twice once, and matches the names the way the comparison does", () => {
+    const twice = [entry("Lab", "One", KEY_D), entry("lab", "ONE", KEY_D)];
+    expect(registryGaps(twice, "Lab", "One", "proj_one", new Map(), new Set())).toEqual({ notProjectKey: 0, revoked: 0, elsewhere: 0, notHeld: 1 });
+  });
+
+  it("is all zero for a project the registry does not list, and for names that are empty after normalizing", () => {
+    const zero = { notProjectKey: 0, revoked: 0, elsewhere: 0, notHeld: 0 };
+    expect(registryGaps(registry, "Lab", "Absent", "proj_x", live, revoked)).toEqual(zero);
+    expect(registryGaps(registry, "---", "---", "proj_x", live, revoked)).toEqual(zero);
+  });
+
+  it("adds up with the keys a project holds to the number of keys the registry lists for it", () => {
+    const listed = registryFingerprints(registry, "Lab", "One", )?.size ?? 0;
+    const gaps = registryGaps(registry, "Lab", "One", "proj_one", live, revoked);
+    const heldHere = [...live.values()].filter((id) => id === "proj_one").length;
+    expect(gaps.notProjectKey + gaps.revoked + gaps.elsewhere + gaps.notHeld + heldHere).toBe(listed);
   });
 });

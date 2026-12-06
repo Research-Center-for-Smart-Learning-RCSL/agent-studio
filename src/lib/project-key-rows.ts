@@ -12,10 +12,18 @@ export const lastFourOf = (key: string) => key.slice(-4);
 
 export type RegistryStatus = "same" | "different" | "missing";
 
+/**
+ * Why a key the registry lists under a project's names is not one of that project's keys in Studio: it is not a project
+ * key, which OpenAI cannot tie to a project, so Studio never stores it; it was revoked in Studio; Studio holds it under
+ * another project, because the registry's names differ from the project OpenAI reports; or it is a project key Studio
+ * has not stored, because OpenAI refused it or it reached the registry after the last import.
+ */
+export type RegistryGaps = { notProjectKey: number; revoked: number; elsewhere: number; notHeld: number };
+
 // What the admin page reads from /api/admin/project-keys and from the import. Kept here, not in project-keys.ts,
 // so the browser can import the types without touching the server-only module.
 export type KeyView = { id: number; lastFour: string; fingerprint: string; createdBy: string; createdAt: string; verifiedAt: string | null; registry: RegistryStatus | null };
-export type ProjectKeysView = { projectId: string; name: string; organizationId: string; organizationName: string; keys: KeyView[]; registryKeys: number | null };
+export type ProjectKeysView = { projectId: string; name: string; organizationId: string; organizationName: string; keys: KeyView[]; registryKeys: number | null; registryGaps: RegistryGaps | null };
 export type ProjectKeyOverview = { projects: ProjectKeysView[]; registryAvailable: boolean };
 export type ImportReason = "not_project_key" | "unknown_project" | "refused" | "organization_mismatch" | "conflict";
 /** A registry team Studio does not hold yet: the project Studio would create for each of its keys, and the organization it may join. */
@@ -41,6 +49,38 @@ export function registryFingerprints(registry: RegistryProject[], organization: 
   if (!organizationKey || !projectKey) return null;
   const found = registry.filter((entry) => nameKey(entry.organization) === organizationKey && nameKey(entry.project) === projectKey);
   return found.length ? new Set(found.map((entry) => fingerprintOf(entry.apiKey))) : null;
+}
+
+/**
+ * The registry's keys for the project that carries these names which Studio does not hold for that project, by reason.
+ * `live` maps the fingerprint of every key Studio holds to its project; `revoked` holds the fingerprints it dropped.
+ */
+export function registryGaps(
+  registry: RegistryProject[],
+  organization: string,
+  project: string,
+  projectId: string,
+  live: ReadonlyMap<string, string>,
+  revoked: ReadonlySet<string>,
+): RegistryGaps {
+  const gaps: RegistryGaps = { notProjectKey: 0, revoked: 0, elsewhere: 0, notHeld: 0 };
+  const organizationKey = nameKey(organization);
+  const projectKey = nameKey(project);
+  if (!organizationKey || !projectKey) return gaps;
+  const counted = new Set<string>();
+  for (const entry of registry) {
+    if (nameKey(entry.organization) !== organizationKey || nameKey(entry.project) !== projectKey) continue;
+    const fingerprint = fingerprintOf(entry.apiKey);
+    if (counted.has(fingerprint)) continue;
+    counted.add(fingerprint);
+    const holder = live.get(fingerprint);
+    if (holder === projectId) continue;
+    if (holder !== undefined) gaps.elsewhere++;
+    else if (revoked.has(fingerprint)) gaps.revoked++;
+    else if (!isProjectKey(entry.apiKey)) gaps.notProjectKey++;
+    else gaps.notHeld++;
+  }
+  return gaps;
 }
 
 export const allRegistryFingerprints = (registry: RegistryProject[]): Set<string> => new Set(registry.map((entry) => fingerprintOf(entry.apiKey)));

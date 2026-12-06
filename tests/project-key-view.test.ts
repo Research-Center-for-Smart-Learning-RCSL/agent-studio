@@ -19,6 +19,7 @@ const project = (organizationName: string, name: string, keys: KeyView[] = [], o
   organizationName,
   keys,
   registryKeys: null,
+  registryGaps: null,
   ...over,
 });
 const labels = (projects: ProjectKeysView[], filter: Parameters<typeof visibleRows>[1] = "all", search = "") =>
