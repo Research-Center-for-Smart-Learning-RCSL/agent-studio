@@ -81,7 +81,29 @@
   margin-block: 10px 0;
 }
 
+/* The project keys tab: the add button first, then the filter and the search, which wrap rather than squeeze. */
+.keysToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.page .keysToolbar .keysSearch { flex: 1 1 14rem; max-width: 320px; }
+.page .keysToolbar .keysAdd { order: 3; margin-inline-start: auto; }
+
+/* Rows of one organization read as a group: the name is written once, and a rule marks where the next group starts. */
+.page :global(.ant-table-tbody) > tr.organizationStart:not(:first-child) > td { border-top: 2px solid var(--studio-border); }
+
+.keyDetails { color: var(--studio-ink); }
+.keyOrganization:global(.ant-typography) { display: block; font-size: 12px; }
+.keyBadges { margin-block-start: 4px; }
+.keyBadges :global(.ant-tag) { margin-inline-end: 0; white-space: nowrap; }
+.keyPages { margin-block-start: 10px; }
+
 @media (max-width: 640px) {
+  .page .keysToolbar .keysAdd { order: -1; flex: 1 1 100%; margin-inline-start: 0; }
+  .page .keysToolbar .keysSearch { max-width: none; }
   /* The title takes a row and the tabs the next one, instead of squeezing every label into a narrow column. */
   .page :global(.ant-tabs-nav) { flex-wrap: wrap; }
   .page :global(.ant-tabs-nav-wrap) { order: 3; flex: 1 1 100%; }

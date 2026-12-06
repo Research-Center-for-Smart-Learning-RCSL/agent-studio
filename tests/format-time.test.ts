@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTaipei } from "../src/lib/format-time";
+import { formatTaipei, formatTaipeiDate } from "../src/lib/format-time";
 
 describe("formatTaipei", () => {
   it("shows Taipei wall-clock time with plain spaces", () => {
@@ -17,5 +17,17 @@ describe("formatTaipei", () => {
 
   it("never contains characters other than digits, separators and a plain space", () => {
     expect(formatTaipei(Date.UTC(2026, 0, 1), "zh-Hant")).toMatch(/^[0-9/:]+ [0-9/:]+$/);
+  });
+});
+
+describe("formatTaipeiDate", () => {
+  it("shows the Taipei day, which is the next day for late evening in UTC", () => {
+    expect(formatTaipeiDate("2026-12-06T07:26:47Z", "zh-Hant")).toBe("2026/12/06");
+    expect(formatTaipeiDate("2026-12-06T17:30:00Z", "zh-Hant")).toBe("2026/12/07");
+    expect(formatTaipeiDate("2026-12-31T16:05:09Z", "en")).toBe("2027-01-01");
+  });
+
+  it("is empty for an invalid date", () => {
+    expect(formatTaipeiDate("not a date", "en")).toBe("");
   });
 });

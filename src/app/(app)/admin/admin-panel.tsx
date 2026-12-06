@@ -71,7 +71,7 @@ export function AdminPanel(props: Props) {
         items={[
           { key: "members", label: t("成員與權限"), children: <Members {...props} /> },
           { key: "secrets", label: t("憑證"), children: <Secrets {...props} /> },
-          { key: "keys", label: t("金鑰"), children: <ProjectKeys {...props} /> },
+          { key: "keys", label: t("專案金鑰"), children: <ProjectKeys {...props} /> },
           // Named differently from the "系統公告" page in the header, which is where announcements are read.
           ...(props.isAdmin ? [{ key: "announcements", label: t("公告管理"), children: <Announcements {...props} /> }] : []),
           { key: "records", label: t("紀錄"), children: <Records {...props} /> },

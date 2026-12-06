@@ -1,6 +1,6 @@
 # Project API key management
 
-Status: Phase 1 was implemented and deployed on 2026-12-05 (migration `0010_project_keys.sql` and the Keys tab of the admin page), the registry's keys were imported the same day, and bringing the registry's remaining teams into Studio was deployed later that day. Studio answering for the registry's `GET /openai` and `GET /openai/summary` (Phase 3 below) is implemented and tested but not deployed, and the proxy that serves `api.rcsl.online` has not been changed. Phase 2 remains a proposal.
+Status: Phase 1 was implemented and deployed on 2026-12-05 (migration `0010_project_keys.sql` and the project keys tab of the admin page), the registry's keys were imported the same day, and bringing the registry's remaining teams into Studio was deployed later that day. Studio answering for the registry's `GET /openai` and `GET /openai/summary` (Phase 3 below) is implemented and tested but not deployed, and the proxy that serves `api.rcsl.online` has not been changed. Phase 2 remains a proposal.
 
 ## Summary
 
