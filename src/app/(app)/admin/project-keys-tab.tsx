@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, App, Button, Collapse, Input, Segmented } from "antd";
+import { Alert, App, Collapse } from "antd";
 import { useI18n } from "@/lib/i18n-client";
 import type { ProjectKeyOverview } from "@/lib/project-key-rows";
-import { tally, visibleRows, type KeyFilter } from "@/lib/project-key-view";
+import { keysView, type KeyFilter } from "@/lib/project-key-view";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { revokeProjectKeyAction, verifyProjectKeyAction, type ActionResult } from "../../actions";
 import { AddKeyModal } from "./add-key-modal";
 import styles from "./admin-panel.module.css";
 import { ProjectKeysTable } from "./project-keys-table";
+import { ProjectKeysToolbar } from "./project-keys-toolbar";
 import { RegistryMigration } from "./registry-migration";
 
 export type Act = <T>(promise: Promise<ActionResult<T>>, ok?: string) => Promise<ActionResult<T>>;
@@ -30,6 +31,7 @@ export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props)
   const [reload, setReload] = useState(0);
   const [filter, setFilter] = useState<KeyFilter>("all");
   const [search, setSearch] = useState("");
+  const [chosenOrganization, setChosenOrganization] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
   // Set while the dialog for a new key is open; a project id when it was opened from that project's own row.
@@ -79,51 +81,37 @@ export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props)
     }
   };
 
-  const counts = overview ? tally(overview.projects) : null;
-  // The registry filter exists only while the registry can be compared with and there is something it differs on.
-  const options: { value: KeyFilter; label: string }[] = counts
-    ? [
-        { value: "all", label: `${t("全部")} ${counts.all}` },
-        { value: "no_key", label: `${t("尚無金鑰")} ${counts.noKey}` },
-        ...(overview?.registryAvailable && counts.registry > 0 ? [{ value: "registry" as const, label: `${t("與登錄表不一致")} ${counts.registry}` }] : []),
-      ]
-    : [];
-  const active: KeyFilter = options.some((option) => option.value === filter) ? filter : "all";
-  const rows = overview ? visibleRows(overview.projects, active, search) : [];
+  const view = overview ? keysView(overview.projects, { filter, search, organizationId: chosenOrganization }, overview.registryAvailable) : null;
 
   return (
     <div className={styles.stack}>
-      <div className={styles.keysToolbar}>
-        <Button type="primary" size={phone ? "large" : "middle"} className={styles.keysAdd} onClick={() => setAdding({})}>
-          + {t("新增金鑰")}
-        </Button>
-        {counts && (
-          <Segmented<KeyFilter>
-            value={active}
-            onChange={(value) => {
-              setFilter(value);
-              setPage(1);
-            }}
-            options={options}
-          />
-        )}
-        <Input
-          allowClear
-          className={styles.keysSearch}
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-          placeholder={t("搜尋專案")}
-          aria-label={t("搜尋專案")}
-        />
-      </div>
+      <ProjectKeysToolbar
+        phone={phone}
+        counts={view?.counts ?? null}
+        registryAvailable={overview?.registryAvailable ?? false}
+        filter={view?.filter ?? filter}
+        onFilter={(value) => {
+          setFilter(value);
+          setPage(1);
+        }}
+        organizations={view?.choices ?? []}
+        organizationId={view?.organizationId ?? null}
+        onOrganization={(id) => {
+          setChosenOrganization(id);
+          setPage(1);
+        }}
+        search={search}
+        onSearch={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
+        onAdd={() => setAdding({})}
+      />
       {failed && <Alert type="error" showIcon title={t("無法載入金鑰清單")} />}
       {overview && !overview.registryAvailable && <Alert type="warning" showIcon title={t("無法讀取 RCSL 登錄表，暫時不顯示與登錄表的比對。")} />}
       {isAdmin && <Collapse size="small" items={[{ key: "registry", label: t("RCSL 登錄表工具"), children: <RegistryMigration act={act} onChanged={() => setReload((n) => n + 1)} /> }]} />}
       <ProjectKeysTable
-        rows={rows}
+        rows={view?.rows ?? []}
         page={page}
         onPage={setPage}
         loading={overview === null && !failed}
