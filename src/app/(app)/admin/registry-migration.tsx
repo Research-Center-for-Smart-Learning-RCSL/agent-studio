@@ -64,7 +64,7 @@ export function RegistryMigration({ act, onChanged }: { act: Act; onChanged: () 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <Typography.Paragraph type="secondary" className={styles.formHint}>
-        {t("平板與機器人在更新前仍讀取 RCSL 登錄表，所以新增的金鑰也要登錄在 RCSL，「狀態」欄會顯示兩邊是否一致。")}
+        {t("平板向 Studio 讀取金鑰，新增的金鑰不必再登錄在 RCSL。「狀態」欄顯示 RCSL 登錄表是否登記了同一把金鑰，只供對照。")}
       </Typography.Paragraph>
       <div>
         <Popconfirm

@@ -14,13 +14,13 @@ function RegistryTag({ status }: { status: RegistryStatus | null }) {
   if (status === "same") return <Tag color="green">{t("一致")}</Tag>;
   if (status === "different") {
     return (
-      <Tooltip title={t("登錄表登記的是另一把金鑰。平板與機器人仍讀取登錄表，請在登錄表更新。")}>
+      <Tooltip title={t("登錄表登記的是另一把金鑰。平板向 Studio 讀取，拿到的是 Studio 的金鑰，登錄表不需要更新。")}>
         <Tag color="orange">{t("不同")}</Tag>
       </Tooltip>
     );
   }
   return (
-    <Tooltip title={t("登錄表沒有這個專案，平板與機器人讀不到這把金鑰。")}>
+    <Tooltip title={t("登錄表沒有這個專案。平板向 Studio 讀取，仍會拿到這把金鑰。")}>
       <Tag>{t("登錄表沒有")}</Tag>
     </Tooltip>
   );
@@ -77,7 +77,7 @@ export function ProjectKeysTable({ rows, page, onPage, loading, phone, busy, onA
     const gaps = row.project.registryGaps;
     if (!gaps) return [];
     return [
-      { n: gaps.notProjectKey, text: t("登錄表有 {0} 把非專案金鑰", [gaps.notProjectKey]), why: t("OpenAI 無法從這種金鑰判斷它屬於哪個專案，所以 Studio 不存它；平板仍讀得到登錄表的這把。") },
+      { n: gaps.notProjectKey, text: t("登錄表有 {0} 把非專案金鑰", [gaps.notProjectKey]), why: t("OpenAI 無法從這種金鑰判斷它屬於哪個專案，所以 Studio 不存它；平板仍會拿到登錄表上的這把。") },
       { n: gaps.notHeld, text: t("登錄表有 {0} 把，Studio 尚未存入", [gaps.notHeld]), why: t("可能是 OpenAI 已拒絕的舊金鑰，或在上次匯入後才加進登錄表。管理員按「從登錄表匯入」會重新檢查。") },
       { n: gaps.elsewhere, text: t("登錄表有 {0} 把，Studio 歸在其他專案", [gaps.elsewhere]), why: t("登錄表用的名稱與 OpenAI 回報的專案不同，這把金鑰在 Studio 屬於另一個專案。") },
       { n: gaps.revoked, text: t("登錄表有 {0} 把，已在 Studio 撤銷", [gaps.revoked]), why: t("匯入不會把撤銷的金鑰帶回來，要回復請重新新增。") },
