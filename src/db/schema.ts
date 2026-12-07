@@ -194,13 +194,21 @@ export const projectKeys = pgTable(
  * Registry keys Studio does not hold, as the admin page has met them (docs/api-key-management.md, drift detection).
  * The fingerprint identifies the key without keeping it; `firstSeenAt` is when an administrator's page first read it,
  * and a key an administrator has acknowledged stops counting as something to deal with.
+ * A page never asks OpenAI about a key, so what is known about one comes from the last import, in `checkResult`.
  */
-export const registryFindings = pgTable("registry_findings", {
-  fingerprint: text("fingerprint").primaryKey(),
-  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
-  acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
-  acknowledgedBy: text("acknowledged_by"),
-});
+export const registryFindings = pgTable(
+  "registry_findings",
+  {
+    fingerprint: text("fingerprint").primaryKey(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
+    acknowledgedBy: text("acknowledged_by"),
+    /** What OpenAI said when an import last asked about the key: not confirmed, or confirmed for a project Studio does not hold. Null until asked. */
+    checkResult: text("check_result"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+  },
+  (t) => [check("registry_findings_check_result", sql`${t.checkResult} is null or ${t.checkResult} in ('refused', 'unknown_project')`)],
+);
 
 export const auditEvents = pgTable(
   "audit_events",

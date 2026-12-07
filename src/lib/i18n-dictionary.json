@@ -929,10 +929,6 @@
     "無法向 OpenAI 驗證這把金鑰與組織 ID，請確認金鑰有效、組織 ID 正確且網路正常": "Could not verify the key and the organization ID with OpenAI. Check that the key is valid, the organization ID is correct and the network is up",
     "OpenAI 無法從這種金鑰判斷它屬於哪個專案，所以 Studio 無法存入。換成專案金鑰後才能納入。": "OpenAI cannot tell which project this kind of key belongs to, so Studio cannot store it. It can be brought in once a project key replaces it.",
     "非專案金鑰": "Not a project key",
-    "Studio 沒有同名的組織。先在「RCSL 登錄表工具」匯入，再為這個團隊填組織 ID。": "Studio has no organization with this name. Run the import in RCSL registry tools, then enter an organization ID for this team.",
-    "Studio 沒有這個組織": "Organization not in Studio",
-    "Studio 有同名的組織，按「從登錄表匯入」會向 OpenAI 驗證並存入。": "Studio has an organization with this name. Import from registry checks the key with OpenAI and stores it.",
-    "可匯入": "Can be imported",
     "組織 / 專案": "Organization / Project",
     "標示者": "Marked by",
     "Studio 首次發現": "First seen by Studio",
@@ -949,7 +945,13 @@
     "已知的 {0} 筆": "Known: {0}",
     "新增金鑰並建立組織": "Add a key and create the organization",
     "新增金鑰並建立專案": "Add a key and create the project",
-    "專案或組織還不存在時，選「建立新專案」或「建立新組織」，會連同這把金鑰一起建立。": "When the project or organization does not exist yet, choose Create a new project or Create new organization, and it is created together with this key."
+    "專案或組織還不存在時，選「建立新專案」或「建立新組織」，會連同這把金鑰一起建立。": "When the project or organization does not exist yet, choose Create a new project or Create new organization, and it is created together with this key.",
+    "上次匯入時 OpenAI 沒有確認這把金鑰，多半是金鑰已被刪除或停用，也可能是當時連不上 OpenAI。再按一次「從登錄表匯入」會重新驗證。": "At the last import OpenAI did not confirm this key. Most often it was deleted or disabled, but OpenAI may also have been unreachable then. Pressing Import from registry again checks it again.",
+    "OpenAI 未確認": "Not confirmed by OpenAI",
+    "金鑰有效，但它所屬的專案還不在 Studio。匯入後，在「納入 Studio 還沒有的團隊」填組織 ID 即可納入。": "The key is valid, but its project is not in Studio yet. After the import, enter the organization ID under Bring in teams Studio does not have yet.",
+    "專案不在 Studio": "Project not in Studio",
+    "還沒向 OpenAI 驗證過。按「從登錄表匯入」會逐一驗證：有效的存入 Studio，專案不在 Studio 的列在下方等你填組織 ID，無效的會記在這裡。": "Not checked with OpenAI yet. Import from registry checks each key: valid ones are stored in Studio, ones whose project is not in Studio are listed below for you to enter an organization ID, and invalid ones are noted here.",
+    "尚未驗證": "Not checked yet"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -1881,10 +1883,6 @@
     "無法向 OpenAI 驗證這把金鑰與組織 ID，請確認金鑰有效、組織 ID 正確且網路正常": "Nie udało się zweryfikować klucza i identyfikatora organizacji w OpenAI. Sprawdź, czy klucz jest ważny, identyfikator organizacji poprawny i sieć działa",
     "OpenAI 無法從這種金鑰判斷它屬於哪個專案，所以 Studio 無法存入。換成專案金鑰後才能納入。": "OpenAI nie potrafi ustalić, do którego projektu należy taki klucz, więc Studio nie może go zapisać. Można go objąć, gdy zastąpi go klucz projektu.",
     "非專案金鑰": "Nie klucz projektu",
-    "Studio 沒有同名的組織。先在「RCSL 登錄表工具」匯入，再為這個團隊填組織 ID。": "Studio nie ma organizacji o tej nazwie. Uruchom import w narzędziach rejestru RCSL, a potem wpisz identyfikator organizacji tego zespołu.",
-    "Studio 沒有這個組織": "Organizacji nie ma w Studio",
-    "Studio 有同名的組織，按「從登錄表匯入」會向 OpenAI 驗證並存入。": "Studio ma organizację o tej nazwie. Importuj z rejestru sprawdza klucz w OpenAI i zapisuje go.",
-    "可匯入": "Można zaimportować",
     "組織 / 專案": "Organizacja / Projekt",
     "標示者": "Oznaczone przez",
     "Studio 首次發現": "Po raz pierwszy zauważone przez Studio",
@@ -1901,6 +1899,12 @@
     "已知的 {0} 筆": "Znane: {0}",
     "新增金鑰並建立組織": "Dodaj klucz i utwórz organizację",
     "新增金鑰並建立專案": "Dodaj klucz i utwórz projekt",
-    "專案或組織還不存在時，選「建立新專案」或「建立新組織」，會連同這把金鑰一起建立。": "Gdy projekt lub organizacja jeszcze nie istnieje, wybierz Utwórz nowy projekt lub Utwórz nową organizację, a zostaną utworzone razem z tym kluczem."
+    "專案或組織還不存在時，選「建立新專案」或「建立新組織」，會連同這把金鑰一起建立。": "Gdy projekt lub organizacja jeszcze nie istnieje, wybierz Utwórz nowy projekt lub Utwórz nową organizację, a zostaną utworzone razem z tym kluczem.",
+    "上次匯入時 OpenAI 沒有確認這把金鑰，多半是金鑰已被刪除或停用，也可能是當時連不上 OpenAI。再按一次「從登錄表匯入」會重新驗證。": "Podczas ostatniego importu OpenAI nie potwierdziło tego klucza. Zwykle został usunięty lub wyłączony, ale OpenAI mogło też być wtedy nieosiągalne. Ponowne użycie Importuj z rejestru sprawdzi go jeszcze raz.",
+    "OpenAI 未確認": "Niepotwierdzony przez OpenAI",
+    "金鑰有效，但它所屬的專案還不在 Studio。匯入後，在「納入 Studio 還沒有的團隊」填組織 ID 即可納入。": "Klucz jest ważny, ale jego projektu jeszcze nie ma w Studio. Po imporcie wpisz identyfikator organizacji w sekcji Dodaj zespoły, których Studio jeszcze nie ma.",
+    "專案不在 Studio": "Projektu nie ma w Studio",
+    "還沒向 OpenAI 驗證過。按「從登錄表匯入」會逐一驗證：有效的存入 Studio，專案不在 Studio 的列在下方等你填組織 ID，無效的會記在這裡。": "Jeszcze nie sprawdzono w OpenAI. Importuj z rejestru sprawdza każdy klucz: ważne są zapisywane w Studio, te z projektem spoza Studio są wypisane poniżej, by wpisać identyfikator organizacji, a nieważne są odnotowane tutaj.",
+    "尚未驗證": "Jeszcze niesprawdzony"
   }
 }

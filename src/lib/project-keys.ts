@@ -1,12 +1,13 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, organizations, projectKeys, projects } from "@/db/schema";
+import { auditEvents, organizations, projectKeys, projects, registryFindings } from "@/db/schema";
 import { ForbiddenError } from "./authz";
 import { env } from "./env";
 import { canManageOrganization } from "./org-admin";
 import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, planTeams, registryFingerprints, registryGaps, registryStatus, type ImportReason, type ImportReport, type ProjectKeyOverview } from "./project-key-rows";
 import { fetchRegistry, isProjectKey, nameKey, projectIdOfKey } from "./rcsl-registry";
+import type { Check } from "./registry-drift";
 import { logEvent, shortMessage } from "./request-log";
 import { decryptSecret, encryptSecret } from "./secrets";
 
@@ -261,6 +262,19 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 /** How many keys are sent to OpenAI at once during an import. */
 const IMPORT_CONCURRENCY = 8;
 
+/**
+ * Keeps what OpenAI said about keys the import did not store, so the admin page can say why a registry key is still not
+ * in Studio without asking OpenAI itself (docs/api-key-management.md, drift detection). The next import overwrites it.
+ */
+async function recordChecks(results: { fingerprint: string; result: Check }[]) {
+  if (!results.length) return;
+  const checkedAt = new Date();
+  await db
+    .insert(registryFindings)
+    .values(results.map(({ fingerprint, result }) => ({ fingerprint, checkResult: result, checkedAt })))
+    .onConflictDoUpdate({ target: registryFindings.fingerprint, set: { checkResult: sql`excluded.check_result`, checkedAt: sql`excluded.checked_at` } });
+}
+
 /** What an administrator decides about registry teams Studio does not hold yet; see `importRegistryKeys`. */
 export type Adoption = {
   /** The OpenAI organization id of each team to bring in, by the team's label in the registry. */
@@ -391,6 +405,16 @@ export async function importRegistryKeys(actor: KeyActor, fetchImpl: typeof fetc
     if (outcome.result === "imported") report.imported++;
     else if (outcome.result === "present") report.present++;
     else problem(item, "conflict");
+  }
+
+  // Only a note, so failing to write it must not hide an import that has already been done.
+  try {
+    await recordChecks([
+      ...confirmed.filter(({ reported }) => !reported).map(({ item }) => ({ fingerprint: fingerprintOf(item.apiKey), result: "refused" as const })),
+      ...left.map(({ item }) => ({ fingerprint: fingerprintOf(item.apiKey), result: "unknown_project" as const })),
+    ]);
+  } catch (error) {
+    logEvent("registry_checks_not_recorded", { message: shortMessage(error) });
   }
 
   report.teams = planTeams(left.map(({ item, reported }) => ({ organization: item.organization, project: item.project, projectId: reported })), [...studioOrganizations, ...created]);

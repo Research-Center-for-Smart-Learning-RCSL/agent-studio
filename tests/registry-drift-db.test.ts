@@ -39,6 +39,7 @@ describe.skipIf(!url)("registry keys Studio has never held", () => {
   let registry: { name: string; project: { name: string; api_key: string }[] }[];
   let registryStatusCode: number;
   let fetched: number;
+  let asked: number;
   let logged: string;
 
   beforeAll(async () => {
@@ -72,6 +73,7 @@ describe.skipIf(!url)("registry keys Studio has never held", () => {
     registryStatusCode = 200;
     signedIn = null;
     fetched = 0;
+    asked = 0;
     logged = "";
     for (const stream of ["log", "info", "warn", "error"] as const) vi.spyOn(console, stream).mockImplementation((...args: unknown[]) => void (logged += args.join(" ") + "\n"));
     vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => ((logged += String(chunk)), true));
@@ -80,6 +82,7 @@ describe.skipIf(!url)("registry keys Studio has never held", () => {
         fetched++;
         return registryStatusCode === 200 ? Response.json({ data: { organization: registry } }) : new Response("down", { status: registryStatusCode });
       }
+      asked++;
       const key = String((init?.headers as Record<string, string>).Authorization).replace("Bearer ", "");
       const answer = openai[key] ?? { status: 401 };
       return new Response(null, { status: answer.status, headers: answer.project ? { "openai-project": answer.project } : {} });
@@ -108,8 +111,8 @@ describe.skipIf(!url)("registry keys Studio has never held", () => {
     const found = await drift.readRegistryDrift(admin);
     expect(found.known).toEqual([]);
     expect(found.pending.map(label).sort()).toEqual([
-      "Brand New Team / Team project / needs_organization / 3333",
-      "Studio Lab A / Late addition / importable / 2222",
+      "Brand New Team / Team project / unchecked / 3333",
+      "Studio Lab A / Late addition / unchecked / 2222",
       "Studio Lab B / User key / not_project_key / 4444",
     ]);
     for (const item of found.pending) {
@@ -229,6 +232,79 @@ describe.skipIf(!url)("registry keys Studio has never held", () => {
       const body = await response.text();
       expect(JSON.parse(body).pending).toHaveLength(3);
       expectNoKey(body + logged);
+    });
+  });
+
+  describe("what an import learns about them", () => {
+    const kinds = async () => Object.fromEntries((await pending()).map((item) => [item.project, item.kind]));
+    const notes = async () => Object.fromEntries((await sql("select check_result, count(*)::int as n from registry_findings group by check_result")).rows.map((row) => [String(row.check_result), row.n]));
+
+    beforeEach(() => {
+      // A key OpenAI no longer accepts is refused (the stand-in answers 401 for any key it was not told of), and one it confirms for a project Studio lacks is not filed.
+      openai[KEY_TEAM] = { status: 200, project: "proj_team" };
+    });
+
+    it("says nothing of a project key until an import has asked, and a page never asks OpenAI itself", async () => {
+      expect(await kinds()).toEqual({ "Late addition": "unchecked", "Team project": "unchecked", "User key": "not_project_key" });
+      expect(asked).toBe(1);
+      await pending();
+      expect(asked).toBe(1);
+    });
+
+    it("records a key OpenAI did not confirm and one it confirmed for a project Studio lacks, and lists them so", async () => {
+      await pending();
+      const report = await lib.importRegistryKeys(admin);
+      expect(report.imported).toBe(0);
+      expect(report.problems.map((problem) => `${problem.project}:${problem.reason}`).sort()).toEqual(["Late addition:refused", "Team project:unknown_project", "User key:not_project_key"]);
+      expect(await kinds()).toEqual({ "Late addition": "refused", "Team project": "unknown_project", "User key": "not_project_key" });
+      // The user key was met but never asked about, so its note stays empty.
+      expect(await notes()).toEqual({ refused: 1, unknown_project: 1, null: 1 });
+      expect((await sql("select count(*)::int as n from registry_findings where check_result is not null and checked_at is null")).rows[0].n).toBe(0);
+    });
+
+    it("overwrites the note at the next import, and a key that is then filed leaves the list", async () => {
+      await lib.importRegistryKeys(admin);
+      expect((await kinds())["Late addition"]).toBe("refused");
+      openai[KEY_LATE] = { status: 200, project: "proj_a1" };
+      openai[KEY_TEAM] = { status: 401 };
+      const report = await lib.importRegistryKeys(admin);
+      expect(report.imported).toBe(1);
+      expect(await kinds()).toEqual({ "Team project": "refused", "User key": "not_project_key" });
+    });
+
+    it("keeps what an administrator acknowledged, and the time the key was first met, across an import", async () => {
+      const [before] = (await pending()).filter((item) => item.project === "Late addition");
+      await drift.acknowledgeRegistryDrift({ ids: [before.id], acknowledged: true }, admin);
+      await lib.importRegistryKeys(admin);
+      const found = await drift.readRegistryDrift(admin);
+      expect(found.known).toEqual([expect.objectContaining({ project: "Late addition", kind: "refused", acknowledgedBy: "admin@example.com", firstSeenAt: before.firstSeenAt })]);
+      expect(found.pending.map((item) => item.project).sort()).toEqual(["Team project", "User key"]);
+    });
+
+    it("does not undo or hide an import when the note cannot be written", async () => {
+      openai[KEY_LATE] = { status: 200, project: "proj_a1" };
+      await sql("create function drift_note_fails() returns trigger language plpgsql as $$ begin raise exception 'cannot write'; end $$");
+      await sql("create trigger drift_note_fails before insert or update on registry_findings for each row execute function drift_note_fails()");
+      try {
+        const report = await lib.importRegistryKeys(admin);
+        expect(report.imported).toBe(1);
+        expect(logged).toContain("registry_checks_not_recorded");
+      } finally {
+        await sql("drop trigger drift_note_fails on registry_findings");
+        await sql("drop function drift_note_fails()");
+      }
+      expect((await sql("select count(*)::int as n from project_keys where last_four = '2222' and revoked_at is null")).rows[0].n).toBe(1);
+    });
+
+    it("keeps nothing but the fingerprint and the note of a key", async () => {
+      await lib.importRegistryKeys(admin);
+      const rows = (await sql("select * from registry_findings")).rows;
+      expect(Object.keys(rows[0]).sort()).toEqual(["acknowledged_at", "acknowledged_by", "check_result", "checked_at", "fingerprint", "first_seen_at"]);
+      // The fingerprint is what the table is keyed by; the key itself, as typed or as the registry stores it, is nowhere.
+      for (const key of ALL_KEYS) {
+        expect(JSON.stringify(rows) + logged).not.toContain(key);
+        expect(JSON.stringify(rows) + logged).not.toContain(stored(key));
+      }
     });
   });
 

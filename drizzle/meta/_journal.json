@@ -85,6 +85,13 @@
       "when": 1796611526279,
       "tag": "0011_registry_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796614190385,
+      "tag": "0012_registry_findings_check",
+      "breakpoints": true
     }
   ]
 }
