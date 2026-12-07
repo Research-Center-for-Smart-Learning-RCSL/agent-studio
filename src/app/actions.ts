@@ -28,6 +28,7 @@ import { registryText } from "@/lib/input-text";
 import { logEvent, shortMessage } from "@/lib/request-log";
 import { sanitizeTools, toRuntimeMessages } from "@/lib/openai-shape";
 import { addProjectKey, importRegistryKeys, revokeProjectKey, verifyProjectKey } from "@/lib/project-keys";
+import { acknowledgeRegistryDrift } from "@/lib/registry-drift-store";
 import { addOrganization, addProjectFromRegistry } from "@/lib/rcsl";
 import { encryptSecret, validateToolSecrets } from "@/lib/secrets";
 import { checkSettings, settingsCheckConfigured } from "@/lib/settings-check";
@@ -289,6 +290,22 @@ export async function importRegistryKeysAction(input?: unknown) {
     const report = await importRegistryKeys(admin, undefined, input === undefined ? undefined : adoptionSchema.parse(input));
     revalidatePath("/admin");
     return report;
+  });
+}
+
+// Ids are the first 16 characters of a key fingerprint, as the drift list gives them.
+const driftAcknowledgementSchema = z.object({
+  ids: z.union([z.literal("all"), z.array(z.string().regex(/^[0-9a-f]{16}$/)).min(1).max(500)]),
+  acknowledged: z.boolean(),
+});
+
+/** An administrator marks the registry keys Studio holds no copy of as known, or takes the mark off; see docs/api-key-management.md. */
+export async function acknowledgeRegistryDriftAction(input: unknown) {
+  return run("acknowledgeRegistryDriftAction", async () => {
+    const admin = await requireAdmin();
+    const result = await acknowledgeRegistryDrift(driftAcknowledgementSchema.parse(input), admin);
+    revalidatePath("/admin");
+    return result;
   });
 }
 

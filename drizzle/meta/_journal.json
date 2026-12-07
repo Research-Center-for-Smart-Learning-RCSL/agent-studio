@@ -78,6 +78,13 @@
       "when": 1796475532361,
       "tag": "0010_project_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796611526279,
+      "tag": "0011_registry_findings",
+      "breakpoints": true
     }
   ]
 }
