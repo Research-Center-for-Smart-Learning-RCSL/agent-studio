@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { App, Form, Input, Modal, Segmented, Select, Typography } from "antd";
+import { addKeyTitle, type AddKeyMode } from "@/lib/add-key-mode";
 import { useI18n } from "@/lib/i18n-client";
 import { compareNames } from "@/lib/project-key-view";
 import { addProjectKeyAction } from "../../actions";
@@ -20,9 +21,6 @@ type Props = {
   onAdded: () => void;
 };
 
-// Where the key goes: a project Studio holds, a new project in an organization Studio holds, or a new organization with its first project.
-type Mode = "existing" | "new" | "organization";
-
 type FormValues = { projectId?: string; organizationId?: string; projectName?: string; newOrganizationName?: string; newOrganizationId?: string; key?: string };
 
 // Mounted only while it is open, so every opening starts from an empty form.
@@ -30,7 +28,7 @@ export function AddKeyModal({ isAdmin, phone, organizations, projects, initialPr
   const { t } = useI18n();
   const { message } = App.useApp();
   const [form] = Form.useForm<FormValues>();
-  const [mode, setMode] = useState<Mode>("existing");
+  const [mode, setMode] = useState<AddKeyMode>("existing");
   const [busy, setBusy] = useState(false);
 
   const organizationName = new Map(organizations.map((o) => [o.id, o.name]));
@@ -66,7 +64,7 @@ export function AddKeyModal({ isAdmin, phone, organizations, projects, initialPr
   return (
     <Modal
       open
-      title={t("新增金鑰")}
+      title={addKeyTitle(mode, t)}
       width={520}
       mask={{ closable: false }}
       // While a key is being sent the dialog cannot be dismissed, so a late answer never lands on a form the user has left.
@@ -80,7 +78,12 @@ export function AddKeyModal({ isAdmin, phone, organizations, projects, initialPr
       onCancel={onClose}
     >
       {isAdmin && (
-        <Segmented<Mode>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+          {t("專案或組織還不存在時，選「建立新專案」或「建立新組織」，會連同這把金鑰一起建立。")}
+        </Typography.Paragraph>
+      )}
+      {isAdmin && (
+        <Segmented<AddKeyMode>
           style={{ marginBottom: 12 }}
           block={phone}
           orientation={phone ? "vertical" : "horizontal"}

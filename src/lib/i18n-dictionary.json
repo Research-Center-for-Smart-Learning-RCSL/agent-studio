@@ -946,7 +946,10 @@
     "將 {0} 筆全部標為已知？": "Mark all {0} as known?",
     "標為已知後不再計入提醒。請先確認上面的清單。": "Known keys are no longer counted. Check the list above first.",
     "全部標為已知": "Mark all as known",
-    "已知的 {0} 筆": "Known: {0}"
+    "已知的 {0} 筆": "Known: {0}",
+    "新增金鑰並建立組織": "Add a key and create the organization",
+    "新增金鑰並建立專案": "Add a key and create the project",
+    "專案或組織還不存在時，選「建立新專案」或「建立新組織」，會連同這把金鑰一起建立。": "When the project or organization does not exist yet, choose Create a new project or Create new organization, and it is created together with this key."
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -1895,6 +1898,9 @@
     "將 {0} 筆全部標為已知？": "Oznaczyć wszystkie ({0}) jako znane?",
     "標為已知後不再計入提醒。請先確認上面的清單。": "Znane klucze nie są już liczone. Najpierw sprawdź listę powyżej.",
     "全部標為已知": "Oznacz wszystkie jako znane",
-    "已知的 {0} 筆": "Znane: {0}"
+    "已知的 {0} 筆": "Znane: {0}",
+    "新增金鑰並建立組織": "Dodaj klucz i utwórz organizację",
+    "新增金鑰並建立專案": "Dodaj klucz i utwórz projekt",
+    "專案或組織還不存在時，選「建立新專案」或「建立新組織」，會連同這把金鑰一起建立。": "Gdy projekt lub organizacja jeszcze nie istnieje, wybierz Utwórz nowy projekt lub Utwórz nową organizację, a zostaną utworzone razem z tym kluczem."
   }
 }
