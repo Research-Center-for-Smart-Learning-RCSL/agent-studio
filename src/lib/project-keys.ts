@@ -6,7 +6,7 @@ import { ForbiddenError } from "./authz";
 import { env } from "./env";
 import { canManageOrganization } from "./org-admin";
 import { allRegistryFingerprints, FINGERPRINT_PREFIX, fingerprintOf, lastFourOf, planImport, planTeams, registryFingerprints, registryGaps, registryStatus, type ImportReason, type ImportReport, type ProjectKeyOverview } from "./project-key-rows";
-import { fetchRegistry, isProjectKey, projectIdOfKey } from "./rcsl-registry";
+import { fetchRegistry, isProjectKey, nameKey, projectIdOfKey } from "./rcsl-registry";
 import { logEvent, shortMessage } from "./request-log";
 import { decryptSecret, encryptSecret } from "./secrets";
 
@@ -36,14 +36,18 @@ const identity = (row: KeyIdentity) => ({
   fingerprint: row.fingerprint.slice(0, FINGERPRINT_PREFIX),
 });
 
-export type KeyTarget = { projectId: string } | { organizationId: string; projectName: string };
+export type KeyTarget =
+  | { projectId: string }
+  | { organizationId: string; projectName: string }
+  // A team the registry does not list: the identifier typed is checked with the key, and nothing is created unless OpenAI accepts the pair.
+  | { newOrganization: { id: string; name: string }; projectName: string };
 
-export type AddedKey = { id: number; projectId: string; projectName: string; lastFour: string; status: "added" | "exists"; projectCreated: boolean };
+export type AddedKey = { id: number; projectId: string; projectName: string; lastFour: string; status: "added" | "exists"; projectCreated: boolean; organizationCreated: boolean };
 
 /**
  * Adds a key after OpenAI confirms it and names the project it belongs to. A manager adds keys to existing projects
- * of their own organizations; only an administrator may create the project from the key. A key that is already held
- * changes nothing.
+ * of their own organizations; only an administrator may create the project from the key, or the organization with
+ * its first project. A key that is already held changes nothing.
  */
 export async function addProjectKey(input: { key: string; target: KeyTarget }, actor: KeyActor, fetchImpl: typeof fetch = fetch): Promise<AddedKey> {
   const key = input.key.trim();
@@ -52,12 +56,20 @@ export async function addProjectKey(input: { key: string; target: KeyTarget }, a
 
   let organizationId: string;
   let chosen: { id: string; organizationId: string; name: string; active: boolean } | undefined;
+  let fresh: { id: string; name: string } | null = null;
   if ("projectId" in target) {
     [chosen] = await db.select({ id: projects.id, organizationId: projects.organizationId, name: projects.name, active: projects.active }).from(projects).where(eq(projects.id, target.projectId));
     if (!chosen) throw missing(actor, "專案不存在");
     if (!mayManage(actor, chosen.organizationId)) throw new ForbiddenError();
     if (!chosen.active) throw new Error("專案已停用");
     organizationId = chosen.organizationId;
+  } else if ("newOrganization" in target) {
+    if (!actor.isAdmin) throw new ForbiddenError();
+    fresh = { id: target.newOrganization.id.trim(), name: target.newOrganization.name.trim() };
+    const held = await db.select({ id: organizations.id, name: organizations.name }).from(organizations);
+    if (held.some((o) => o.id === fresh!.id)) throw new Error("組織 ID 已存在");
+    if (held.some((o) => nameKey(o.name) === nameKey(fresh!.name))) throw new Error("已有同名組織，請改用現有組織");
+    organizationId = fresh.id;
   } else {
     if (!actor.isAdmin) throw new ForbiddenError();
     const [organization] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, target.organizationId));
@@ -65,8 +77,9 @@ export async function addProjectKey(input: { key: string; target: KeyTarget }, a
     organizationId = organization.id;
   }
 
-  const reported = await projectIdOfKey(key, fetchImpl);
-  if (!reported) throw new Error("無法向 OpenAI 驗證這把金鑰，請確認金鑰有效且網路正常");
+  // For a new organization the identifier goes with the key, so OpenAI refuses a pair that does not belong together.
+  const reported = await projectIdOfKey(key, fetchImpl, fresh?.id);
+  if (!reported) throw new Error(fresh ? "無法向 OpenAI 驗證這把金鑰與組織 ID，請確認金鑰有效、組織 ID 正確且網路正常" : "無法向 OpenAI 驗證這把金鑰，請確認金鑰有效且網路正常");
   if (chosen && reported !== chosen.id) throw new Error("這把金鑰屬於另一個 OpenAI 專案，不是所選的專案");
   const [known] = chosen ? [chosen] : await db.select({ id: projects.id, organizationId: projects.organizationId, name: projects.name, active: projects.active }).from(projects).where(eq(projects.id, reported));
   if (known && known.organizationId !== organizationId) throw new Error("此專案已存在於另一個組織");
@@ -78,6 +91,13 @@ export async function addProjectKey(input: { key: string; target: KeyTarget }, a
   const sealed = encryptSecret(key);
   return db.transaction(async (tx) => {
     let projectCreated = false;
+    let organizationCreated = false;
+    if (fresh) {
+      const insertedOrganization = await tx.insert(organizations).values(fresh).onConflictDoNothing().returning({ id: organizations.id });
+      if (!insertedOrganization.length) throw new Error("組織 ID 已存在");
+      await tx.insert(auditEvents).values({ actor: actor.email, action: "organization.add", targetType: "organization", targetId: fresh.id, detail: { name: fresh.name, source: "project-key" } });
+      organizationCreated = true;
+    }
     if (!known) {
       const inserted = await tx.insert(projects).values({ id: reported, organizationId, name: projectName }).onConflictDoNothing().returning({ id: projects.id });
       projectCreated = inserted.length > 0;
@@ -96,7 +116,7 @@ export async function addProjectKey(input: { key: string; target: KeyTarget }, a
       .returning({ id: projectKeys.id });
     if (!inserted[0]) {
       const [held] = await tx.select({ id: projectKeys.id }).from(projectKeys).where(and(eq(projectKeys.fingerprint, fingerprint), isNull(projectKeys.revokedAt)));
-      return { id: held.id, projectId: reported, projectName, lastFour, status: "exists" as const, projectCreated };
+      return { id: held.id, projectId: reported, projectName, lastFour, status: "exists" as const, projectCreated, organizationCreated };
     }
     await tx.insert(auditEvents).values({
       actor: actor.email,
@@ -105,7 +125,7 @@ export async function addProjectKey(input: { key: string; target: KeyTarget }, a
       targetId: String(inserted[0].id),
       detail: { ...identity({ projectId: reported, organizationId, fingerprint, lastFour }), source: "manual" },
     });
-    return { id: inserted[0].id, projectId: reported, projectName, lastFour, status: "added" as const, projectCreated };
+    return { id: inserted[0].id, projectId: reported, projectName, lastFour, status: "added" as const, projectCreated, organizationCreated };
   });
 }
 

@@ -2,7 +2,7 @@
   "en": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Choose a project from the RCSL registry. Studio reads its OpenAI project ID using the project's own key. The project keeps the registry name, which is what agent.rcsl.online and Logs use to find it.",
     "無法讀取 RCSL 登錄表，暫時不能加入。": "The RCSL registry could not be read, so nothing can be added for now.",
-    "組織名稱只能從登錄表選擇，這樣才會和 agent.rcsl.online 與 Logs 使用的名稱一致。組織 ID（org-…）可在 OpenAI 的組織設定頁複製。": "The organization name can only be chosen from the registry, so it matches the name agent.rcsl.online and Logs use. The organization ID (org-…) can be copied from the OpenAI organization settings page.",
+    "這裡只能加入登錄表已有的組織，名稱才會和 agent.rcsl.online 與 Logs 使用的一致。全新的組織請到「專案金鑰」分頁，按「新增金鑰」並選「建立新組織」。組織 ID（org-…）可在 OpenAI 的組織設定頁複製。": "Only organizations the registry already lists can be added here, so the name matches the one agent.rcsl.online and Logs use. For a brand-new organization, open the Project keys tab, press Add a key and choose Create new organization. The organization ID (org-…) can be copied from the OpenAI organization settings page.",
     "登錄表中的組織": "Organization in the registry",
     "已重新啟用專案「{0}」": "Reactivated project “{0}”",
     "登錄表沒有這個組織": "The registry has no such organization",
@@ -871,7 +871,7 @@
     "金鑰已撤銷": "The key has been revoked",
     "金鑰格式不正確": "The key format is not valid",
     "專案名稱過長": "The project name is too long",
-    "請選擇專案，或選擇組織並輸入新專案名稱": "Choose a project, or choose an organization and enter a new project name",
+    "請選擇專案、選擇組織並輸入新專案名稱，或輸入新組織與新專案名稱": "Choose a project, choose an organization and enter a new project name, or enter a new organization and a new project name",
     "無法讀取 RCSL 登錄表，匯入已中止": "The RCSL registry could not be read, so the import was stopped",
     "Studio 沒有這把金鑰所屬的專案": "Studio does not have the project this key belongs to",
     "已略過 {0} 把先前在 Studio 撤銷的金鑰，匯入不會把它們帶回來。": "Skipped {0} keys that were revoked in Studio; an import does not bring them back.",
@@ -918,12 +918,20 @@
     "登錄表有 {0} 把，已在 Studio 撤銷": "The registry has {0}, revoked in Studio",
     "匯入不會把撤銷的金鑰帶回來，要回復請重新新增。": "Import does not bring back a revoked key. Add it again to restore it.",
     "全部組織": "All organizations",
-    "搜尋組織或專案": "Search organizations or projects"
+    "搜尋組織或專案": "Search organizations or projects",
+    "建立新組織": "Create new organization",
+    "新組織名稱": "New organization name",
+    "可在 OpenAI 的組織設定頁複製。Studio 會連同金鑰向 OpenAI 驗證，不符就不會建立。": "It can be copied from the OpenAI organization settings page. Studio checks it with the key at OpenAI, and nothing is created if they do not match.",
+    "專案 ID 由金鑰向 OpenAI 查得。": "The project ID is looked up at OpenAI with the key.",
+    "已建立組織「{0}」與專案「{1}」並加入金鑰（…{2}）": "Created organization “{0}” and project “{1}” and added the key (…{2})",
+    "組織 ID 已存在": "The organization ID already exists",
+    "已有同名組織，請改用現有組織": "An organization with this name already exists, so use the existing one",
+    "無法向 OpenAI 驗證這把金鑰與組織 ID，請確認金鑰有效、組織 ID 正確且網路正常": "Could not verify the key and the organization ID with OpenAI. Check that the key is valid, the organization ID is correct and the network is up"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
     "無法讀取 RCSL 登錄表，暫時不能加入。": "Nie można odczytać rejestru RCSL, więc na razie nie można niczego dodawać.",
-    "組織名稱只能從登錄表選擇，這樣才會和 agent.rcsl.online 與 Logs 使用的名稱一致。組織 ID（org-…）可在 OpenAI 的組織設定頁複製。": "Nazwę organizacji można wybrać tylko z rejestru, aby pasowała do nazwy używanej przez agent.rcsl.online i Logs. Identyfikator organizacji (org-…) można skopiować ze strony ustawień organizacji OpenAI.",
+    "這裡只能加入登錄表已有的組織，名稱才會和 agent.rcsl.online 與 Logs 使用的一致。全新的組織請到「專案金鑰」分頁，按「新增金鑰」並選「建立新組織」。組織 ID（org-…）可在 OpenAI 的組織設定頁複製。": "Tutaj można dodać tylko organizacje, które są już w rejestrze, aby nazwa pasowała do używanej przez agent.rcsl.online i Logs. Całkiem nową organizację utworzysz na karcie Klucze projektów: kliknij Dodaj klucz i wybierz Utwórz nową organizację. Identyfikator organizacji (org-…) można skopiować ze strony ustawień organizacji OpenAI.",
     "登錄表中的組織": "Organizacja w rejestrze",
     "已重新啟用專案「{0}」": "Ponownie aktywowano projekt „{0}”",
     "登錄表沒有這個組織": "W rejestrze nie ma takiej organizacji",
@@ -1792,7 +1800,7 @@
     "金鑰已撤銷": "Klucz został unieważniony",
     "金鑰格式不正確": "Nieprawidłowy format klucza",
     "專案名稱過長": "Nazwa projektu jest zbyt długa",
-    "請選擇專案，或選擇組織並輸入新專案名稱": "Wybierz projekt albo wybierz organizację i wpisz nazwę nowego projektu",
+    "請選擇專案、選擇組織並輸入新專案名稱，或輸入新組織與新專案名稱": "Wybierz projekt, wybierz organizację i wpisz nazwę nowego projektu albo wpisz nową organizację i nazwę nowego projektu",
     "無法讀取 RCSL 登錄表，匯入已中止": "Nie można odczytać rejestru RCSL, więc import został przerwany",
     "Studio 沒有這把金鑰所屬的專案": "Studio nie ma projektu, do którego należy ten klucz",
     "已略過 {0} 把先前在 Studio 撤銷的金鑰，匯入不會把它們帶回來。": "Pominięto {0} kluczy unieważnionych w Studio; import ich nie przywraca.",
@@ -1839,6 +1847,14 @@
     "登錄表有 {0} 把，已在 Studio 撤銷": "W rejestrze: {0}, unieważnione w Studio",
     "匯入不會把撤銷的金鑰帶回來，要回復請重新新增。": "Import nie przywraca unieważnionego klucza. Aby go odzyskać, dodaj go ponownie.",
     "全部組織": "Wszystkie organizacje",
-    "搜尋組織或專案": "Szukaj organizacji lub projektów"
+    "搜尋組織或專案": "Szukaj organizacji lub projektów",
+    "建立新組織": "Utwórz nową organizację",
+    "新組織名稱": "Nazwa nowej organizacji",
+    "可在 OpenAI 的組織設定頁複製。Studio 會連同金鑰向 OpenAI 驗證，不符就不會建立。": "Można go skopiować ze strony ustawień organizacji OpenAI. Studio sprawdza go razem z kluczem w OpenAI i nic nie tworzy, jeśli nie pasują do siebie.",
+    "專案 ID 由金鑰向 OpenAI 查得。": "Identyfikator projektu jest pobierany z OpenAI na podstawie klucza.",
+    "已建立組織「{0}」與專案「{1}」並加入金鑰（…{2}）": "Utworzono organizację „{0}” i projekt „{1}” oraz dodano klucz (…{2})",
+    "組織 ID 已存在": "Identyfikator organizacji już istnieje",
+    "已有同名組織，請改用現有組織": "Organizacja o tej nazwie już istnieje, użyj istniejącej",
+    "無法向 OpenAI 驗證這把金鑰與組織 ID，請確認金鑰有效、組織 ID 正確且網路正常": "Nie udało się zweryfikować klucza i identyfikatora organizacji w OpenAI. Sprawdź, czy klucz jest ważny, identyfikator organizacji poprawny i sieć działa"
   }
 }

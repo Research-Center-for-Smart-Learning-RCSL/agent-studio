@@ -857,7 +857,7 @@ function Directory(props: Props) {
       </Card>
       <Card size="small" title={t("加入組織")} className={styles.card}>
         <Typography.Paragraph type="secondary" className={styles.formHint}>
-          {t("組織名稱只能從登錄表選擇，這樣才會和 agent.rcsl.online 與 Logs 使用的名稱一致。組織 ID（org-…）可在 OpenAI 的組織設定頁複製。")}
+          {t("這裡只能加入登錄表已有的組織，名稱才會和 agent.rcsl.online 與 Logs 使用的一致。全新的組織請到「專案金鑰」分頁，按「新增金鑰」並選「建立新組織」。組織 ID（org-…）可在 OpenAI 的組織設定頁複製。")}
         </Typography.Paragraph>
         <Form
           className={styles.form}

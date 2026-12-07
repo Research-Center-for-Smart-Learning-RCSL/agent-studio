@@ -124,6 +124,7 @@ export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props)
       {adding && (
         <AddKeyModal
           isAdmin={isAdmin}
+          phone={phone}
           organizations={organizations}
           projects={projects}
           initialProjectId={adding.projectId}

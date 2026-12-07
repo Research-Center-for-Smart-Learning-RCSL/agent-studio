@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { announcements, auditEvents, memberships, modelPresets, projects, secrets, users, type SecretGrant } from "@/db/schema";
 import { noRemovedResources, removedAny, withoutProjectResources } from "@/lib/agent-copy-tools";
+import { parseAddKeyInput } from "@/lib/add-key-input";
 import { agentSettingsSchema } from "@/lib/agent-settings";
 import { maxAnnouncementId, parseAnnouncement, sameText } from "@/lib/announcements";
 import {
@@ -23,6 +24,7 @@ import { mcpServerUrl, validMcpCredentialField } from "@/lib/mcp-credentials";
 import { initialModel, maxModelPresets, parseModelPresets } from "@/lib/models";
 import { limitViolations, limitsOf } from "@/lib/model-limits";
 import { PRICING_SOURCE_URL, parseStandardPrices } from "@/lib/model-price";
+import { registryText } from "@/lib/input-text";
 import { logEvent, shortMessage } from "@/lib/request-log";
 import { sanitizeTools, toRuntimeMessages } from "@/lib/openai-shape";
 import { addProjectKey, importRegistryKeys, revokeProjectKey, verifyProjectKey } from "@/lib/project-keys";
@@ -204,9 +206,6 @@ export async function copyAgentAction(agentId: string, version: number, targetPr
 
 // Admin
 
-// A NUL byte is valid JSON text but not valid in PostgreSQL text, and these strings reach the audit log.
-const registryText = z.string().trim().min(1, "必填").max(300).refine((s) => !s.includes("\0"), "不可包含空字元");
-
 const addProjectSchema = z.object({
   organizationId: z.string().min(1),
   registryOrganization: registryText,
@@ -240,31 +239,14 @@ export async function addOrganizationAction(input: unknown) {
   });
 }
 
-// Project keys (docs/api-key-management.md). The shape is checked here so a malformed value never reaches OpenAI, and
-// the messages name the field, never the value. No result below carries a key.
-const projectKeyText = z.string().trim().regex(/^[A-Za-z0-9_-]{20,300}$/, "金鑰格式不正確");
-
-const addProjectKeySchema = z
-  .object({
-    key: projectKeyText,
-    projectId: z.string().min(1).optional(),
-    organizationId: z.string().min(1).optional(),
-    projectName: registryText.max(150, "專案名稱過長").optional(),
-  })
-  .refine(
-    (value) => (value.projectId !== undefined && value.organizationId === undefined && value.projectName === undefined) || (value.projectId === undefined && value.organizationId !== undefined && value.projectName !== undefined),
-    "請選擇專案，或選擇組織並輸入新專案名稱",
-  );
-
+// Project keys (docs/api-key-management.md). The shape of what is sent is checked in lib/add-key-input.ts, and no result below carries a key.
 const keyIdSchema = z.number().int().positive();
 
-/** An administrator or a manager of the project's organization adds a key to a project; an administrator may also create the project. */
+/** An administrator or a manager of the project's organization adds a key to a project; an administrator may also create the project, or the organization with its first project. */
 export async function addProjectKeyAction(input: unknown) {
   return run("addProjectKeyAction", async () => {
     const user = await requireManager();
-    const parsed = addProjectKeySchema.parse(input);
-    const target = parsed.projectId !== undefined ? { projectId: parsed.projectId } : { organizationId: parsed.organizationId!, projectName: parsed.projectName! };
-    const added = await addProjectKey({ key: parsed.key, target }, user);
+    const added = await addProjectKey(parseAddKeyInput(input), user);
     revalidatePath("/admin");
     revalidatePath("/");
     return added;
