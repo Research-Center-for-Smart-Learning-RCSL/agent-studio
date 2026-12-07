@@ -11,7 +11,9 @@ import { AddKeyModal } from "./add-key-modal";
 import styles from "./admin-panel.module.css";
 import { ProjectKeysTable } from "./project-keys-table";
 import { ProjectKeysToolbar } from "./project-keys-toolbar";
+import { RegistryDriftCard } from "./registry-drift-card";
 import { RegistryMigration } from "./registry-migration";
+import type { DriftState } from "./use-registry-drift";
 
 export type Act = <T>(promise: Promise<ActionResult<T>>, ok?: string) => Promise<ActionResult<T>>;
 
@@ -20,9 +22,11 @@ type Props = {
   organizations: { id: string; name: string; active: boolean }[];
   projects: { id: string; name: string; organizationId: string; active: boolean }[];
   act: Act;
+  /** Read by the admin page, which shows how many keys await attention on this tab's own label. */
+  drift: DriftState;
 };
 
-export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props) {
+export function ProjectKeysTab({ isAdmin, organizations, projects, act, drift }: Props) {
   const { t } = useI18n();
   const { message } = App.useApp();
   const phone = useMediaQuery(PHONE_QUERY);
@@ -34,6 +38,7 @@ export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props)
   const [chosenOrganization, setChosenOrganization] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState<string[]>([]);
   // Set while the dialog for a new key is open; a project id when it was opened from that project's own row.
   const [adding, setAdding] = useState<{ projectId?: string } | null>(null);
   // A project added elsewhere on the page changes what can be chosen here.
@@ -109,7 +114,29 @@ export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props)
       />
       {failed && <Alert type="error" showIcon title={t("無法載入金鑰清單")} />}
       {overview && !overview.registryAvailable && <Alert type="warning" showIcon title={t("無法讀取 RCSL 登錄表，暫時不顯示與登錄表的比對。")} />}
-      {isAdmin && <Collapse size="small" items={[{ key: "registry", label: t("RCSL 登錄表工具"), children: <RegistryMigration act={act} onChanged={() => setReload((n) => n + 1)} /> }]} />}
+      {isAdmin && <RegistryDriftCard drift={drift.drift} act={act} onChanged={drift.reload} onOpenImport={() => setToolsOpen(["registry"])} />}
+      {isAdmin && (
+        <Collapse
+          size="small"
+          activeKey={toolsOpen}
+          onChange={(keys) => setToolsOpen(keys as string[])}
+          items={[
+            {
+              key: "registry",
+              label: t("RCSL 登錄表工具"),
+              children: (
+                <RegistryMigration
+                  act={act}
+                  onChanged={() => {
+                    setReload((n) => n + 1);
+                    drift.reload();
+                  }}
+                />
+              ),
+            },
+          ]}
+        />
+      )}
       <ProjectKeysTable
         rows={view?.rows ?? []}
         page={page}
@@ -133,6 +160,7 @@ export function ProjectKeysTab({ isAdmin, organizations, projects, act }: Props)
           onAdded={() => {
             setAdding(null);
             setReload((n) => n + 1);
+            drift.reload();
           }}
         />
       )}

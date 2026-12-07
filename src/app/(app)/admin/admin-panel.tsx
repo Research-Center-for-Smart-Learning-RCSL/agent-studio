@@ -5,7 +5,7 @@ import { formatTaipei } from "@/lib/format-time";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Radio, Segmented, Select, Space, Switch, Table, Tabs, Tag, Tooltip, Typography } from "antd";
+import { Alert, App, Badge, Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Radio, Segmented, Select, Space, Switch, Table, Tabs, Tag, Tooltip, Typography } from "antd";
 import { HistoryOutlined } from "@ant-design/icons";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import type { SecretGrant } from "@/db/schema";
@@ -20,6 +20,7 @@ import { DirectoryRobot } from "../directory-robot";
 import { AnnouncementsTab, type AdminAnnouncement } from "./announcements-tab";
 import { ProjectKeysTab } from "./project-keys-tab";
 import { RequestLogsTab } from "./request-logs-tab";
+import { useRegistryDrift, type DriftState } from "./use-registry-drift";
 import {
   addMembershipsAction,
   deleteSecretAction,
@@ -58,6 +59,8 @@ const time = (value: string | null, locale: string) => (value ? formatTaipei(val
 
 export function AdminPanel(props: Props) {
   const { t } = useI18n();
+  const drift = useRegistryDrift(props.isAdmin);
+  const awaiting = drift.drift?.pending.length ?? 0;
   return (
     <App className={styles.page}>
       <Tabs
@@ -71,7 +74,8 @@ export function AdminPanel(props: Props) {
         items={[
           { key: "members", label: t("成員與權限"), children: <Members {...props} /> },
           { key: "secrets", label: t("憑證"), children: <Secrets {...props} /> },
-          { key: "keys", label: t("專案金鑰"), children: <ProjectKeys {...props} /> },
+          // The count is of registry keys Studio never took in, so an administrator sees them without opening the tab.
+          { key: "keys", label: awaiting > 0 ? <Space size={6}>{t("專案金鑰")}<Badge count={awaiting} size="small" /></Space> : t("專案金鑰"), children: <ProjectKeys {...props} drift={drift} /> },
           // Named differently from the "系統公告" page in the header, which is where announcements are read.
           ...(props.isAdmin ? [{ key: "announcements", label: t("公告管理"), children: <Announcements {...props} /> }] : []),
           { key: "records", label: t("紀錄"), children: <Records {...props} /> },
@@ -130,8 +134,8 @@ function Announcements(props: Props) {
   return <AnnouncementsTab announcements={props.announcements} act={useAction()} />;
 }
 
-function ProjectKeys(props: Props) {
-  return <ProjectKeysTab isAdmin={props.isAdmin} organizations={props.organizations} projects={props.projects} act={useAction()} />;
+function ProjectKeys(props: Props & { drift: DriftState }) {
+  return <ProjectKeysTab isAdmin={props.isAdmin} organizations={props.organizations} projects={props.projects} act={useAction()} drift={props.drift} />;
 }
 
 type GrantValues = { emails: string[]; scope: MembershipScope; organizationIds: string[]; organizationId?: string; projectIds: string[]; role: MembershipRole };
