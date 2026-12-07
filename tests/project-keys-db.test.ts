@@ -192,6 +192,91 @@ describe.skipIf(!url)("project keys held by Studio", () => {
     });
   });
 
+  describe("creating an organization with its first key", () => {
+    const fresh = { id: "org-fresh", name: "Fresh Lab" };
+    const target = (over: Partial<{ id: string; name: string }> = {}) => ({ newOrganization: { ...fresh, ...over }, projectName: "Fresh Project" });
+    const counts = async () => ({
+      organizations: Number((await sql("select count(*) from organizations")).rows[0].count),
+      projects: Number((await sql("select count(*) from projects")).rows[0].count),
+      keys: (await keyRows()).length,
+      audits: (await audits()).length,
+    });
+    const untouched = { organizations: 2, projects: 3, keys: 0, audits: 0 };
+
+    beforeEach(() => {
+      // The key really belongs to org-fresh, so OpenAI refuses it when it is sent with another identifier.
+      openai[KEY_NEW] = { status: 200, project: "proj_new", organization: "org-fresh" };
+    });
+
+    it("creates the organization, the project and the key together, and audits each", async () => {
+      expect(await lib.addProjectKey({ key: KEY_NEW, target: target() }, admin)).toMatchObject({ status: "added", projectId: "proj_new", projectName: "Fresh Project", lastFour: "4444", projectCreated: true, organizationCreated: true });
+      expect((await sql("select id, name, active from organizations where id = 'org-fresh'")).rows).toEqual([{ id: "org-fresh", name: "Fresh Lab", active: true }]);
+      expect((await sql("select id, organization_id, name, active from projects where id = 'proj_new'")).rows).toEqual([{ id: "proj_new", organization_id: "org-fresh", name: "Fresh Project", active: true }]);
+      expect((await keyRows()).map((r) => r.project_id)).toEqual(["proj_new"]);
+      expect((await audits()).map((a) => [a.action, a.target_id])).toEqual([
+        ["organization.add", "org-fresh"],
+        ["project.add", "proj_new"],
+        ["project_key.add", expect.any(String)],
+      ]);
+      expect((await audits())[0]).toMatchObject({ actor: admin.email, detail: { name: "Fresh Lab", source: "project-key" } });
+      expect((await audits())[2]).toMatchObject({ detail: expect.objectContaining({ organizationId: "org-fresh", projectId: "proj_new" }) });
+      expectNoKey(await everythingStored());
+    });
+
+    it("sends the identifier with the key, and creates nothing when OpenAI says they do not belong together", async () => {
+      const error = await lib.addProjectKey({ key: KEY_NEW, target: target({ id: "org-someoneelse" }) }, admin).catch((e: Error) => e);
+      expect((error as Error).message).toContain("無法向 OpenAI 驗證這把金鑰與組織 ID");
+      expectNoKey((error as Error).message);
+      expect(openaiCalls).toContain(KEY_NEW);
+      expect(await counts()).toEqual(untouched);
+    });
+
+    it("refuses an identifier Studio already has, before asking OpenAI", async () => {
+      await expect(lib.addProjectKey({ key: KEY_NEW, target: target({ id: "org-a" }) }, admin)).rejects.toThrow("組織 ID 已存在");
+      expect(openaiCalls).toEqual([]);
+      expect(await counts()).toEqual(untouched);
+    });
+
+    it("refuses a name Studio already has however it is spelled, active or not, before asking OpenAI", async () => {
+      await sql("update organizations set active = false where id = 'org-b'");
+      for (const name of ["lab a", "LAB-A", "Ｌab　Ａ", "lab b"]) {
+        await expect(lib.addProjectKey({ key: KEY_NEW, target: target({ name }) }, admin), name).rejects.toThrow("已有同名組織");
+      }
+      expect(openaiCalls).toEqual([]);
+      expect(await counts()).toEqual(untouched);
+    });
+
+    it("is for administrators only, whoever manages what, and asks OpenAI nothing", async () => {
+      for (const actor of [managerA, managerB, nobody]) await expect(lib.addProjectKey({ key: KEY_NEW, target: target() }, actor)).rejects.toBeInstanceOf(ForbiddenError);
+      expect(openaiCalls).toEqual([]);
+      expect(await counts()).toEqual(untouched);
+    });
+
+    it("refuses a key whose project Studio already holds, without creating the organization", async () => {
+      openai[KEY_A1] = { status: 200, project: "proj_a1", organization: "org-fresh" };
+      await expect(lib.addProjectKey({ key: KEY_A1, target: target() }, admin)).rejects.toThrow("此專案已存在於另一個組織");
+      expect(await counts()).toEqual(untouched);
+    });
+
+    it("refuses a key that is not a project key without sending it anywhere", async () => {
+      await expect(lib.addProjectKey({ key: KEY_USER, target: target() }, admin)).rejects.toThrow("不是專案金鑰");
+      expect(openaiCalls).toEqual([]);
+      expect(await counts()).toEqual(untouched);
+    });
+
+    it("leaves the other ways of adding a key as they were", async () => {
+      expect(await add(KEY_A1)).toMatchObject({ projectCreated: false, organizationCreated: false });
+      expect(await lib.addProjectKey({ key: KEY_NEW, target: { organizationId: "org-a", projectName: "Brand New" } }, admin)).toMatchObject({ projectCreated: true, organizationCreated: false });
+    });
+
+    it("lets a second key join the organization it created", async () => {
+      await lib.addProjectKey({ key: KEY_NEW, target: target() }, admin);
+      openai[KEY_X1] = { status: 200, project: "proj_second" };
+      expect(await lib.addProjectKey({ key: KEY_X1, target: { organizationId: "org-fresh", projectName: "Second" } }, admin)).toMatchObject({ projectCreated: true, organizationCreated: false });
+      expect((await sql("select organization_id from projects where id = 'proj_second'")).rows).toEqual([{ organization_id: "org-fresh" }]);
+    });
+  });
+
   describe("verifying a key", () => {
     it("asks OpenAI again and records when it last answered", async () => {
       const { id } = await add(KEY_A1);
