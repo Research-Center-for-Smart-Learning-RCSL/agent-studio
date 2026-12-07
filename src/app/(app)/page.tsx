@@ -13,7 +13,7 @@ export default async function HomePage(props: PageProps<"/">) {
   const visible = user.isAdmin ? "all" : [...user.projectRoles.keys()];
   const hasAnyAccess = visible === "all" || visible.length > 0;
   const [rows, visibleProjects] = await Promise.all([
-    listAgentsForProjects(visible, includeArchived),
+    listAgentsForProjects(visible, includeArchived, "updated"),
     hasAnyAccess
       ? db
           .select({

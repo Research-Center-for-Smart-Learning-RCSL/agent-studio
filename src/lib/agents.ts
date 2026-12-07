@@ -22,7 +22,14 @@ export type VersionInput = {
   note?: string;
 };
 
-export async function listAgentsForProjects(projectIds: string[] | "all", includeArchived = false) {
+/**
+ * "name" lists by organization, project and agent name, which is what the runtime API serves. "updated" lists the most
+ * recently updated first; agents last updated at the same moment, as the ones imported or changed together were, keep
+ * the name order.
+ */
+export type AgentOrder = "name" | "updated";
+
+export async function listAgentsForProjects(projectIds: string[] | "all", includeArchived = false, order: AgentOrder = "name") {
   const conditions = [];
   if (projectIds !== "all") {
     if (!projectIds.length) return [];
@@ -46,7 +53,7 @@ export async function listAgentsForProjects(projectIds: string[] | "all", includ
     .innerJoin(projects, eq(projects.id, agents.projectId))
     .innerJoin(organizations, eq(organizations.id, projects.organizationId))
     .where(and(...conditions))
-    .orderBy(asc(organizations.name), asc(projects.name), asc(agents.name));
+    .orderBy(...(order === "updated" ? [desc(agents.updatedAt)] : []), asc(organizations.name), asc(projects.name), asc(agents.name), asc(agents.id));
 }
 
 export async function getAgent(id: string) {
