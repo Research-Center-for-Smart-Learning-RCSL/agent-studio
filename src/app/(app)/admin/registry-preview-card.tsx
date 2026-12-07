@@ -46,7 +46,7 @@ export function RegistryPreviewCard() {
   return (
     <section>
       <Typography.Text strong>{t("平板讀取預覽")}</Typography.Text>
-      <p style={{ margin: "4px 0 8px" }}>{t("平板目前向登錄表讀取金鑰。這裡列出改由 Studio 回應後，平板拿到的清單會有哪些不同，不顯示金鑰。")}</p>
+      <p style={{ margin: "4px 0 8px" }}>{t("平板現在向 Studio 讀取金鑰。這裡列出它拿到的清單和 RCSL 登錄表有哪些不同，不顯示金鑰。")}</p>
       <Button loading={busy} onClick={load}>
         {t("產生預覽")}
       </Button>
@@ -56,7 +56,7 @@ export function RegistryPreviewCard() {
           style={{ marginTop: 12 }}
           type={preview.dropped.length ? "warning" : "success"}
           showIcon
-          title={t("改由 Studio 回應後，平板會拿到 {0} 筆", [preview.served])}
+          title={t("平板現在會拿到 {0} 筆", [preview.served])}
           description={
             <>
               {preview.same > 0 && <div>{t("{0} 筆與登錄表相同", [preview.same])}</div>}
