@@ -13,7 +13,7 @@ const { RegistryDriftCard } = await import("../src/app/(app)/admin/registry-drif
 let next = 1;
 const item = (over: Partial<DriftItem> = {}): DriftItem => {
   const n = next++;
-  return { id: String(n).padStart(16, "0"), fingerprint: String(n).padStart(8, "a"), lastFour: String(n).repeat(4).slice(0, 4), organization: `Team ${n}`, project: `Project ${n}`, kind: "importable", firstSeenAt: "2026-12-05T20:00:00Z", acknowledgedAt: null, acknowledgedBy: null, ...over };
+  return { id: String(n).padStart(16, "0"), fingerprint: String(n).padStart(8, "a"), lastFour: String(n).repeat(4).slice(0, 4), organization: `Team ${n}`, project: `Project ${n}`, kind: "unchecked", firstSeenAt: "2026-12-05T20:00:00Z", acknowledgedAt: null, acknowledgedBy: null, ...over };
 };
 const render = (drift: RegistryDrift | null) =>
   renderToStaticMarkup(
@@ -31,10 +31,12 @@ describe("the registry keys Studio never took in, on the keys tab", () => {
   });
 
   it("says how many keys the registry has that Studio does not and that the tablets still get them", () => {
-    const html = render({ pending: [item(), item({ kind: "not_project_key" }), item({ kind: "needs_organization" })], known: [] });
-    expect(html).toContain("登錄表有 3 把 Studio 沒有的金鑰");
+    const html = render({ pending: [item(), item({ kind: "not_project_key" }), item({ kind: "refused" }), item({ kind: "unknown_project" })], known: [] });
+    expect(html).toContain("登錄表有 4 把 Studio 沒有的金鑰");
     expect(html).toContain("平板仍會拿到這些金鑰");
-    for (const text of ["Team 1 / Project 1", "可匯入", "非專案金鑰", "Studio 沒有這個組織", "Studio 首次發現", "2026/12/06"]) expect(html).toContain(text);
+    for (const text of ["Team 1 / Project 1", "尚未驗證", "非專案金鑰", "OpenAI 未確認", "專案不在 Studio", "Studio 首次發現", "2026/12/06"]) expect(html).toContain(text);
+    // Nothing is called importable: a key can only be said to be so after OpenAI has confirmed it, and then it is stored.
+    expect(html).not.toContain("可匯入");
   });
 
   it("offers to mark each key and all of them as known", () => {
@@ -43,9 +45,8 @@ describe("the registry keys Studio never took in, on the keys tab", () => {
     expect(html).toContain("全部標為已知");
   });
 
-  it("offers to open the import only when something can be imported", () => {
-    expect(render({ pending: [item({ kind: "needs_organization" })], known: [] })).toContain("開啟匯入工具");
-    expect(render({ pending: [item({ kind: "importable" })], known: [] })).toContain("開啟匯入工具");
+  it("offers to open the import for every key it could still check or bring in, and not for one that is not a project key", () => {
+    for (const kind of ["unchecked", "refused", "unknown_project"] as const) expect(render({ pending: [item({ kind })], known: [] }), kind).toContain("開啟匯入工具");
     expect(render({ pending: [item({ kind: "not_project_key" })], known: [] })).not.toContain("開啟匯入工具");
   });
 

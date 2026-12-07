@@ -38,16 +38,22 @@ export function RegistryDriftCard({ drift, act, onChanged, onOpenImport }: Props
             <Tag>{t("非專案金鑰")}</Tag>
           </Tooltip>
         );
-      case "needs_organization":
+      case "refused":
         return (
-          <Tooltip title={t("Studio 沒有同名的組織。先在「RCSL 登錄表工具」匯入，再為這個團隊填組織 ID。")}>
-            <Tag color="orange">{t("Studio 沒有這個組織")}</Tag>
+          <Tooltip title={t("上次匯入時 OpenAI 沒有確認這把金鑰，多半是金鑰已被刪除或停用，也可能是當時連不上 OpenAI。再按一次「從登錄表匯入」會重新驗證。")}>
+            <Tag color="red">{t("OpenAI 未確認")}</Tag>
           </Tooltip>
         );
-      case "importable":
+      case "unknown_project":
         return (
-          <Tooltip title={t("Studio 有同名的組織，按「從登錄表匯入」會向 OpenAI 驗證並存入。")}>
-            <Tag color="blue">{t("可匯入")}</Tag>
+          <Tooltip title={t("金鑰有效，但它所屬的專案還不在 Studio。匯入後，在「納入 Studio 還沒有的團隊」填組織 ID 即可納入。")}>
+            <Tag color="orange">{t("專案不在 Studio")}</Tag>
+          </Tooltip>
+        );
+      case "unchecked":
+        return (
+          <Tooltip title={t("還沒向 OpenAI 驗證過。按「從登錄表匯入」會逐一驗證：有效的存入 Studio，專案不在 Studio 的列在下方等你填組織 ID，無效的會記在這裡。")}>
+            <Tag color="blue">{t("尚未驗證")}</Tag>
           </Tooltip>
         );
     }

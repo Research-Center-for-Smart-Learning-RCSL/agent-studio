@@ -1,25 +1,23 @@
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, organizations, registryFindings } from "@/db/schema";
+import { auditEvents, registryFindings } from "@/db/schema";
 import { ForbiddenError } from "./authz";
 import type { KeyActor } from "./project-keys";
-import { driftId, driftOf, shownFingerprint, type DriftItem, type RegistryDrift } from "./registry-drift";
+import { driftId, kindOf, passedOf, shownFingerprint, type Check, type DriftItem, type RegistryDrift } from "./registry-drift";
 import { readRegistryOverlay } from "./runtime-registry";
 
 type Current = DriftItem;
 
 /**
- * The registry keys Studio holds no copy of, each with when a page first read it and whether an administrator has
- * acknowledged it. Reading records the keys not met before, which is why `firstSeenAt` is when Studio noticed and not
- * when the key was added to the registry. Throws when the registry cannot be read.
+ * The registry keys Studio holds no copy of, each with when a page first read it, whether an administrator has
+ * acknowledged it and what the last import learned of it from OpenAI. Reading records the keys not met before, which is
+ * why `firstSeenAt` is when Studio noticed and not when the key was added to the registry. Throws when the registry
+ * cannot be read.
  */
 async function currentDrift(fetchImpl: typeof fetch): Promise<Current[]> {
-  const [{ served }, active] = await Promise.all([
-    readRegistryOverlay(fetchImpl),
-    db.select({ name: organizations.name }).from(organizations).where(eq(organizations.active, true)),
-  ]);
-  const found = driftOf(served, active.map((organization) => organization.name));
+  const { served } = await readRegistryOverlay(fetchImpl);
+  const found = passedOf(served);
   if (!found.length) return [];
   await db.insert(registryFindings).values(found.map((item) => ({ fingerprint: item.fingerprint }))).onConflictDoNothing();
   const rows = await db.select().from(registryFindings).where(inArray(registryFindings.fingerprint, found.map((item) => item.fingerprint)));
@@ -32,7 +30,7 @@ async function currentDrift(fetchImpl: typeof fetch): Promise<Current[]> {
       lastFour: item.lastFour,
       organization: item.organization,
       project: item.project,
-      kind: item.kind,
+      kind: kindOf(item, row.checkResult as Check | null),
       firstSeenAt: row.firstSeenAt.toISOString(),
       acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,
       acknowledgedBy: row.acknowledgedBy,
