@@ -48,7 +48,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           },
         });
       await recordLogin(email);
-      if (!viaDev) await recordGoogleSub(email, googleSubOf(profile));
+      await recordGoogleSub(email, googleSubOf(profile));
       return true;
     },
     async jwt({ token, profile, user }) {

@@ -55,13 +55,15 @@ describe.skipIf(!url)("recording the Google account ID", () => {
   });
 
   it("does not fail, and logs without the values, when another user already holds the ID", async () => {
-    await record("a@example.com", "111");
-    await expect(record("b@example.com", "111")).resolves.toBeUndefined();
-    expect(await subOf("a@example.com")).toBe("111");
+    // Long enough that a millisecond of the log timestamp cannot contain it by chance.
+    const held = "112233445566778899001";
+    await record("a@example.com", held);
+    await expect(record("b@example.com", held)).resolves.toBeUndefined();
+    expect(await subOf("a@example.com")).toBe(held);
     expect(await subOf("b@example.com")).toBeNull();
     const logged = lines.map((l) => JSON.parse(l)).find((l) => l.event === "google_sub_failed");
     expect(logged.message).toBe("database query failed (23505)");
-    expect(lines.join("\n")).not.toContain("111");
+    expect(lines.join("\n")).not.toContain(held);
   });
 
   it("does nothing for an email that has no user row", async () => {
