@@ -45,15 +45,25 @@ export const projects = pgTable(
   (t) => [index("projects_org_idx").on(t.organizationId)],
 );
 
-export const users = pgTable("users", {
-  email: text("email").primaryKey(),
-  name: text("name"),
-  isAdmin: boolean("is_admin").notNull().default(false),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
-  /** Announcements changed after this are unread; null until the person opens the announcements page. */
-  announcementsSeenAt: timestamp("announcements_seen_at", { withTimezone: true }),
-});
+export const users = pgTable(
+  "users",
+  {
+    email: text("email").primaryKey(),
+    name: text("name"),
+    isAdmin: boolean("is_admin").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    /** Announcements changed after this are unread; null until the person opens the announcements page. */
+    announcementsSeenAt: timestamp("announcements_seen_at", { withTimezone: true }),
+    /**
+     * The Google account ID (the OpenID `sub`) seen at the last Google sign-in. The chat backend and Logs identify a
+     * person only by it, so it is what ties a Studio user to their turns. Null until the person signs in again, and
+     * for development sign-ins. Unique, so one Google account never claims two Studio users.
+     */
+    googleSub: text("google_sub"),
+  },
+  (t) => [uniqueIndex("users_google_sub_uq").on(t.googleSub)],
+);
 
 /** One row per sign-in: where it came from (address and, once looked up, place) so an administrator can spot an unfamiliar login. Rows older than loginRetentionDays are deleted on the next sign-in. */
 export const loginEvents = pgTable(

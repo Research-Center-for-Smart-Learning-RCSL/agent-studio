@@ -6,6 +6,8 @@ import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { env } from "@/lib/env";
 import { recordLogin } from "@/lib/login-events";
+import { recordGoogleSub } from "@/lib/google-account";
+import { googleSubOf } from "@/lib/google-sub";
 
 // Local development only: sign in as any email without Google.
 const devLogin =
@@ -46,6 +48,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           },
         });
       await recordLogin(email);
+      if (!viaDev) await recordGoogleSub(email, googleSubOf(profile));
       return true;
     },
     async jwt({ token, profile, user }) {
