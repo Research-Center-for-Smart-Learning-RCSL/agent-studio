@@ -99,6 +99,13 @@
       "when": 1796921220911,
       "tag": "0013_users_google_sub",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796956444028,
+      "tag": "0014_class_tables",
+      "breakpoints": true
     }
   ]
 }

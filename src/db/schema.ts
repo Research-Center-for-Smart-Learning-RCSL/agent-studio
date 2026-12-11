@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -12,8 +13,10 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import type { AgentSettings } from "@/lib/agent-settings";
+import { DEFAULT_COUNTED_INPUTS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputKind } from "@/lib/class-settings";
 import type { LocalizedText } from "@/lib/announcements";
 import type { ModelLimits } from "@/lib/model-limits";
 import type { ModelPrice } from "@/lib/model-price";
@@ -284,4 +287,92 @@ export const requestLogs = pgTable(
     detail: jsonb("detail").$type<Record<string, unknown>>(),
   },
   (t) => [index("request_logs_ts_idx").on(t.ts), index("request_logs_source_event_ts_idx").on(t.source, t.event, t.ts)],
+);
+
+/**
+ * A teacher's class. Visibility follows class_teachers (the creator is added there when the class is created), so
+ * createdBy is only a record of who made it and may become null when that user is deleted.
+ */
+export const classes = pgTable(
+  "classes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    createdBy: text("created_by").references(() => users.email, { onDelete: "set null" }),
+    /** What a robot or tablet types to enter class mode. It identifies the class and is not a secret; teachers can reset it. */
+    classCode: text("class_code").notNull(),
+    redThreshold: integer("red_threshold").notNull().default(DEFAULT_RED_THRESHOLD),
+    yellowThreshold: integer("yellow_threshold").notNull().default(DEFAULT_YELLOW_THRESHOLD),
+    /** The reporting period, both ends inclusive; null means open on that side. */
+    statsFrom: date("stats_from"),
+    statsTo: date("stats_to"),
+    countedInputs: jsonb("counted_inputs").$type<ClassInputKind[]>().notNull().default([...DEFAULT_COUNTED_INPUTS]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("classes_class_code_uq").on(t.classCode),
+    check("classes_thresholds_ordered", sql`${t.redThreshold} >= 0 and ${t.yellowThreshold} >= ${t.redThreshold}`),
+    check("classes_period_ordered", sql`${t.statsFrom} is null or ${t.statsTo} is null or ${t.statsFrom} <= ${t.statsTo}`),
+  ],
+);
+
+export const classTeachers = pgTable(
+  "class_teachers",
+  {
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    teacherEmail: text("teacher_email")
+      .notNull()
+      .references(() => users.email, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.classId, t.teacherEmail] }), index("class_teachers_teacher_idx").on(t.teacherEmail)],
+);
+
+/**
+ * One row is one student of one class, and it is the student's identity: the web binds a Google account to it, the
+ * robot reaches it by class code and student number. Removing a student only sets removedAt, so history is kept.
+ */
+export const roster = pgTable(
+  "roster",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    studentNo: text("student_no").notNull(),
+    name: text("name").notNull(),
+    /** SHA-256 of the personal invite code; the code itself is shown once, when it is issued or reset. */
+    inviteHash: text("invite_hash").notNull(),
+    boundEmail: text("bound_email").references(() => users.email, { onDelete: "set null" }),
+    /** The Google account ID (see users.googleSub) at binding time, which is what the chat backend and Logs know the student by. */
+    boundSub: text("bound_sub"),
+    boundAt: timestamp("bound_at", { withTimezone: true }),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("roster_invite_hash_uq").on(t.inviteHash),
+    // A removed row frees its student number and its account, so the same person can be added again.
+    uniqueIndex("roster_active_student_no_uq").on(t.classId, t.studentNo).where(sql`${t.removedAt} is null`),
+    uniqueIndex("roster_active_bound_email_uq").on(t.classId, t.boundEmail).where(sql`${t.removedAt} is null`),
+    index("roster_bound_sub_idx").on(t.boundSub),
+  ],
+);
+
+/** The agents a class may use. The project and organization follow from the agent. */
+export const classAgents = pgTable(
+  "class_agents",
+  {
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.classId, t.agentId] }), index("class_agents_agent_idx").on(t.agentId)],
 );
