@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, classes, classTeachers, roster } from "@/db/schema";
+import { auditEvents, classes, classTeachers } from "@/db/schema";
 import { newClassCode } from "./class-code";
 
 export type ClassViewer = { email: string; isAdmin: boolean };
@@ -21,8 +21,10 @@ const summaryColumns = {
   name: classes.name,
   classCode: classes.classCode,
   createdAt: classes.createdAt,
-  students: sql<number>`(select count(*)::int from ${roster} where ${roster.classId} = ${classes.id} and ${roster.removedAt} is null)`,
-  bound: sql<number>`(select count(*)::int from ${roster} where ${roster.classId} = ${classes.id} and ${roster.removedAt} is null and ${roster.boundEmail} is not null)`,
+  // Written out with aliases: in a query without a join drizzle prints columns without their table, and inside these
+  // subqueries a bare "id" would then mean the roster's id, not the class's.
+  students: sql<number>`(select count(*)::int from roster r where r.class_id = "classes"."id" and r.removed_at is null)`,
+  bound: sql<number>`(select count(*)::int from roster r where r.class_id = "classes"."id" and r.removed_at is null and r.bound_email is not null)`,
 };
 
 /**

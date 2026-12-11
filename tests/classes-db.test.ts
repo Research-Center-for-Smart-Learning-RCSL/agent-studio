@@ -100,8 +100,13 @@ describe.skipIf(!url)("classes", () => {
     await add("2", "h2", "o@example.com");
     await add("3", "h3", "a@example.com", true);
     await add("4", "h4", null, true);
-    const [row] = await lib.listClasses(teacher, "mine");
-    expect({ students: row.students, bound: row.bound }).toEqual({ students: 2, bound: 1 });
+    // Every way of reading a class must count the same: the queries differ in whether they join, and that once
+    // changed what the column references in the counting subqueries meant.
+    const counted = (c: { students: number; bound: number } | null | undefined) => ({ students: c?.students, bound: c?.bound });
+    expect(counted((await lib.listClasses(teacher, "mine"))[0])).toEqual({ students: 2, bound: 1 });
+    expect(counted((await lib.listClasses(admin, "all"))[0])).toEqual({ students: 2, bound: 1 });
+    expect(counted(await lib.getClass(teacher, id))).toEqual({ students: 2, bound: 1 });
+    expect(counted(await lib.getClass(admin, id))).toEqual({ students: 2, bound: 1 });
   });
 
   it("returns a class to a teacher of it and to an administrator, and to nobody else", async () => {

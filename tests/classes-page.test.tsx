@@ -5,6 +5,9 @@ vi.mock("../src/app/(app)/classes/new-class-button", () => ({ NewClassButton: ()
 let signedIn: { email: string; isAdmin: boolean; isMember: boolean };
 vi.mock("../src/lib/authz", () => ({ requireUser: async () => signedIn }));
 vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)])) }));
+vi.mock("../src/app/(app)/classes/[id]/roster-panel", () => ({ RosterPanel: ({ classId, students }: { classId: string; students: unknown[] }) => <div data-roster={classId}>{students.length}</div> }));
+const listRoster = vi.fn();
+vi.mock("../src/lib/roster", () => ({ listRoster: (...args: unknown[]) => listRoster(...args) }));
 const listClasses = vi.fn();
 const getClass = vi.fn();
 vi.mock("../src/lib/classes", () => ({ listClasses: (...args: unknown[]) => listClasses(...args), getClass: (...args: unknown[]) => getClass(...args) }));
@@ -20,6 +23,7 @@ beforeEach(() => {
   signedIn = { email: "t@example.test", isAdmin: false, isMember: true };
   listClasses.mockReset().mockResolvedValue([row]);
   getClass.mockReset().mockResolvedValue(row);
+  listRoster.mockReset().mockResolvedValue([{ id: "s1", studentNo: "1", name: "A", bound: false }]);
 });
 
 describe("classes page", () => {
@@ -69,6 +73,12 @@ describe("class page", () => {
     expect(html).toContain("12 位學生，已綁定 8 位");
   });
 
+  it("hands the roster of this class to the roster panel", async () => {
+    const html = await open();
+    expect(listRoster).toHaveBeenCalledWith(signedIn, row.id);
+    expect(html).toContain(`data-roster="${row.id}">1<`);
+  });
+
   it("is not found when the person may not see the class, the same as when it does not exist", async () => {
     getClass.mockResolvedValue(null);
     await expect(open()).rejects.toMatchObject(notFound);
@@ -78,5 +88,6 @@ describe("class page", () => {
     signedIn = { email: "student@example.test", isAdmin: false, isMember: false };
     await expect(open()).rejects.toMatchObject(notFound);
     expect(getClass).not.toHaveBeenCalled();
+    expect(listRoster).not.toHaveBeenCalled();
   });
 });

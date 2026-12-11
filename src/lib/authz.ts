@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { db } from "@/db/client";
 import { memberships, projects, users } from "@/db/schema";
 import { managedOrganizations } from "@/lib/org-admin";
+import { ForbiddenError } from "./forbidden";
 
 export type Role = "viewer" | "editor" | "manager";
 
@@ -72,11 +73,7 @@ export function can(user: CurrentUser, projectId: string, role: Role): boolean {
   return !!granted && rank[granted] >= rank[role];
 }
 
-export class ForbiddenError extends Error {
-  constructor(message = "forbidden") {
-    super(message);
-  }
-}
+export { ForbiddenError };
 
 export async function requireProjectRole(projectId: string, role: Role): Promise<CurrentUser> {
   const user = await requireUser();
