@@ -1,0 +1,81 @@
+import "server-only";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/db/client";
+import { auditEvents, classes, classTeachers, roster } from "@/db/schema";
+import { newClassCode } from "./class-code";
+
+export type ClassViewer = { email: string; isAdmin: boolean };
+
+export type ClassSummary = {
+  id: string;
+  name: string;
+  classCode: string;
+  createdAt: Date;
+  /** Roster rows not removed, and how many of them have a Google account bound. */
+  students: number;
+  bound: number;
+};
+
+const summaryColumns = {
+  id: classes.id,
+  name: classes.name,
+  classCode: classes.classCode,
+  createdAt: classes.createdAt,
+  students: sql<number>`(select count(*)::int from ${roster} where ${roster.classId} = ${classes.id} and ${roster.removedAt} is null)`,
+  bound: sql<number>`(select count(*)::int from ${roster} where ${roster.classId} = ${classes.id} and ${roster.removedAt} is null and ${roster.boundEmail} is not null)`,
+};
+
+/**
+ * The classes a person may see: those they teach, or every class for an administrator who asks for all. Archived
+ * classes are left out. Newest first, since a teacher mostly works with the class they made last.
+ */
+export async function listClasses(viewer: ClassViewer, scope: "mine" | "all"): Promise<ClassSummary[]> {
+  const all = scope === "all" && viewer.isAdmin;
+  const query = db.select(summaryColumns).from(classes);
+  const rows = all
+    ? await query.where(isNull(classes.archivedAt)).orderBy(sql`${classes.createdAt} desc`, asc(classes.name))
+    : await query
+        .innerJoin(classTeachers, eq(classTeachers.classId, classes.id))
+        .where(and(eq(classTeachers.teacherEmail, viewer.email), isNull(classes.archivedAt)))
+        .orderBy(sql`${classes.createdAt} desc`, asc(classes.name));
+  return rows;
+}
+
+/** One class if the person may see it (they teach it, or they are an administrator), otherwise null. */
+export async function getClass(viewer: ClassViewer, id: string): Promise<ClassSummary | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await db
+    .select(summaryColumns)
+    .from(classes)
+    .where(
+      and(
+        eq(classes.id, id),
+        viewer.isAdmin
+          ? undefined
+          : sql`exists (select 1 from ${classTeachers} where ${classTeachers.classId} = ${classes.id} and ${classTeachers.teacherEmail} = ${viewer.email})`,
+      ),
+    );
+  return row ?? null;
+}
+
+function violatesClassCode(error: unknown): boolean {
+  const pg = (error as { cause?: unknown })?.cause ?? error;
+  return (pg as { code?: string; constraint?: string })?.code === "23505" && (pg as { constraint?: string }).constraint === "classes_class_code_uq";
+}
+
+/** Creates a class taught by its creator. A code already in use is drawn again; it is rare, so a few tries are plenty. */
+export async function createClass(creator: ClassViewer, name: string): Promise<{ id: string; classCode: string }> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      return await db.transaction(async (tx) => {
+        const [row] = await tx.insert(classes).values({ name, createdBy: creator.email, classCode: newClassCode() }).returning({ id: classes.id, classCode: classes.classCode });
+        await tx.insert(classTeachers).values({ classId: row.id, teacherEmail: creator.email });
+        await tx.insert(auditEvents).values({ actor: creator.email, action: "class.create", targetType: "class", targetId: row.id, detail: { name } });
+        return row;
+      });
+    } catch (error) {
+      if (!violatesClassCode(error)) throw error;
+    }
+  }
+  throw new Error("無法產生班級代碼，請再試一次");
+}
