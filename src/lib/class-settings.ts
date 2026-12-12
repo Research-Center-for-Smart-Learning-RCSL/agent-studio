@@ -16,5 +16,19 @@ export type ClassInputKind = (typeof CLASS_INPUT_KINDS)[number];
 
 export const DEFAULT_COUNTED_INPUTS: readonly ClassInputKind[] = CLASS_INPUT_KINDS;
 
+/**
+ * Where each kind exists, so the settings page can list them by environment. `both` is the web and the robot, `web` only
+ * the web, `robot` only the robot. No kind exists on the robot alone today: the touch of a body part is also possible on
+ * the web, by clicking the robot on the screen. A Record, so a new kind cannot be added without saying where it exists.
+ */
+export type ClassInputEnvironment = "both" | "web" | "robot";
+
+export const CLASS_INPUT_ENVIRONMENTS: Record<ClassInputKind, ClassInputEnvironment> = {
+  text: "both",
+  next_button: "web",
+  touch: "both",
+  attachment: "both",
+};
+
 export const DEFAULT_RED_THRESHOLD = 3;
 export const DEFAULT_YELLOW_THRESHOLD = 6;

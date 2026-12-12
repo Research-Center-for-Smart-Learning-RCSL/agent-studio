@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Alert, App, Button, Form, Input, Modal, Popconfirm, Space, Table, Tag } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined, MinusCircleOutlined, PlusOutlined, SnippetsOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Dropdown, Form, Input, Modal, Popconfirm, Space, Table, Tag, Tooltip } from "antd";
+import { CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, FileExcelOutlined, FileTextOutlined, MinusCircleOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import type { PlanCounts, PlannedRow } from "@/lib/roster-import";
+import { rosterCsv } from "@/lib/roster-csv";
 import type { RosterStudent } from "@/lib/roster";
 import { useAct } from "../use-act";
 import { addStudentAction, importRosterAction, previewRosterAction, removeStudentAction } from "./roster-actions";
@@ -53,7 +54,7 @@ function PasteModal({ classId, onClose }: { classId: string; onClose: () => void
     <Modal
       open
       width={720}
-      title={t("從試算表貼上名單")}
+      title={t("從試算表匯入名單")}
       onCancel={onClose}
       destroyOnHidden
       footer={[
@@ -150,6 +151,16 @@ function RemoveButton({ classId, student, disabled }: { classId: string; student
   );
 }
 
+// The browser builds the file from what the page already shows, so nothing is requested from the server.
+function download(filename: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 // Everything that shows a message is a child of <App>, which is why RosterPanel itself uses no useAct.
 export function RosterPanel({ classId, students, archived = false }: Props) {
   const { t } = useI18n();
@@ -161,7 +172,26 @@ export function RosterPanel({ classId, students, archived = false }: Props) {
         <header className={styles.header}>
           <h2 id="roster-title" className={styles.sectionTitle}>{t("名單")}</h2>
           <Space wrap>
-            <Button icon={<SnippetsOutlined />} disabled={archived} onClick={() => setDialog("paste")}>{t("從試算表貼上")}</Button>
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  { key: "template", icon: <FileTextOutlined />, label: t("取得試算表範本") },
+                  // Nothing to download from an empty list.
+                  ...(students.length ? [{ key: "current", icon: <DownloadOutlined />, label: t("下載當前名單") }] : []),
+                  { key: "import", icon: <UploadOutlined />, label: t("從試算表匯入"), disabled: archived },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "template") download(t("名單範本") + ".csv", rosterCsv());
+                  else if (key === "current") download(t("班級名單") + ".csv", rosterCsv(students));
+                  else setDialog("paste");
+                },
+              }}
+            >
+              <Tooltip title={t("試算表")}>
+                <Button icon={<FileExcelOutlined />} aria-label={t("試算表")} aria-haspopup="menu" />
+              </Tooltip>
+            </Dropdown>
             <Button icon={<PlusOutlined />} disabled={archived} onClick={() => setDialog("add")}>{t("新增學生")}</Button>
           </Space>
         </header>
@@ -170,7 +200,7 @@ export function RosterPanel({ classId, students, archived = false }: Props) {
           rowKey="id"
           pagination={students.length > 50 ? { pageSize: 50, hideOnSinglePage: true } : false}
           dataSource={students}
-          locale={{ emptyText: t("名單還是空的。可以從試算表貼上，或一位一位新增。") }}
+          locale={{ emptyText: t("名單還是空的。可以從試算表匯入，或一位一位新增。") }}
           scroll={{ x: "max-content" }}
           columns={[
             { title: t("學號"), dataIndex: "studentNo", width: 160 },

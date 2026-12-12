@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Space } from "antd";
+import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, Space } from "antd";
+import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
-import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
+import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
 import { useAct } from "../use-act";
 import { useRouter } from "next/navigation";
 import { addTeacherAction, archiveClassAction, removeTeacherAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
@@ -35,11 +36,16 @@ function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "ar
 
   // Without these labels the stored kinds would be shown as their keys.
   const kindLabels: Record<ClassInputKind, string> = {
-    text: t("打字或說話（網頁與機器人）"),
-    next_button: t("按下綠色的 Next 按鈕（只有網頁）"),
-    touch: t("摸機器人的身體部位（網頁點畫面上的機器人，或摸實體機器人）"),
-    attachment: t("傳送圖片或檔案（網頁與機器人）"),
+    text: t("打字或說話"),
+    next_button: t("按下綠色的 Next 按鈕"),
+    touch: t("摸機器人的身體部位（網頁上點畫面中的機器人，或摸實體機器人）"),
+    attachment: t("傳送圖片或檔案"),
   };
+  const environments: { key: ClassInputEnvironment; title: string; empty: string }[] = [
+    { key: "both", title: t("網頁與機器人都有"), empty: "" },
+    { key: "web", title: t("只有網頁"), empty: "" },
+    { key: "robot", title: t("只有機器人"), empty: t("目前沒有只在機器人上才有的輸入。") },
+  ];
 
   const submit = async (values: FormValues) => {
     // Enter in a field submits the form again even while the button is loading.
@@ -67,7 +73,17 @@ function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "ar
       </Form.Item>
 
       <fieldset className={styles.group}>
-        <legend className={styles.legend}>{t("燈號門檻")}</legend>
+        <legend className={styles.legend}>
+          {t("燈號門檻")}
+          <Popover
+            trigger={["hover", "focus"]}
+            placement="rightTop"
+            content={<p className={styles.popover}>{t("每位學生在統計期間內的「有效互動數」決定燈號：少於紅燈門檻是紅燈，少於黃燈門檻是黃燈，其餘是綠燈。有效互動是成功回覆、且學生輸入不為空的一個回合，並且只計入下方勾選的輸入類型。紅燈門檻設為 0 時不會出現紅燈。")}</p>}
+          >
+            {/* A button, so the explanation opens from the keyboard (focus) and on a touch screen (a tap is a hover there) as well as on hover. Not "click" too: that closes what the hover just opened. */}
+            <Button type="text" size="small" className={styles.infoButton} icon={<ExclamationCircleOutlined />} aria-label={t("說明：燈號門檻")} />
+          </Popover>
+        </legend>
         <div className={styles.pair}>
           <Form.Item name="redThreshold" label={t("紅燈門檻")} rules={[{ required: true, type: "number", min: 0, max: 1000, message: t("門檻必須是 0 到 1000 的整數") }]}>
             <InputNumber min={0} max={1000} precision={0} style={{ width: "100%" }} />
@@ -99,8 +115,19 @@ function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "ar
 
       <fieldset className={styles.group}>
         <legend className={styles.legend}>{t("計入有效互動的輸入")}</legend>
+        <p className={styles.hint}>{t("這裡的「環境」是指學生和 Agent 對話所用的執行環境：網頁（用瀏覽器開啟 agent.rcsl.online），或實體機器人。不同環境能用的輸入方式不一樣，所以依環境分開列出；勾選的輸入才會計入有效互動。")}</p>
         <Form.Item name="countedInputs" rules={[{ required: true, type: "array", min: 1, message: t("至少要選一種輸入類型") }]}>
-          <Checkbox.Group className={styles.checks} options={CLASS_INPUT_KINDS.map((kind) => ({ value: kind, label: kindLabels[kind] }))} />
+          <Checkbox.Group className={styles.environments}>
+            {environments.map(({ key, title, empty }) => {
+              const kinds = CLASS_INPUT_KINDS.filter((kind) => CLASS_INPUT_ENVIRONMENTS[kind] === key);
+              return (
+                <div key={key} role="group" aria-label={title} className={styles.environment}>
+                  <h4 className={styles.environmentTitle}>{title}</h4>
+                  {kinds.length === 0 ? <p className={styles.hint}>{empty}</p> : <div className={styles.checks}>{kinds.map((kind) => <Checkbox key={kind} value={kind}>{kindLabels[kind]}</Checkbox>)}</div>}
+                </div>
+              );
+            })}
+          </Checkbox.Group>
         </Form.Item>
         <p className={styles.hint}>{t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。")}</p>
       </fieldset>
