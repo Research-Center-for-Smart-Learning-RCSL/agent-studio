@@ -31,7 +31,7 @@ DATABASE_URL=... npx tsx scripts/load-export.ts prompt-export.jsonl
 Until 2026-11-30 authors can still save versions on platform.openai.com, which Studio does not see. When someone reports a missing version, re-export only that project's agents; versions already exported are skipped, so each agent costs about two small calls. The export file must be owned by root inside the container (`/tmp` is sticky and `fs.protected_regular` blocks appending to another user's file there):
 
 ```sh
-B=~/agent-studio-export/prompt-export-20261122.jsonl
+B=~/agent-studio-ops/export/prompt-export-20261122.jsonl
 docker cp $B kebbi-browser-backend:/tmp/prompt-export.jsonl
 docker exec kebbi-browser-backend chown 0:0 /tmp/prompt-export.jsonl
 IDS=$(docker compose exec -T db psql -U studio -d agent_studio -tA   -c "select id from agents where project_id = '<proj_...>'" | tr -d '' | tr '
