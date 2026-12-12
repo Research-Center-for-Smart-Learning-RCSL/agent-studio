@@ -13,16 +13,16 @@ export class ClassAdminError extends Error {}
 const ARCHIVED = "班級已封存，不能修改設定";
 
 /** The class if the person teaches it or administers, otherwise a refusal that does not say whether it exists. */
-async function reachable(viewer: ClassViewer, classId: string) {
+export async function reachable(viewer: ClassViewer, classId: string) {
   const found = await getClass(viewer, classId);
   if (!found) throw new ForbiddenError();
   return found;
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** The class row, locked until the transaction ends, so two changes to one class never interleave. */
-async function lockClass(tx: Tx, classId: string) {
+export async function lockClass(tx: Tx, classId: string) {
   const [row] = await tx.select().from(classes).where(eq(classes.id, classId)).for("update");
   if (!row) throw new ForbiddenError();
   return row;

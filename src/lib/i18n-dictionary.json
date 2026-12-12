@@ -1047,7 +1047,22 @@
     "這個班級已封存，名單與設定不能修改。恢復後可以再修改。": "This class is archived, so its roster and settings cannot be changed. Restore it to change them again.",
     "封存後名單與設定不能修改，班級會移到班級列表下方的「已封存」。可以隨時恢復。": "An archived class cannot have its roster or settings changed, and moves to “Archived classes” below the class list. You can restore it at any time.",
     "封存這個班級？": "Archive this class?",
-    "班級已封存，不能修改設定": "The class is archived, so its settings cannot be changed"
+    "班級已封存，不能修改設定": "The class is archived, so its settings cannot be changed",
+    "共同授課老師": "Co-teachers",
+    "對方已經是這個班級的老師": "That person already teaches this class",
+    "已加入老師": "Teacher added",
+    "已移除老師": "Teacher removed",
+    "移除 {0}": "Remove {0}",
+    "移除這位老師？": "Remove this teacher?",
+    "老師可以看到並管理這個班級。對方需要已經登入過 Studio，並且是管理員或已加入某個組織或專案。": "A teacher can see and manage this class. They must have signed in to Studio before, and be an administrator or a member of an organization or project.",
+    "老師的電子郵件": "Teacher's email",
+    "退出後你就看不到這個班級了。": "After you leave, you will no longer see this class.",
+    "退出這個班級？": "Leave this class?",
+    "（你）": "(you)",
+    "請輸入有效的電子郵件": "Enter a valid email address",
+    "找不到這個帳號，或對方還不能使用班級功能": "No such account, or that person cannot use classes yet",
+    "班級至少要有一位老師": "A class needs at least one teacher",
+    "班級已封存，不能修改老師": "The class is archived, so its teachers cannot be changed"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2097,6 +2112,21 @@
     "這個班級已封存，名單與設定不能修改。恢復後可以再修改。": "Ta klasa jest zarchiwizowana, więc nie można zmieniać jej listy ani ustawień. Przywróć ją, aby znów je zmieniać.",
     "封存後名單與設定不能修改，班級會移到班級列表下方的「已封存」。可以隨時恢復。": "Zarchiwizowanej klasy nie można zmieniać, a lista i ustawienia są zablokowane; klasa trafia do „Zarchiwizowane klasy” pod listą. Można ją przywrócić w każdej chwili.",
     "封存這個班級？": "Zarchiwizować tę klasę?",
-    "班級已封存，不能修改設定": "Klasa jest zarchiwizowana, więc nie można zmieniać jej ustawień"
+    "班級已封存，不能修改設定": "Klasa jest zarchiwizowana, więc nie można zmieniać jej ustawień",
+    "共同授課老師": "Współprowadzący",
+    "對方已經是這個班級的老師": "Ta osoba już prowadzi tę klasę",
+    "已加入老師": "Dodano nauczyciela",
+    "已移除老師": "Usunięto nauczyciela",
+    "移除 {0}": "Usuń {0}",
+    "移除這位老師？": "Usunąć tego nauczyciela?",
+    "老師可以看到並管理這個班級。對方需要已經登入過 Studio，並且是管理員或已加入某個組織或專案。": "Nauczyciel może widzieć tę klasę i nią zarządzać. Musi wcześniej zalogować się do Studio oraz być administratorem albo członkiem organizacji lub projektu.",
+    "老師的電子郵件": "E-mail nauczyciela",
+    "退出後你就看不到這個班級了。": "Po wyjściu nie zobaczysz już tej klasy.",
+    "退出這個班級？": "Opuścić tę klasę?",
+    "（你）": "(ty)",
+    "請輸入有效的電子郵件": "Wpisz prawidłowy adres e-mail",
+    "找不到這個帳號，或對方還不能使用班級功能": "Nie znaleziono konta albo ta osoba nie może jeszcze korzystać z klas",
+    "班級至少要有一位老師": "Klasa musi mieć co najmniej jednego nauczyciela",
+    "班級已封存，不能修改老師": "Klasa jest zarchiwizowana, więc nie można zmieniać jej nauczycieli"
   }
 }

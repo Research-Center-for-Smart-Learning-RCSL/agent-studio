@@ -7,12 +7,14 @@ vi.mock("../src/lib/authz", () => ({ requireUser: async () => signedIn }));
 vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)])) }));
 vi.mock("../src/app/(app)/classes/[id]/roster-panel", () => ({ RosterPanel: ({ classId, students, archived }: { classId: string; students: unknown[]; archived: boolean }) => <div data-roster={classId} data-archived={String(archived)}>{students.length}</div> }));
 vi.mock("../src/app/(app)/classes/[id]/settings-panel", () => ({
-  SettingsPanel: ({ classId, classCode, archived, settings }: { classId: string; classCode: string; archived: boolean; settings: { redThreshold: number; name: string } }) => (
-    <div data-settings={classId} data-code={classCode} data-archived={String(archived)}>{settings.name}/{settings.redThreshold}</div>
+  SettingsPanel: ({ classId, classCode, archived, settings, me, teachers }: { classId: string; classCode: string; archived: boolean; settings: { redThreshold: number; name: string }; me: string; teachers: { email: string }[] }) => (
+    <div data-settings={classId} data-code={classCode} data-archived={String(archived)} data-me={me} data-teachers={teachers.map((t) => t.email).join(",")}>{settings.name}/{settings.redThreshold}</div>
   ),
 }));
 const listRoster = vi.fn();
 vi.mock("../src/lib/roster", () => ({ listRoster: (...args: unknown[]) => listRoster(...args) }));
+const listTeachers = vi.fn();
+vi.mock("../src/lib/class-teachers", () => ({ listTeachers: (...args: unknown[]) => listTeachers(...args) }));
 const listClasses = vi.fn();
 const getClass = vi.fn();
 vi.mock("../src/lib/classes", () => ({ listClasses: (...args: unknown[]) => listClasses(...args), getClass: (...args: unknown[]) => getClass(...args) }));
@@ -33,6 +35,7 @@ beforeEach(() => {
   archivedRows = [];
   listClasses.mockReset().mockImplementation(async (_viewer: unknown, _scope: string, state?: string) => (state === "archived" ? archivedRows : [row]));
   getClass.mockReset().mockResolvedValue(row);
+  listTeachers.mockReset().mockResolvedValue([{ email: "t@example.test", name: "T", addedAt: new Date() }, { email: "u@example.test", name: null, addedAt: new Date() }]);
   listRoster.mockReset().mockResolvedValue([{ id: "s1", studentNo: "1", name: "A", bound: false }]);
 });
 
@@ -145,6 +148,16 @@ describe("class page", () => {
     expect(html).toContain("Section A/3");
     expect(html).not.toContain("data-roster=");
     expect(listRoster).not.toHaveBeenCalled();
+  });
+
+  it("gives the settings tab the teachers of this class and who is looking, and reads them only there", async () => {
+    const html = await open(row.id, { tab: "settings" });
+    expect(listTeachers).toHaveBeenCalledWith(signedIn, row.id);
+    expect(html).toContain('data-me="t@example.test"');
+    expect(html).toContain('data-teachers="t@example.test,u@example.test"');
+    listTeachers.mockClear();
+    await open();
+    expect(listTeachers).not.toHaveBeenCalled();
   });
 
   it("links the tabs by address and marks the open one", async () => {

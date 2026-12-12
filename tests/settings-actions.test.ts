@@ -17,15 +17,24 @@ vi.mock("../src/lib/class-admin", () => ({
   setClassArchived: (...args: unknown[]) => setClassArchived(...args),
 }));
 
-const { saveSettingsAction, resetClassCodeAction, archiveClassAction } = await import("../src/app/(app)/classes/[id]/settings-actions");
+const addTeacher = vi.fn();
+const removeTeacher = vi.fn();
+vi.mock("../src/lib/class-teachers", () => ({
+  addTeacher: (...args: unknown[]) => addTeacher(...args),
+  removeTeacher: (...args: unknown[]) => removeTeacher(...args),
+}));
+
+const { saveSettingsAction, resetClassCodeAction, archiveClassAction, addTeacherAction, removeTeacherAction } = await import("../src/app/(app)/classes/[id]/settings-actions");
 
 const id = "11111111-1111-4111-8111-111111111111";
 const input = { name: " Section A ", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["timeout", "text"] };
-const calls = () => [updateClassSettings, resetClassCode, setClassArchived].reduce((n, fn) => n + fn.mock.calls.length, 0);
+const calls = () => [updateClassSettings, resetClassCode, setClassArchived, addTeacher, removeTeacher].reduce((n, fn) => n + fn.mock.calls.length, 0);
 
 beforeEach(() => {
   signedIn = { email: "t@example.test", isAdmin: false, isMember: true };
-  for (const fn of [updateClassSettings, resetClassCode, setClassArchived, revalidatePath]) fn.mockReset();
+  for (const fn of [updateClassSettings, resetClassCode, setClassArchived, addTeacher, removeTeacher, revalidatePath]) fn.mockReset();
+  addTeacher.mockResolvedValue({ added: true, email: "b@example.test" });
+  removeTeacher.mockResolvedValue({ removed: true });
   updateClassSettings.mockResolvedValue({ changed: ["name"] });
   resetClassCode.mockResolvedValue({ classCode: "NEW234" });
   setClassArchived.mockResolvedValue({ changed: true });
@@ -36,6 +45,8 @@ describe("class settings actions", () => {
     ["saveSettingsAction", () => saveSettingsAction(id, input)],
     ["resetClassCodeAction", () => resetClassCodeAction(id)],
     ["archiveClassAction", () => archiveClassAction(id, true)],
+    ["addTeacherAction", () => addTeacherAction(id, "b@example.test")],
+    ["removeTeacherAction", () => removeTeacherAction(id, "b@example.test")],
   ];
 
   for (const [name, run] of attempts) {
@@ -58,6 +69,8 @@ describe("class settings actions", () => {
       expect((await saveSettingsAction(bad, input)).ok, bad).toBe(false);
       expect((await resetClassCodeAction(bad)).ok, bad).toBe(false);
       expect((await archiveClassAction(bad, true)).ok, bad).toBe(false);
+      expect((await addTeacherAction(bad, "b@example.test")).ok, bad).toBe(false);
+      expect((await removeTeacherAction(bad, "b@example.test")).ok, bad).toBe(false);
     }
     expect(calls()).toBe(0);
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -89,6 +102,25 @@ describe("class settings actions", () => {
     revalidatePath.mockClear();
     resetClassCode.mockRejectedValue(new Error("班級已封存，不能修改設定"));
     expect(await resetClassCodeAction(id)).toEqual({ ok: false, error: "班級已封存，不能修改設定" });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("hands the teacher actions the class and the email as typed, and the library does the checking", async () => {
+    await addTeacherAction(id, " B@Example.test ");
+    expect(addTeacher).toHaveBeenCalledWith(signedIn, id, " B@Example.test ");
+    await removeTeacherAction(id, "b@example.test");
+    expect(removeTeacher).toHaveBeenCalledWith(signedIn, id, "b@example.test");
+  });
+
+  it("turns a non-string email into text rather than passing it on, so a stray value cannot reach the library as an object", async () => {
+    await addTeacherAction(id, { toString: () => "x" } as never);
+    await removeTeacherAction(id, ["b@example.test"] as never);
+    expect([addTeacher.mock.calls[0][2], removeTeacher.mock.calls[0][2]].map((v) => typeof v)).toEqual(["string", "string"]);
+  });
+
+  it("answers a refusal from the library with its message, and refreshes nothing", async () => {
+    removeTeacher.mockRejectedValue(new Error("班級至少要有一位老師"));
+    expect(await removeTeacherAction(id, "b@example.test")).toEqual({ ok: false, error: "班級至少要有一位老師" });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
