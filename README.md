@@ -56,6 +56,10 @@ The compose network's subnet must be pinned with `STUDIO_SUBNET`. Left to Docker
 
 The app listens on 192.168.100.18:8040. Nginx Proxy Manager forwards `studio.rcsl.online` to it, with a Let's Encrypt certificate. The Google OAuth client needs `https://studio.rcsl.online/api/auth/callback/google` as an authorized redirect URI. agent.rcsl.online then needs `STUDIO_API` and `STUDIO_RUNTIME_TOKEN` (see `docs/agent-studio.md` in that repository).
 
+## Backup
+
+The database is dumped every day and restored into a throwaway database once a month to check the dump; see `docs/backup.md` for where the files are, how to tell that it works, and how to restore.
+
 ## Runtime API
 
 | Method and path | Result |
