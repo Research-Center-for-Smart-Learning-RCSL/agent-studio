@@ -1,7 +1,7 @@
 import { LanguageSelect } from "@/lib/i18n-client";
 import { getLocale, getTranslator } from "@/lib/i18n-server";
 import { signOut } from "@/auth";
-import { canOpenRuntimes } from "@/lib/access";
+import { canOpenClasses, canOpenRuntimes } from "@/lib/access";
 import { canOpenAdmin, requireUser } from "@/lib/authz";
 import { logsConfigured } from "@/lib/logs";
 import { cookies } from "next/headers";
@@ -31,6 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const items: { key: SidebarKey; label: string }[] = [
     { key: "agents", label: "Agents" },
     ...(canOpenRuntimes(user) ? [{ key: "runtimes" as const, label: t("執行環境") }] : []),
+    ...(canOpenClasses(user) ? [{ key: "classes" as const, label: t("班級") }] : []),
     ...(logsConfigured() ? [{ key: "logs" as const, label: "Logs" }] : []),
     ...(canOpenAdmin(user) ? [{ key: "admin" as const, label: t("管理") }] : []),
   ];

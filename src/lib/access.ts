@@ -4,3 +4,9 @@
  * project roles, because a member of an organization that has no project yet has no project role.
  */
 export const canOpenRuntimes = (user: { isAdmin: boolean; isMember: boolean }) => user.isAdmin || user.isMember;
+
+/**
+ * Classes may be created by anyone the runtimes page is open to: there is no teacher application. A student has a
+ * Google account and nothing else, so the entry stays hidden from them.
+ */
+export const canOpenClasses = canOpenRuntimes;

@@ -25,7 +25,7 @@ import { initialModel, maxModelPresets, parseModelPresets } from "@/lib/models";
 import { limitViolations, limitsOf } from "@/lib/model-limits";
 import { PRICING_SOURCE_URL, parseStandardPrices } from "@/lib/model-price";
 import { registryText } from "@/lib/input-text";
-import { logEvent, shortMessage } from "@/lib/request-log";
+import { runAction, type ActionResult } from "@/lib/run-action";
 import { sanitizeTools, toRuntimeMessages } from "@/lib/openai-shape";
 import { addProjectKey, importRegistryKeys, revokeProjectKey, verifyProjectKey } from "@/lib/project-keys";
 import { acknowledgeRegistryDrift } from "@/lib/registry-drift-store";
@@ -33,26 +33,9 @@ import { addOrganization, addProjectFromRegistry } from "@/lib/rcsl";
 import { encryptSecret, validateToolSecrets } from "@/lib/secrets";
 import { checkSettings, settingsCheckConfigured } from "@/lib/settings-check";
 
-export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+export type { ActionResult };
 
-async function run<T>(action: string, fn: () => Promise<T>): Promise<ActionResult<T>> {
-  try {
-    return { ok: true, data: await fn() };
-  } catch (error) {
-    if (error instanceof ForbiddenError) {
-      logEvent("action_failed", { action, kind: "forbidden" });
-      return { ok: false, error: "沒有權限" };
-    }
-    if (error instanceof z.ZodError) {
-      logEvent("action_failed", { action, kind: "validation", message: shortMessage(error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")) });
-      return { ok: false, error: error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
-    }
-    // redirect() and notFound() must propagate.
-    if (error && typeof error === "object" && "digest" in error) throw error;
-    logEvent("action_failed", { action, kind: "error", message: shortMessage(error) });
-    return { ok: false, error: (error as Error).message };
-  }
-}
+const run = runAction;
 
 const messageSchema = z.object({
   role: z.enum(["developer", "system", "user", "assistant"]),
