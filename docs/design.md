@@ -64,7 +64,7 @@ Class management adds four tables. Anyone who holds a membership, in any role, m
 
 ## Runtime API
 
-All runtime endpoints require `Authorization: Bearer <service token>` and are read-only.
+All runtime endpoints require `Authorization: Bearer <service token>` and only read; the account lookup is a POST because it carries an email.
 
 | Method and path | Result |
 |---|---|
@@ -72,6 +72,9 @@ All runtime endpoints require `Authorization: Bearer <service token>` and are re
 | `GET /api/runtime/v1/directory` | Active organizations and projects by name and OpenAI id, in the shape of the RCSL `/openai/summary` list (`status`, `msg`, `data`), so a service that reads that list can read Studio instead |
 | `GET /api/runtime/v1/agents/{id}` | Published version, project and organization metadata, ordered role-tagged `messages`, and inline Responses fields in `request` |
 | `GET /api/runtime/v1/agents/{id}?version=N` | The given version, same shape |
+| `POST /api/runtime/v1/accounts/agents` | Body `{email?, sub?}` (one at least). `{restricted: false}` or `{restricted: true, agents: [{id, name, organization, project}]}`: the agents an account may use |
+
+The account lookup is how the chat backend learns what a student may use (`src/lib/account-agents.ts`). An account is restricted when it is bound, by email or by Google ID (either one: both come from the same verified sign-in, and Studio's ID has not been confirmed to equal the chat backend's, risk 10, so requiring both would turn a mismatch into a student nobody restricts), to a student who is not removed in a class that is not archived. What it may use is the union of the agents of those classes and the ones given to the student by name, minus the ones that cannot be used now (a draft, archived, or in a deactivated project). A restricted student with nothing usable gets an empty list, which means none, not freedom. Everyone else is not restricted: an account bound to no class, and any administrator or member of an organization or project even when bound (a teacher trying a link out). Each agent carries the organization and project names the chat request carries, because creating a conversation and speech have no agent id and can only be checked against the project. The answer is never cached by a client and the account is never logged.
 
 The list endpoint replaces `GET /openai/prompts/<project_id>` on the RCSL data API. Its rows keep the fields agent.rcsl.online already reads (`id`, `name`, `default_version`) so the selector code changes minimally.
 
