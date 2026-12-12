@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, classes, classTeachers, roster } from "@/db/schema";
+import { auditEvents, classes, classTeachers } from "@/db/schema";
 import { newClassCode } from "./class-code";
 
 export type ClassViewer = { email: string; isAdmin: boolean };
@@ -11,6 +11,7 @@ export type ClassSummary = {
   name: string;
   classCode: string;
   createdAt: Date;
+  archivedAt: Date | null;
   /** Roster rows not removed, and how many of them have a Google account bound. */
   students: number;
   bound: number;
@@ -21,8 +22,11 @@ const summaryColumns = {
   name: classes.name,
   classCode: classes.classCode,
   createdAt: classes.createdAt,
-  students: sql<number>`(select count(*)::int from ${roster} where ${roster.classId} = ${classes.id} and ${roster.removedAt} is null)`,
-  bound: sql<number>`(select count(*)::int from ${roster} where ${roster.classId} = ${classes.id} and ${roster.removedAt} is null and ${roster.boundEmail} is not null)`,
+  archivedAt: classes.archivedAt,
+  // Written out with aliases: in a query without a join drizzle prints columns without their table, and inside these
+  // subqueries a bare "id" would then mean the roster's id, not the class's.
+  students: sql<number>`(select count(*)::int from roster r where r.class_id = "classes"."id" and r.removed_at is null)`,
+  bound: sql<number>`(select count(*)::int from roster r where r.class_id = "classes"."id" and r.removed_at is null and r.bound_email is not null)`,
 };
 
 /**
@@ -43,7 +47,8 @@ export async function listClasses(viewer: ClassViewer, scope: "mine" | "all"): P
 
 /** One class if the person may see it (they teach it, or they are an administrator), otherwise null. */
 export async function getClass(viewer: ClassViewer, id: string): Promise<ClassSummary | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  // The exact layout the database accepts for a uuid; anything else would make it raise instead of finding nothing.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   const [row] = await db
     .select(summaryColumns)
     .from(classes)

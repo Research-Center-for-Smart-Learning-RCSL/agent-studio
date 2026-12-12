@@ -1,7 +1,7 @@
 /**
  * The kinds of student input a turn can carry. Besides typed text, the tablet and robot send control inputs on the
  * student's behalf (NEXT STEP, BELLY TOUCHED, TIMEOUT, an attachment marker). Each class chooses which kinds count as
- * a valid interaction; docs/design.md explains why that matters for the traffic-light thresholds.
+ * a valid interaction, which is what the red and yellow thresholds count.
  */
 export const CLASS_INPUT_KINDS = ["text", "next_step", "belly_touched", "timeout", "attachment"] as const;
 

@@ -42,3 +42,12 @@ a.card:hover { border-color: var(--studio-accent); }
 .facts { display: grid; gap: 6px; margin: 0; }
 .facts dt { color: var(--studio-muted); font-size: 13px; }
 .facts dd { margin: 0; font-size: 16px; }
+
+.roster { display: grid; gap: 12px; margin-top: 8px; }
+.sectionTitle { margin: 0; font-size: 18px; }
+.hint { margin: 0; color: var(--studio-muted); font-size: 14px; }
+.previewBlock { display: grid; gap: 8px; margin-top: 12px; }
+.errorRow td { background: #fff1f0; }
+
+/* Read by screen readers only: a column whose header would repeat the button text. */
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { ForbiddenError } from "@/lib/authz";
-import { logEvent, shortMessage } from "@/lib/request-log";
+import { ForbiddenError } from "@/lib/forbidden";
+import { isDatabaseError, logEvent, shortMessage } from "@/lib/request-log";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -20,6 +20,8 @@ export async function runAction<T>(action: string, fn: () => Promise<T>): Promis
     // redirect() and notFound() must propagate.
     if (error && typeof error === "object" && "digest" in error) throw error;
     logEvent("action_failed", { action, kind: "error", message: shortMessage(error) });
+    // A database error message holds the SQL and every parameter, that is, what the caller typed and table names.
+    if (error instanceof Error && isDatabaseError(error)) return { ok: false, error: "資料庫發生錯誤，請稍後再試" };
     return { ok: false, error: (error as Error).message };
   }
 }

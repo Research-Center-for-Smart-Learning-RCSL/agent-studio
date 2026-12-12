@@ -7,7 +7,13 @@ import { ForbiddenError, requireUser } from "@/lib/authz";
 import { createClass } from "@/lib/classes";
 import { runAction } from "@/lib/run-action";
 
-const nameSchema = z.string().trim().min(1, "請輸入班級名稱").max(80, "班級名稱最多 80 個字");
+const nameSchema = z
+  .string()
+  .trim()
+  .min(1, "請輸入班級名稱")
+  .max(80, "班級名稱最多 80 個字")
+  // A NUL cannot be stored by the database, and no other control character belongs in a name.
+  .refine((value) => !/\p{Cc}/u.test(value), "班級名稱含有不能使用的字元");
 
 export async function createClassAction(name: string) {
   return runAction("createClassAction", async () => {
