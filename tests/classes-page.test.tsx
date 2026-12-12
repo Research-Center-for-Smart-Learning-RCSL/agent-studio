@@ -13,6 +13,17 @@ vi.mock("../src/app/(app)/classes/[id]/settings-panel", () => ({
 }));
 const listRoster = vi.fn();
 vi.mock("../src/lib/roster", () => ({ listRoster: (...args: unknown[]) => listRoster(...args) }));
+vi.mock("../src/app/(app)/classes/[id]/agents-panel", () => ({
+  AgentsPanel: ({ classId, archived, assigned, assignable }: { classId: string; archived: boolean; assigned: { id: string }[]; assignable: { id: string }[] }) => (
+    <div data-agents={classId} data-archived={String(archived)} data-assigned={assigned.map((a) => a.id).join(",")} data-assignable={assignable.map((a) => a.id).join(",")} />
+  ),
+}));
+const listAssignedAgents = vi.fn();
+const listAssignableAgents = vi.fn();
+vi.mock("../src/lib/class-agents", () => ({
+  listAssignedAgents: (...args: unknown[]) => listAssignedAgents(...args),
+  listAssignableAgents: (...args: unknown[]) => listAssignableAgents(...args),
+}));
 const listTeachers = vi.fn();
 vi.mock("../src/lib/class-teachers", () => ({ listTeachers: (...args: unknown[]) => listTeachers(...args) }));
 const listClasses = vi.fn();
@@ -35,6 +46,8 @@ beforeEach(() => {
   archivedRows = [];
   listClasses.mockReset().mockImplementation(async (_viewer: unknown, _scope: string, state?: string) => (state === "archived" ? archivedRows : [row]));
   getClass.mockReset().mockResolvedValue(row);
+  listAssignedAgents.mockReset().mockResolvedValue([{ id: "agt_1" }]);
+  listAssignableAgents.mockReset().mockResolvedValue([{ id: "agt_2" }, { id: "agt_3" }]);
   listTeachers.mockReset().mockResolvedValue([{ email: "t@example.test", name: "T", addedAt: new Date() }, { email: "u@example.test", name: null, addedAt: new Date() }]);
   listRoster.mockReset().mockResolvedValue([{ id: "s1", studentNo: "1", name: "A", bound: false }]);
 });
@@ -132,7 +145,7 @@ describe("class page", () => {
   });
 
   it("opens on the roster, and takes an unknown tab for the roster", async () => {
-    for (const tab of [undefined, "nonsense", "agents"]) {
+    for (const tab of [undefined, "nonsense", "results"]) {
       listRoster.mockClear();
       const html = await open(row.id, tab ? { tab } : {});
       expect(html).toContain("data-roster=");
@@ -160,9 +173,34 @@ describe("class page", () => {
     expect(listTeachers).not.toHaveBeenCalled();
   });
 
+  it("shows the agents of this class and what can be added on the agents tab, and reads nothing for the other tabs", async () => {
+    const html = await open(row.id, { tab: "agents" });
+    expect(listAssignedAgents).toHaveBeenCalledWith(signedIn, row.id);
+    expect(listAssignableAgents).toHaveBeenCalledWith(signedIn, row.id);
+    expect(html).toContain(`data-agents="${row.id}"`);
+    expect(html).toContain('data-assigned="agt_1"');
+    expect(html).toContain('data-assignable="agt_2,agt_3"');
+    expect(listRoster).not.toHaveBeenCalled();
+    listAssignedAgents.mockClear();
+    listAssignableAgents.mockClear();
+    await open();
+    await open(row.id, { tab: "settings" });
+    expect(listAssignedAgents).not.toHaveBeenCalled();
+    expect(listAssignableAgents).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing to add on an archived class, and does not look it up", async () => {
+    getClass.mockResolvedValue({ ...row, archivedAt: new Date() });
+    const html = await open(row.id, { tab: "agents" });
+    expect(html).toContain('data-archived="true"');
+    expect(html).toContain('data-assignable=""');
+    expect(listAssignableAgents).not.toHaveBeenCalled();
+  });
+
   it("links the tabs by address and marks the open one", async () => {
     const roster = await open();
     expect(roster).toContain(`href="/classes/${row.id}"`);
+    expect(roster).toContain(`href="/classes/${row.id}?tab=agents"`);
     expect(roster).toContain(`href="/classes/${row.id}?tab=settings"`);
     expect(roster).toMatch(/aria-current="page"[^>]*>名單/);
     expect(await open(row.id, { tab: "settings" })).toMatch(/aria-current="page"[^>]*>班級設定/);
