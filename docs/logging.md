@@ -14,6 +14,8 @@ Studio writes one JSON object per line to the container's output, so `docker log
 
 `logs_scope_failed` is written when Studio could not read Logs' agent list to find other spellings of a project name (see `docs/logs-integration.md`). `reason` is `http <status>`, `unexpected_body`, or the error message of a failed call such as a timeout. Logs pages keep working with Studio's own project names, so a project whose name Logs spells differently shows no turns while this happens; it is retried after 30 seconds.
 
+`google_sub_failed` is written when the Google account ID of a signed-in user could not be stored (`src/lib/google-account.ts`). `message` is `database query failed (<SQLSTATE>)`, never the value. SQLSTATE `23505` means another user row already holds that ID, for example because the person's Google account changed its email, and the sign-in itself still succeeded. The line does not name the user.
+
 Pages and static assets are not logged as requests; only their errors are, through `request_error`.
 
 ## Database errors
