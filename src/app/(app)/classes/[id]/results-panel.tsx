@@ -1,0 +1,91 @@
+"use client";
+
+import { useMemo } from "react";
+import { Alert, Table, Tag } from "antd";
+import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
+import { useI18n } from "@/lib/i18n-client";
+import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
+import { lightCounts, reportRows, SAMPLE_STUDENTS, type Light, type ReportRow } from "@/lib/class-report";
+import styles from "../classes.module.css";
+
+type Props = {
+  redThreshold: number;
+  yellowThreshold: number;
+  statsFrom: string | null;
+  statsTo: string | null;
+  countedInputs: ClassInputKind[];
+  /** The moment the page was rendered, so the days since the last use do not depend on the browser's clock. */
+  now: string;
+};
+
+const LIGHT_ICON: Record<Light, React.ReactNode> = {
+  red: <CloseCircleOutlined />,
+  yellow: <ExclamationCircleOutlined />,
+  green: <CheckCircleOutlined />,
+};
+const LIGHT_COLOR: Record<Light, string> = { red: "error", yellow: "warning", green: "success" };
+
+/** The results of the class. Until Logs Manager can tell accounts apart it shows made-up students, and says so at the top. */
+export function ResultsPanel({ redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs, now }: Props) {
+  const { t } = useI18n();
+  const rows = useMemo(
+    () => reportRows(SAMPLE_STUDENTS, { countedInputs, redThreshold, yellowThreshold }, new Date(now)),
+    [countedInputs, redThreshold, yellowThreshold, now],
+  );
+  const counts = lightCounts(rows);
+  const lightLabel: Record<Light, string> = { red: t("紅燈"), yellow: t("黃燈"), green: t("綠燈") };
+  const kindLabels: Record<ClassInputKind, string> = {
+    text: t("打字或說話"),
+    next_button: t("Next 按鈕"),
+    touch: t("摸機器人"),
+    attachment: t("附件"),
+  };
+  const counted = new Set<ClassInputKind>(countedInputs);
+  const period = statsFrom || statsTo ? t("{0} 至 {1}", [statsFrom ?? t("最早"), statsTo ?? t("今天")]) : t("不限期間");
+
+  return (
+    <div className={styles.results}>
+      <Alert type="warning" showIcon title={t("範例資料，尚未連接 Logs")} description={t("下表是虛構的學生，用來預覽版面與燈號。連接 Logs 後會換成班上學生的實際用量。")} />
+      <dl className={styles.facts}>
+        <div><dt>{t("統計期間")}</dt><dd>{period}</dd></div>
+        <div><dt>{t("燈號門檻")}</dt><dd>{t("有效互動少於 {0} 為紅燈，少於 {1} 為黃燈", [redThreshold, yellowThreshold])}</dd></div>
+        <div>
+          <dt>{t("全班燈號")}</dt>
+          <dd className={styles.lightSummary}>
+            {(["red", "yellow", "green"] as const).map((light) => (
+              <Tag key={light} icon={LIGHT_ICON[light]} color={LIGHT_COLOR[light]}>{t("{0} {1} 位", [lightLabel[light], counts[light]])}</Tag>
+            ))}
+          </dd>
+        </div>
+      </dl>
+      <Table<ReportRow>
+        size="middle"
+        rowKey="studentNo"
+        pagination={false}
+        dataSource={rows}
+        scroll={{ x: "max-content" }}
+        columns={[
+          { title: t("學號"), dataIndex: "studentNo", width: 90 },
+          { title: t("姓名"), dataIndex: "name" },
+          { title: t("有效互動數"), dataIndex: "effective", align: "right", sorter: (a, b) => a.effective - b.effective },
+          ...CLASS_INPUT_KINDS.map((kind) => ({
+            title: counted.has(kind) ? kindLabels[kind] : t("{0}（不計入）", [kindLabels[kind]]),
+            key: kind,
+            align: "right" as const,
+            className: counted.has(kind) ? undefined : styles.notCounted,
+            render: (_: unknown, row: ReportRow) => row.byKind[kind],
+          })),
+          { title: t("對話數"), dataIndex: "conversations", align: "right" },
+          { title: t("平均輪次"), dataIndex: "averageTurns", align: "right", render: (value: number | null) => value ?? t("無") },
+          { title: t("最後使用"), dataIndex: "lastUsed", render: (value: string | null) => value ?? t("未使用") },
+          {
+            title: t("燈號"),
+            dataIndex: "light",
+            sorter: (a, b) => a.effective - b.effective,
+            render: (light: Light) => <Tag icon={LIGHT_ICON[light]} color={LIGHT_COLOR[light]}>{lightLabel[light]}</Tag>,
+          },
+        ]}
+      />
+    </div>
+  );
+}

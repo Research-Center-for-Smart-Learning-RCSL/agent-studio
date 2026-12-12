@@ -57,6 +57,10 @@ a.card:hover { border-color: var(--studio-accent); }
 .tab { text-decoration: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; color: var(--studio-muted); font-weight: 600; border-bottom: 2px solid transparent; white-space: nowrap; }
 .tab[aria-current="page"] { color: var(--studio-ink); border-bottom-color: var(--studio-accent); }
 
+.results { display: grid; gap: 16px; margin-top: 8px; }
+.lightSummary { display: flex; flex-wrap: wrap; gap: 4px; }
+.notCounted { color: var(--studio-muted); }
+
 .archivedNote { margin: 0; padding: 10px 14px; color: #614700; background: #fff8e1; border: 1px solid #f1d98a; border-radius: 8px; }
 .archived { margin-top: 8px; }
 .archivedSummary { cursor: pointer; margin-bottom: 12px; color: var(--studio-muted); font-weight: 600; }
