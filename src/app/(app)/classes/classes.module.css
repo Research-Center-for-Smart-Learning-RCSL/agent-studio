@@ -46,6 +46,7 @@ a.card:hover { border-color: var(--studio-accent); }
 .roster { display: grid; gap: 12px; margin-top: 8px; }
 .sectionTitle { margin: 0; font-size: 18px; }
 .hint { margin: 0; color: var(--studio-muted); font-size: 14px; }
+.selectionBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #f0f5ff; border: 1px solid #adc6ff; border-radius: 8px; }
 .previewBlock { display: grid; gap: 8px; margin-top: 12px; }
 .errorRow td { background: #fff1f0; }
 

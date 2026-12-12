@@ -1,17 +1,31 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Alert, App, Button, Dropdown, Form, Input, Modal, Popconfirm, Space, Table, Tag, Tooltip } from "antd";
+import { useMemo, useRef, useState, type Key } from "react";
+import type { SelectProps } from "antd";
+import { Alert, App, Button, Dropdown, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip } from "antd";
 import { CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, FileExcelOutlined, FileTextOutlined, MinusCircleOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import type { PlanCounts, PlannedRow } from "@/lib/roster-import";
 import { rosterCsv } from "@/lib/roster-csv";
 import type { RosterStudent } from "@/lib/roster";
 import { useAct } from "../use-act";
+import { assignStudentAgentsAction, unassignStudentAgentsAction } from "./agent-actions";
+import { groupAgents, type AgentRow } from "./agent-groups";
 import { addStudentAction, importRosterAction, previewRosterAction, removeStudentAction } from "./roster-actions";
 import styles from "../classes.module.css";
 
-type Props = { classId: string; students: RosterStudent[]; /** An archived class refuses every change, so the buttons that make one are off. */ archived?: boolean };
+export type StudentAgentRow = { rosterId: string; agentId: string; name: string; problem: "archived" | "unpublished" | "projectInactive" | null };
+
+type Props = {
+  classId: string;
+  students: RosterStudent[];
+  /** The agents given to single students (not the whole class), for the column and for what can be taken away. */
+  studentAgents: StudentAgentRow[];
+  /** What the person may give to a student: the agents of the class's own picker. */
+  assignable: AgentRow[];
+  /** An archived class refuses every change, so the buttons that make one are off. */
+  archived?: boolean;
+};
 
 // Mounted only while open, so every opening starts empty.
 function PasteModal({ classId, onClose }: { classId: string; onClose: () => void }) {
@@ -134,6 +148,73 @@ function AddModal({ classId, onClose }: { classId: string; onClose: () => void }
   );
 }
 
+// Mounted only while open, so every opening starts with nothing chosen.
+function AgentModal({ mode, classId, studentIds, studentAgents, assignable, onClose }: { mode: "assign" | "unassign"; classId: string; studentIds: string[]; studentAgents: StudentAgentRow[]; assignable: AgentRow[]; onClose: () => void }) {
+  const { t } = useI18n();
+  const act = useAct();
+  const { message } = App.useApp();
+  const [choice, setChoice] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  // To take away: the agents the chosen students have, with how many of them.
+  const held = new Map<string, { name: string; count: number }>();
+  for (const row of studentAgents) {
+    if (!studentIds.includes(row.rosterId)) continue;
+    const entry = held.get(row.agentId) ?? { name: row.name, count: 0 };
+    entry.count++;
+    held.set(row.agentId, entry);
+  }
+  const options: SelectProps["options"] = mode === "assign" ? groupAgents(assignable) : [...held].map(([value, { name, count }]) => ({ value, label: t("{0}（{1} 位）", [name, count]) }));
+
+  const confirm = async () => {
+    if (busy || !choice) return;
+    setBusy(true);
+    try {
+      if (mode === "assign") {
+        const result = await act(assignStudentAgentsAction(classId, studentIds, choice));
+        if (!result.ok) return;
+        message.success(result.data?.added ? t("已為選取的學生指派 Agent") : t("選取的學生都已經有這個 Agent"));
+      } else {
+        const result = await act(unassignStudentAgentsAction(classId, studentIds, choice), { ok: t("已取消指派") });
+        if (!result.ok) return;
+      }
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      title={mode === "assign" ? t("為 {0} 位學生指派 Agent", [studentIds.length]) : t("取消 {0} 位學生的 Agent", [studentIds.length])}
+      okText={mode === "assign" ? t("指派") : t("取消指派")}
+      okButtonProps={{ disabled: !choice, danger: mode === "unassign" }}
+      cancelText={t("取消")}
+      confirmLoading={busy}
+      onOk={confirm}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      <p className={styles.hint}>
+        {mode === "assign"
+          ? t("只能選你所在專案中已發布的 Agent。學生能用的是全班的 Agent 加上這裡指派給他的。")
+          : t("只會取消這裡指派給所選學生的 Agent，不影響全班共用的 Agent。")}
+      </p>
+      <Select
+        showSearch
+        value={choice}
+        options={options}
+        placeholder={options.length ? t("選擇 Agent") : mode === "assign" ? t("沒有可以加入的 Agent") : t("所選學生都沒有個別指派的 Agent")}
+        aria-label={t("選擇 Agent")}
+        optionFilterProp="label"
+        style={{ width: "100%" }}
+        onChange={(value) => setChoice(value)}
+      />
+    </Modal>
+  );
+}
+
 function RemoveButton({ classId, student, disabled }: { classId: string; student: RosterStudent; disabled: boolean }) {
   const { t } = useI18n();
   const act = useAct();
@@ -162,10 +243,22 @@ function download(filename: string, text: string) {
 }
 
 // Everything that shows a message is a child of <App>, which is why RosterPanel itself uses no useAct.
-export function RosterPanel({ classId, students, archived = false }: Props) {
+export function RosterPanel({ classId, students, studentAgents, assignable, archived = false }: Props) {
   const { t } = useI18n();
-  const [dialog, setDialog] = useState<"paste" | "add" | null>(null);
+  const [dialog, setDialog] = useState<"paste" | "add" | "assign" | "unassign" | null>(null);
+  const [selected, setSelected] = useState<Key[]>([]);
   const bound = students.filter((s) => s.bound).length;
+  // A student removed since the selection was made is no longer chosen, so a change never names someone who is gone.
+  const studentIds = useMemo(() => {
+    const present = new Set(students.map((s) => s.id));
+    return selected.filter((key): key is string => typeof key === "string" && present.has(key));
+  }, [selected, students]);
+  const agentsOf = useMemo(() => {
+    const byStudent = new Map<string, StudentAgentRow[]>();
+    for (const row of studentAgents) byStudent.set(row.rosterId, [...(byStudent.get(row.rosterId) ?? []), row]);
+    return byStudent;
+  }, [studentAgents]);
+  const problemLabel = (problem: NonNullable<StudentAgentRow["problem"]>) => ({ archived: t("已封存"), unpublished: t("尚未發布"), projectInactive: t("專案已停用") })[problem];
   return (
     <App component={false}>
       <section className={styles.roster} aria-labelledby="roster-title">
@@ -195,9 +288,28 @@ export function RosterPanel({ classId, students, archived = false }: Props) {
             <Button icon={<PlusOutlined />} disabled={archived} onClick={() => setDialog("add")}>{t("新增學生")}</Button>
           </Space>
         </header>
+        {studentIds.length > 0 && (
+          <div className={styles.selectionBar} role="status">
+            <span>{t("已選 {0} 位", [studentIds.length])}</span>
+            <Button disabled={archived} onClick={() => setDialog("assign")}>{t("指派 Agent")}</Button>
+            <Button disabled={archived} onClick={() => setDialog("unassign")}>{t("取消指派 Agent")}</Button>
+            <Button type="link" onClick={() => setSelected([])}>{t("清除選取")}</Button>
+          </div>
+        )}
         <Table
           size="middle"
           rowKey="id"
+          rowSelection={
+            archived
+              ? undefined
+              : {
+                  selectedRowKeys: studentIds,
+                  onChange: setSelected,
+                  // "All" is every student of the list, not only the page that is showing.
+                  selections: [Table.SELECTION_ALL, Table.SELECTION_NONE],
+                  getCheckboxProps: (student) => ({ "aria-label": t("選取學生 {0}", [student.name]) }),
+                }
+          }
           pagination={students.length > 50 ? { pageSize: 50, hideOnSinglePage: true } : false}
           dataSource={students}
           locale={{ emptyText: t("名單還是空的。可以從試算表匯入，或一位一位新增。") }}
@@ -212,12 +324,30 @@ export function RosterPanel({ classId, students, archived = false }: Props) {
               render: (isBound: boolean) =>
                 isBound ? <Tag icon={<CheckCircleOutlined />} color="success">{t("已綁定")}</Tag> : <Tag icon={<MinusCircleOutlined />}>{t("未綁定")}</Tag>,
             },
+            {
+              title: t("個別指派的 Agent"),
+              render: (_, student) => {
+                const own = agentsOf.get(student.id) ?? [];
+                if (own.length === 0) return <span className={styles.meta}>-</span>;
+                return (
+                  <Space size={[4, 4]} wrap>
+                    {own.map((a) => (
+                      <Tag key={a.agentId} color={a.problem ? "warning" : undefined} title={a.problem ? problemLabel(a.problem) : undefined}>{a.name}</Tag>
+                    ))}
+                  </Space>
+                );
+              },
+            },
             { title: <span className={styles.srOnly}>{t("移除")}</span>, width: 100, render: (_, student) => <RemoveButton classId={classId} student={student} disabled={archived} /> },
           ]}
         />
         <p className={styles.hint}>{t("{0} 位學生，已綁定 {1} 位", [students.length, bound])}</p>
+        <p className={styles.hint}>{t("勾選學生後可以指派個別的 Agent；全班共用的 Agent 在「Agent 指派」分頁。")}</p>
         {dialog === "paste" && <PasteModal classId={classId} onClose={() => setDialog(null)} />}
         {dialog === "add" && <AddModal classId={classId} onClose={() => setDialog(null)} />}
+        {(dialog === "assign" || dialog === "unassign") && (
+          <AgentModal mode={dialog} classId={classId} studentIds={studentIds} studentAgents={studentAgents} assignable={assignable} onClose={() => setDialog(null)} />
+        )}
       </section>
     </App>
   );

@@ -31,14 +31,14 @@ const usable = sql`(${agents.archivedAt} is null and ${agents.publishedVersion} 
 const reachableProject = (email: string) =>
   sql`exists (select 1 from memberships m where m.user_email = ${email} and (m.project_id = ${projects.id} or m.organization_id = ${projects.organizationId}))`;
 
-const choiceColumns = {
+export const choiceColumns = {
   id: agents.id,
   name: agents.name,
   projectName: projects.name,
   organizationName: organizations.name,
 };
 
-function problemOf(row: { archivedAt: Date | null; publishedVersion: number | null; projectActive: boolean }): AgentProblem {
+export function problemOf(row: { archivedAt: Date | null; publishedVersion: number | null; projectActive: boolean }): AgentProblem {
   if (row.archivedAt) return "archived";
   if (row.publishedVersion === null) return "unpublished";
   if (!row.projectActive) return "projectInactive";
@@ -80,7 +80,8 @@ export async function listAssignableAgents(viewer: ClassViewer, classId: string)
     .orderBy(asc(organizations.name), asc(projects.name), asc(agents.name), asc(agents.id));
 }
 
-async function assignable(tx: Tx, viewer: ClassViewer, agentId: string): Promise<boolean> {
+/** Whether the person may give this agent to a class or a student: usable, and in a project they have a role in unless they administer. */
+export async function assignable(tx: Tx, viewer: ClassViewer, agentId: string): Promise<boolean> {
   const rows = await tx
     .select({ id: agents.id })
     .from(agents)
