@@ -8,7 +8,6 @@ const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)("agents of an account", () => {
   let lib: typeof import("../src/lib/account-agents");
-  let schema: typeof import("../src/lib/account-schema");
   let classes: typeof import("../src/lib/classes");
   let sql: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
   let end: () => Promise<void>;
@@ -26,7 +25,6 @@ describe.skipIf(!url)("agents of an account", () => {
     sql = (text, params) => pool.query(text, params);
     end = () => pool.end();
     lib = await import("../src/lib/account-agents");
-    schema = await import("../src/lib/account-schema");
     classes = await import("../src/lib/classes");
   });
 
@@ -155,13 +153,22 @@ describe.skipIf(!url)("agents of an account", () => {
     expect(await ids({ email: "t1@example.com" })).toEqual(["a-1"]);
   });
 
-  describe("the request", () => {
-    it("needs an email or a Google ID, and refuses anything malformed", () => {
-      for (const bad of [{}, { email: "" }, { sub: "has space" }, { sub: "x".repeat(256) }, { email: "a".repeat(321) }, { email: 5 }, null, "text"]) {
-        expect(schema.accountSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
-      }
-      expect(schema.accountSchema.parse({ email: "  S1@Example.com " })).toEqual({ email: "s1@example.com" });
-      expect(schema.accountSchema.safeParse({ sub: "104857294857204857201" }).success).toBe(true);
-    });
+  it("matches an ID that has dots and colons, as Studio stores any non-blank ID", async () => {
+    const c = await make();
+    await student(c, "1", null, "a.b:c@d");
+    await classGets(c, "a-1");
+    expect(await ids({ sub: "a.b:c@d" })).toEqual(["a-1"]);
+  });
+
+  it("exempts an account when either identifier belongs to staff, as the design says", async () => {
+    const c = await make();
+    await student(c, "1", "s1@example.com");
+    await classGets(c, "a-1");
+    expect(await ids({ email: "s1@example.com" })).toEqual(["a-1"]);
+    expect(await ids({ email: "s1@example.com", sub: "sub-admin" })).toBe("free");
+  });
+
+  it("refuses to look up nobody, which would match every row", async () => {
+    await expect(lib.agentsForAccount({})).rejects.toThrow(/needs an email or a Google ID/);
   });
 });

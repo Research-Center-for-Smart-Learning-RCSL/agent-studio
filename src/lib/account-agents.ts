@@ -20,6 +20,8 @@ export type AccountAgents =
  * deactivated project) are left out, so a student whose agents are all unusable gets an empty list, not freedom.
  */
 export async function agentsForAccount(account: Account): Promise<AccountAgents> {
+  // With neither, both conditions below would drop their account test and match every row.
+  if (account.email === undefined && account.sub === undefined) throw new Error("agentsForAccount needs an email or a Google ID");
   const named = (email: typeof users.email | typeof roster.boundEmail, sub: typeof users.googleSub | typeof roster.boundSub) =>
     or(account.email === undefined ? undefined : eq(email, account.email), account.sub === undefined ? undefined : eq(sub, account.sub));
 

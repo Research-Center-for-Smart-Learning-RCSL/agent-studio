@@ -30,11 +30,36 @@ describe("POST /api/runtime/v1/accounts/agents", () => {
     expect(agentsForAccount).not.toHaveBeenCalled();
   });
 
+  it("refuses a bad token before it looks at the body at all", async () => {
+    for (const body of ["not json", "{}", "null"]) {
+      expect((await call(body, "wrong")).status, body).toBe(401);
+    }
+    expect(agentsForAccount).not.toHaveBeenCalled();
+  });
+
+  it("takes any ID Studio stores, and a field that is null or left out", async () => {
+    for (const body of [{ sub: "104857294857204857201" }, { sub: "a.b:c@d" }, { email: "s@example.com", sub: null }, { email: null, sub: "1" }]) {
+      expect((await call(body)).status, JSON.stringify(body)).toBe(200);
+    }
+    expect(agentsForAccount.mock.calls.map(([account]) => account)).toEqual([
+      { email: undefined, sub: "104857294857204857201" },
+      { email: undefined, sub: "a.b:c@d" },
+      { email: "s@example.com", sub: undefined },
+      { email: undefined, sub: "1" },
+    ]);
+  });
+
   it("refuses a body that is not JSON or names nobody", async () => {
-    for (const body of ["not json", "{}", JSON.stringify({ email: "" }), "null"]) {
+    const bad = [{ sub: "has space" }, { sub: "x".repeat(256) }, { email: "a".repeat(321) }, { email: 5 }, { email: null, sub: null }, { sub: 123 }, []];
+    for (const body of ["not json", "{}", JSON.stringify({ email: "" }), "null", ...bad.map((b) => JSON.stringify(b))]) {
       expect((await call(body)).status, body).toBe(400);
     }
     expect(agentsForAccount).not.toHaveBeenCalled();
+  });
+
+  it("normalizes the email", async () => {
+    await call({ email: "  S1@Example.com " });
+    expect(agentsForAccount).toHaveBeenCalledWith({ email: "s1@example.com", sub: undefined });
   });
 
   it("answers with the lookup, uncached, and passes the account on normalized", async () => {
