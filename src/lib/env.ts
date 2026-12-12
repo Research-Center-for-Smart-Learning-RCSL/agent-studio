@@ -39,6 +39,10 @@ export const env = {
     const value = process.env.BACKEND_API?.trim();
     return value ? value.replace(/\/+$/, "") : null;
   },
+  /** Where a student is sent after binding an account: the chat site, which shows the agents of their class. */
+  get chatAppUrl(): string {
+    return (process.env.CHAT_APP_URL?.trim() || "https://agent.rcsl.online").replace(/\/+$/, "");
+  },
   /** Comma-separated emails that are always admins. */
   get adminEmails(): Set<string> {
     return new Set(
