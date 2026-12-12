@@ -376,3 +376,21 @@ export const classAgents = pgTable(
   },
   (t) => [primaryKey({ columns: [t.classId, t.agentId] }), index("class_agents_agent_idx").on(t.agentId)],
 );
+
+/**
+ * Agents given to single students, on top of the ones the whole class has (`classAgents`). What a student can use is
+ * the union of the two, the same rule as for a student who is in several classes. The row goes with the roster row.
+ */
+export const rosterAgents = pgTable(
+  "roster_agents",
+  {
+    rosterId: uuid("roster_id")
+      .notNull()
+      .references(() => roster.id, { onDelete: "cascade" }),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.rosterId, t.agentId] }), index("roster_agents_agent_idx").on(t.agentId)],
+);

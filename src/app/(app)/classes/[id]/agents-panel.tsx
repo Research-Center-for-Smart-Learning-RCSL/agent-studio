@@ -5,9 +5,9 @@ import { App, Button, Popconfirm, Select, Space, Table, Tag } from "antd";
 import { useI18n } from "@/lib/i18n-client";
 import { useAct } from "../use-act";
 import { assignAgentAction, unassignAgentAction } from "./agent-actions";
+import { groupAgents, type AgentRow } from "./agent-groups";
 import styles from "../classes.module.css";
 
-export type AgentRow = { id: string; name: string; projectName: string; organizationName: string };
 export type AssignedRow = AgentRow & { problem: "archived" | "unpublished" | "projectInactive" | null };
 
 type Props = { classId: string; archived: boolean; assigned: AssignedRow[]; assignable: AgentRow[] };
@@ -46,25 +46,19 @@ function Content({ classId, archived, assigned, assignable }: Props) {
     }
   };
 
-  // Grouped by organization and project, the order the server already gives, so the groups come out contiguous.
-  const groups = new Map<string, { label: string; options: { value: string; label: string }[] }>();
-  for (const agent of assignable) {
-    const key = `${agent.organizationName} / ${agent.projectName}`;
-    if (!groups.has(key)) groups.set(key, { label: key, options: [] });
-    groups.get(key)!.options.push({ value: agent.id, label: agent.name });
-  }
 
   return (
     <div className={styles.roster}>
       <h2 className={styles.sectionTitle}>{t("班級使用的 Agent")}</h2>
       <p className={styles.hint}>{t("只能選你所在專案中已發布的 Agent。指派之後，即使你之後離開該專案，班級仍然可以使用。")}</p>
+      <p className={styles.hint}>{t("這裡指派的是全班都能用的 Agent。要讓不同學生用不同的 Agent，請到「名單」分頁勾選學生後指派；學生能用的是全班的加上自己的。")}</p>
       <Space.Compact className={styles.addTeacher}>
         <Select
           showSearch
           allowClear
           value={choice}
           disabled={archived}
-          options={[...groups.values()]}
+          options={groupAgents(assignable)}
           placeholder={assignable.length ? t("選擇要加入的 Agent") : t("沒有可以加入的 Agent")}
           aria-label={t("選擇要加入的 Agent")}
           optionFilterProp="label"

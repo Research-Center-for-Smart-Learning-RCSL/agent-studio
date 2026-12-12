@@ -5,7 +5,11 @@ vi.mock("../src/app/(app)/classes/new-class-button", () => ({ NewClassButton: ()
 let signedIn: { email: string; isAdmin: boolean; isMember: boolean };
 vi.mock("../src/lib/authz", () => ({ requireUser: async () => signedIn }));
 vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)])) }));
-vi.mock("../src/app/(app)/classes/[id]/roster-panel", () => ({ RosterPanel: ({ classId, students, archived }: { classId: string; students: unknown[]; archived: boolean }) => <div data-roster={classId} data-archived={String(archived)}>{students.length}</div> }));
+vi.mock("../src/app/(app)/classes/[id]/roster-panel", () => ({
+  RosterPanel: ({ classId, students, archived, studentAgents, assignable }: { classId: string; students: unknown[]; archived: boolean; studentAgents: { agentId: string }[]; assignable: { id: string }[] }) => (
+    <div data-roster={classId} data-archived={String(archived)} data-own={studentAgents.map((a) => a.agentId).join(",")} data-pick={assignable.map((a) => a.id).join(",")}>{students.length}</div>
+  ),
+}));
 vi.mock("../src/app/(app)/classes/[id]/settings-panel", () => ({
   SettingsPanel: ({ classId, classCode, archived, settings, me, teachers }: { classId: string; classCode: string; archived: boolean; settings: { redThreshold: number; name: string }; me: string; teachers: { email: string }[] }) => (
     <div data-settings={classId} data-code={classCode} data-archived={String(archived)} data-me={me} data-teachers={teachers.map((t) => t.email).join(",")}>{settings.name}/{settings.redThreshold}</div>
@@ -18,6 +22,8 @@ vi.mock("../src/app/(app)/classes/[id]/agents-panel", () => ({
     <div data-agents={classId} data-archived={String(archived)} data-assigned={assigned.map((a) => a.id).join(",")} data-assignable={assignable.map((a) => a.id).join(",")} />
   ),
 }));
+const listStudentAgents = vi.fn();
+vi.mock("../src/lib/class-student-agents", () => ({ listStudentAgents: (...args: unknown[]) => listStudentAgents(...args) }));
 const listAssignedAgents = vi.fn();
 const listAssignableAgents = vi.fn();
 vi.mock("../src/lib/class-agents", () => ({
@@ -46,6 +52,7 @@ beforeEach(() => {
   archivedRows = [];
   listClasses.mockReset().mockImplementation(async (_viewer: unknown, _scope: string, state?: string) => (state === "archived" ? archivedRows : [row]));
   getClass.mockReset().mockResolvedValue(row);
+  listStudentAgents.mockReset().mockResolvedValue([{ rosterId: "r1", agentId: "agt_9", name: "Nine", problem: null }]);
   listAssignedAgents.mockReset().mockResolvedValue([{ id: "agt_1" }]);
   listAssignableAgents.mockReset().mockResolvedValue([{ id: "agt_2" }, { id: "agt_3" }]);
   listTeachers.mockReset().mockResolvedValue([{ email: "t@example.test", name: "T", addedAt: new Date() }, { email: "u@example.test", name: null, addedAt: new Date() }]);
@@ -129,7 +136,8 @@ describe("class page", () => {
   it("hands the roster of this class to the roster panel", async () => {
     const html = await open();
     expect(listRoster).toHaveBeenCalledWith(signedIn, row.id);
-    expect(html).toContain(`data-roster="${row.id}" data-archived="false">1<`);
+    expect(html).toContain(`data-roster="${row.id}" data-archived="false"`);
+    expect(html).toMatch(/>1<\/div>/);
   });
 
   it("is not found when the person may not see the class, the same as when it does not exist", async () => {
@@ -183,9 +191,26 @@ describe("class page", () => {
     expect(listRoster).not.toHaveBeenCalled();
     listAssignedAgents.mockClear();
     listAssignableAgents.mockClear();
+    // The roster lists agents too, for giving them to single students, but not the class's own.
     await open();
+    expect(listAssignedAgents).not.toHaveBeenCalled();
+    listAssignableAgents.mockClear();
     await open(row.id, { tab: "settings" });
     expect(listAssignedAgents).not.toHaveBeenCalled();
+    expect(listAssignableAgents).not.toHaveBeenCalled();
+  });
+
+  it("gives the roster the agents of single students and what can be given to them, and offers nothing on an archived class", async () => {
+    let html = await open();
+    expect(listStudentAgents).toHaveBeenCalledWith(signedIn, row.id);
+    expect(html).toContain('data-own="agt_9"');
+    expect(html).toContain('data-pick="agt_2,agt_3"');
+    getClass.mockResolvedValue({ ...row, archivedAt: new Date() });
+    listAssignableAgents.mockClear();
+    html = await open();
+    // What was given stays visible; nothing new can be given, so nothing is looked up.
+    expect(html).toContain('data-own="agt_9"');
+    expect(html).toContain('data-pick=""');
     expect(listAssignableAgents).not.toHaveBeenCalled();
   });
 
