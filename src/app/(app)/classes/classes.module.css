@@ -65,6 +65,12 @@ a.card:hover { border-color: var(--studio-accent); }
 .group .legend { width: 100%; padding: 0; margin-bottom: 8px; color: var(--studio-ink); font-size: 14px; font-weight: 600; border: 0; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .checks { display: grid; gap: 8px; }
+/* Doubled: antd lays a checkbox group out as a wrapping row, and this must stack the three environments. */
+.environments.environments { display: grid; gap: 12px; width: 100%; }
+.environment { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--studio-border); border-radius: 8px; }
+.environmentTitle { margin: 0; font-size: 14px; font-weight: 600; }
+.infoButton { margin-left: 4px; color: var(--studio-muted); }
+.popover { max-width: 320px; margin: 0; }
 .block { display: grid; gap: 8px; justify-items: start; padding-top: 20px; border-top: 1px solid var(--studio-border); }
 .blockTitle { margin: 0; font-size: 16px; }
 .bigCode { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 22px; letter-spacing: 0.12em; }
