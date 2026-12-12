@@ -69,6 +69,11 @@ a.card:hover { border-color: var(--studio-accent); }
 .blockTitle { margin: 0; font-size: 16px; }
 .bigCode { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 22px; letter-spacing: 0.12em; }
 
+.teachers { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.teacherRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--studio-border); }
+.teacherName { min-width: 0; overflow-wrap: anywhere; }
+.addTeacher { width: 100%; max-width: 480px; }
+
 @media (max-width: 860px) {
   .pair { grid-template-columns: 1fr; }
 }

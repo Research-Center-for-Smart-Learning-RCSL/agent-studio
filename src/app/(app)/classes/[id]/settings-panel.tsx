@@ -5,7 +5,8 @@ import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Space } fr
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
 import { useAct } from "../use-act";
-import { archiveClassAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
+import { useRouter } from "next/navigation";
+import { addTeacherAction, archiveClassAction, removeTeacherAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
 import styles from "../classes.module.css";
 
 export type SettingsValues = {
@@ -17,11 +18,13 @@ export type SettingsValues = {
   countedInputs: ClassInputKind[];
 };
 
-type Props = { classId: string; classCode: string; archived: boolean; settings: SettingsValues };
+export type TeacherEntry = { email: string; name: string | null };
+
+type Props = { classId: string; classCode: string; archived: boolean; settings: SettingsValues; me: string; teachers: TeacherEntry[] };
 
 type FormValues = Omit<SettingsValues, "statsFrom" | "statsTo"> & { statsFrom: string; statsTo: string };
 
-function BasicsForm({ classId, archived, settings }: Omit<Props, "classCode">) {
+function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "archived" | "settings">) {
   const { t } = useI18n();
   const act = useAct();
   const { message } = App.useApp();
@@ -139,6 +142,84 @@ function ClassCodeBlock({ classId, classCode, archived }: Pick<Props, "classId" 
   );
 }
 
+function TeachersBlock({ classId, archived, me, teachers }: Pick<Props, "classId" | "archived" | "me" | "teachers">) {
+  const { t } = useI18n();
+  const act = useAct();
+  const { message } = App.useApp();
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const add = async () => {
+    // Enter in the field submits again even while the button is loading.
+    if (busy || !email.trim()) return;
+    setBusy(true);
+    try {
+      const result = await act(addTeacherAction(classId, email));
+      if (!result.ok) return;
+      if (result.data?.added) {
+        message.success(t("已加入老師"));
+        setEmail("");
+      } else message.info(t("對方已經是這個班級的老師"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (target: string) => {
+    setBusy(true);
+    try {
+      const result = await act(removeTeacherAction(classId, target), { refresh: target !== me });
+      if (!result.ok) return;
+      message.success(t("已移除老師"));
+      // Someone who removed themselves no longer teaches the class, so its page would be a 404.
+      if (target === me) router.push("/classes");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={styles.block} aria-labelledby="teachers-title">
+      <h3 id="teachers-title" className={styles.blockTitle}>{t("共同授課老師")}</h3>
+      <p className={styles.hint}>{t("老師可以看到並管理這個班級。對方需要已經登入過 Studio，並且是管理員或已加入某個組織或專案。")}</p>
+      <ul className={styles.teachers}>
+        {teachers.map((entry) => (
+          <li key={entry.email} className={styles.teacherRow}>
+            <span className={styles.teacherName}>
+              {entry.name ? `${entry.name} ` : ""}
+              <span className={styles.meta}>{entry.email}{entry.email === me ? ` ${t("（你）")}` : ""}</span>
+            </span>
+            <Popconfirm
+              title={entry.email === me ? t("退出這個班級？") : t("移除這位老師？")}
+              description={entry.email === me ? t("退出後你就看不到這個班級了。") : undefined}
+              okText={t("移除")}
+              okButtonProps={{ danger: true }}
+              cancelText={t("取消")}
+              onConfirm={() => remove(entry.email)}
+            >
+              <Button type="link" danger disabled={archived || busy} aria-label={t("移除 {0}", [entry.email])}>{t("移除")}</Button>
+            </Popconfirm>
+          </li>
+        ))}
+      </ul>
+      <Space.Compact className={styles.addTeacher}>
+        <Input
+          type="email"
+          value={email}
+          disabled={archived}
+          maxLength={254}
+          placeholder={t("老師的電子郵件")}
+          aria-label={t("老師的電子郵件")}
+          onChange={(event) => setEmail(event.target.value)}
+          onPressEnter={add}
+        />
+        <Button type="primary" loading={busy} disabled={archived} onClick={add}>{t("加入")}</Button>
+      </Space.Compact>
+    </section>
+  );
+}
+
 function ArchiveBlock({ classId, archived }: Pick<Props, "classId" | "archived">) {
   const { t } = useI18n();
   const act = useAct();
@@ -169,12 +250,13 @@ function ArchiveBlock({ classId, archived }: Pick<Props, "classId" | "archived">
 }
 
 // Everything that shows a message is a child of <App>, which is why SettingsPanel itself uses no useAct.
-export function SettingsPanel({ classId, classCode, archived, settings }: Props) {
+export function SettingsPanel({ classId, classCode, archived, settings, me, teachers }: Props) {
   return (
     <App component={false}>
       <div className={styles.settings}>
         <BasicsForm classId={classId} archived={archived} settings={settings} />
         <ClassCodeBlock classId={classId} classCode={classCode} archived={archived} />
+        <TeachersBlock classId={classId} archived={archived} me={me} teachers={teachers} />
         <ArchiveBlock classId={classId} archived={archived} />
       </div>
     </App>

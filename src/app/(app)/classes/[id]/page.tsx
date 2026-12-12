@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canOpenClasses } from "@/lib/access";
 import { requireUser } from "@/lib/authz";
+import { listTeachers } from "@/lib/class-teachers";
 import { getClass } from "@/lib/classes";
 import { getTranslator } from "@/lib/i18n-server";
 import { listRoster } from "@/lib/roster";
@@ -36,6 +37,8 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
           classId={row.id}
           classCode={row.classCode}
           archived={archived}
+          me={user.email}
+          teachers={(await listTeachers(user, row.id)).map((entry) => ({ email: entry.email, name: entry.name }))}
           settings={{ name: row.name, redThreshold: row.redThreshold, yellowThreshold: row.yellowThreshold, statsFrom: row.statsFrom, statsTo: row.statsTo, countedInputs: row.countedInputs }}
         />
       )}

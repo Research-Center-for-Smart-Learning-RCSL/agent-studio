@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { resetClassCode, setClassArchived, updateClassSettings } from "@/lib/class-admin";
 import { classSettingsSchema } from "@/lib/class-settings-input";
+import { addTeacher, removeTeacher } from "@/lib/class-teachers";
 import { runAction } from "@/lib/run-action";
 import { idSchema, teacher } from "../teacher-guard";
 
@@ -36,6 +37,24 @@ export async function archiveClassAction(classId: string, archived: boolean) {
   return runAction("archiveClassAction", async () => {
     const user = await teacher();
     const result = await setClassArchived(user, idSchema.parse(classId), archived === true);
+    refresh(classId);
+    return result;
+  });
+}
+
+export async function addTeacherAction(classId: string, email: string) {
+  return runAction("addTeacherAction", async () => {
+    const user = await teacher();
+    const result = await addTeacher(user, idSchema.parse(classId), String(email));
+    refresh(classId);
+    return result;
+  });
+}
+
+export async function removeTeacherAction(classId: string, email: string) {
+  return runAction("removeTeacherAction", async () => {
+    const user = await teacher();
+    const result = await removeTeacher(user, idSchema.parse(classId), String(email));
     refresh(classId);
     return result;
   });
