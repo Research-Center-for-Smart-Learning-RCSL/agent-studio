@@ -17,8 +17,8 @@ describe("runtimes page", () => {
   it("lists the website and both app download folders as links that open in a new tab", async () => {
     const html = renderToStaticMarkup(await RuntimesPage());
     expect(html).toContain('href="https://agent.rcsl.online"');
-    expect(html).toContain('href="https://drive.google.com/drive/folders/1e_Z1lfUA1RbBJIp3W76rLKRnIzrgPgFj?usp=sharing"');
-    expect(html).toContain('href="https://drive.google.com/drive/folders/1kN_NsrdOsK422Fc94Mub6qCW6QZG_4xm?usp=sharing"');
+    expect(html).toContain('href="https://drive.google.com/drive/folders/1ih9c7cf7I8Cq4jVSrd01OXtcfkttfN6G?usp=sharing"');
+    expect(html).toContain('href="https://drive.google.com/drive/folders/1IZ40uZJk185tPl84A6N7A0xkO6F3ZNeB?usp=sharing"');
     expect(html.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(3);
   });
 
@@ -26,8 +26,8 @@ describe("runtimes page", () => {
     const html = renderToStaticMarkup(await RuntimesPage());
     const apps = /<section[^>]*aria-labelledby="runtime-apps"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(apps).toContain("App 下載");
-    expect(apps).toContain("1e_Z1lfUA1RbBJIp3W76rLKRnIzrgPgFj");
-    expect(apps).toContain("1kN_NsrdOsK422Fc94Mub6qCW6QZG_4xm");
+    expect(apps).toContain("1ih9c7cf7I8Cq4jVSrd01OXtcfkttfN6G");
+    expect(apps).toContain("1IZ40uZJk185tPl84A6N7A0xkO6F3ZNeB");
     expect(apps).not.toContain("agent.rcsl.online");
     expect(html).toContain("agent.rcsl.online");
   });
