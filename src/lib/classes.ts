@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { auditEvents, classes, classTeachers } from "@/db/schema";
 import { newClassCode } from "./class-code";
+import type { ClassInputKind } from "./class-settings";
 
 export type ClassViewer = { email: string; isAdmin: boolean };
 
@@ -12,6 +13,12 @@ export type ClassSummary = {
   classCode: string;
   createdAt: Date;
   archivedAt: Date | null;
+  redThreshold: number;
+  yellowThreshold: number;
+  /** The reporting period as calendar dates (YYYY-MM-DD), both ends inclusive; null is open on that side. */
+  statsFrom: string | null;
+  statsTo: string | null;
+  countedInputs: ClassInputKind[];
   /** Roster rows not removed, and how many of them have a Google account bound. */
   students: number;
   bound: number;
@@ -23,6 +30,11 @@ const summaryColumns = {
   classCode: classes.classCode,
   createdAt: classes.createdAt,
   archivedAt: classes.archivedAt,
+  redThreshold: classes.redThreshold,
+  yellowThreshold: classes.yellowThreshold,
+  statsFrom: classes.statsFrom,
+  statsTo: classes.statsTo,
+  countedInputs: classes.countedInputs,
   // Written out with aliases: in a query without a join drizzle prints columns without their table, and inside these
   // subqueries a bare "id" would then mean the roster's id, not the class's.
   students: sql<number>`(select count(*)::int from roster r where r.class_id = "classes"."id" and r.removed_at is null)`,
@@ -30,17 +42,19 @@ const summaryColumns = {
 };
 
 /**
- * The classes a person may see: those they teach, or every class for an administrator who asks for all. Archived
- * classes are left out. Newest first, since a teacher mostly works with the class they made last.
+ * The classes a person may see: those they teach, or every class for an administrator who asks for all. By default
+ * archived classes are left out; `state: "archived"` lists only those. Newest first, since a teacher mostly works
+ * with the class they made last.
  */
-export async function listClasses(viewer: ClassViewer, scope: "mine" | "all"): Promise<ClassSummary[]> {
+export async function listClasses(viewer: ClassViewer, scope: "mine" | "all", state: "active" | "archived" = "active"): Promise<ClassSummary[]> {
   const all = scope === "all" && viewer.isAdmin;
+  const stateFilter = state === "archived" ? isNotNull(classes.archivedAt) : isNull(classes.archivedAt);
   const query = db.select(summaryColumns).from(classes);
   const rows = all
-    ? await query.where(isNull(classes.archivedAt)).orderBy(sql`${classes.createdAt} desc`, asc(classes.name))
+    ? await query.where(stateFilter).orderBy(sql`${classes.createdAt} desc`, asc(classes.name))
     : await query
         .innerJoin(classTeachers, eq(classTeachers.classId, classes.id))
-        .where(and(eq(classTeachers.teacherEmail, viewer.email), isNull(classes.archivedAt)))
+        .where(and(eq(classTeachers.teacherEmail, viewer.email), stateFilter))
         .orderBy(sql`${classes.createdAt} desc`, asc(classes.name));
   return rows;
 }

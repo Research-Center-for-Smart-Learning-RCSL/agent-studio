@@ -1,35 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Alert, App, Button, Form, Input, Modal, Popconfirm, Space, Table, Tag } from "antd";
 import { CheckCircleOutlined, CloseCircleOutlined, MinusCircleOutlined, PlusOutlined, SnippetsOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import type { PlanCounts, PlannedRow } from "@/lib/roster-import";
 import type { RosterStudent } from "@/lib/roster";
+import { useAct } from "../use-act";
 import { addStudentAction, importRosterAction, previewRosterAction, removeStudentAction } from "./roster-actions";
 import styles from "../classes.module.css";
 
-type Props = { classId: string; students: RosterStudent[] };
-
-/**
- * Runs a server action, shows a refusal as an error, and refreshes the page after a change. It must be used by a
- * component that is rendered inside <App>: antd's message is taken from the nearest App, and outside one it is empty.
- */
-function useAct() {
-  const { error } = useI18n();
-  const { message } = App.useApp();
-  const router = useRouter();
-  return async <T,>(promise: Promise<{ ok: true; data?: T } | { ok: false; error: string }>, options: { ok?: string; refresh?: boolean } = {}) => {
-    const result = await promise;
-    if (!result.ok) message.error(error(result.error));
-    else {
-      if (options.ok) message.success(options.ok);
-      if (options.refresh !== false) router.refresh();
-    }
-    return result;
-  };
-}
+type Props = { classId: string; students: RosterStudent[]; /** An archived class refuses every change, so the buttons that make one are off. */ archived?: boolean };
 
 // Mounted only while open, so every opening starts empty.
 function PasteModal({ classId, onClose }: { classId: string; onClose: () => void }) {
@@ -152,7 +133,7 @@ function AddModal({ classId, onClose }: { classId: string; onClose: () => void }
   );
 }
 
-function RemoveButton({ classId, student }: { classId: string; student: RosterStudent }) {
+function RemoveButton({ classId, student, disabled }: { classId: string; student: RosterStudent; disabled: boolean }) {
   const { t } = useI18n();
   const act = useAct();
   return (
@@ -164,13 +145,13 @@ function RemoveButton({ classId, student }: { classId: string; student: RosterSt
       onConfirm={() => act(removeStudentAction(classId, student.id), { ok: t("已從名單移除") })}
     >
       {/* Every row has the same button, so the name says whose it is. */}
-      <Button type="link" danger aria-label={t("移除學生 {0}", [student.name])}>{t("移除")}</Button>
+      <Button type="link" danger disabled={disabled} aria-label={t("移除學生 {0}", [student.name])}>{t("移除")}</Button>
     </Popconfirm>
   );
 }
 
 // Everything that shows a message is a child of <App>, which is why RosterPanel itself uses no useAct.
-export function RosterPanel({ classId, students }: Props) {
+export function RosterPanel({ classId, students, archived = false }: Props) {
   const { t } = useI18n();
   const [dialog, setDialog] = useState<"paste" | "add" | null>(null);
   const bound = students.filter((s) => s.bound).length;
@@ -180,8 +161,8 @@ export function RosterPanel({ classId, students }: Props) {
         <header className={styles.header}>
           <h2 id="roster-title" className={styles.sectionTitle}>{t("名單")}</h2>
           <Space wrap>
-            <Button icon={<SnippetsOutlined />} onClick={() => setDialog("paste")}>{t("從試算表貼上")}</Button>
-            <Button icon={<PlusOutlined />} onClick={() => setDialog("add")}>{t("新增學生")}</Button>
+            <Button icon={<SnippetsOutlined />} disabled={archived} onClick={() => setDialog("paste")}>{t("從試算表貼上")}</Button>
+            <Button icon={<PlusOutlined />} disabled={archived} onClick={() => setDialog("add")}>{t("新增學生")}</Button>
           </Space>
         </header>
         <Table
@@ -201,7 +182,7 @@ export function RosterPanel({ classId, students }: Props) {
               render: (isBound: boolean) =>
                 isBound ? <Tag icon={<CheckCircleOutlined />} color="success">{t("已綁定")}</Tag> : <Tag icon={<MinusCircleOutlined />}>{t("未綁定")}</Tag>,
             },
-            { title: <span className={styles.srOnly}>{t("移除")}</span>, width: 100, render: (_, student) => <RemoveButton classId={classId} student={student} /> },
+            { title: <span className={styles.srOnly}>{t("移除")}</span>, width: 100, render: (_, student) => <RemoveButton classId={classId} student={student} disabled={archived} /> },
           ]}
         />
         <p className={styles.hint}>{t("{0} 位學生，已綁定 {1} 位", [students.length, bound])}</p>

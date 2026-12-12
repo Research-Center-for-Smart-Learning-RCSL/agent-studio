@@ -5,7 +5,9 @@ import { requireUser } from "@/lib/authz";
 import { getClass } from "@/lib/classes";
 import { getTranslator } from "@/lib/i18n-server";
 import { listRoster } from "@/lib/roster";
+import { ClassTabs, tabFrom } from "./class-tabs";
 import { RosterPanel } from "./roster-panel";
+import { SettingsPanel } from "./settings-panel";
 import styles from "../classes.module.css";
 
 export default async function ClassPage(props: PageProps<"/classes/[id]">) {
@@ -16,7 +18,8 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
   const row = await getClass(user, id);
   if (!row) notFound();
   const t = await getTranslator();
-  const students = await listRoster(user, row.id);
+  const tab = tabFrom((await props.searchParams).tab);
+  const archived = row.archivedAt !== null;
   return (
     <section className={styles.page}>
       <Link className={styles.back} href="/classes">{t("返回班級列表")}</Link>
@@ -25,7 +28,17 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
         <div><dt>{t("班級代碼")}</dt><dd className={styles.code}>{row.classCode}</dd></div>
         <div><dt>{t("學生")}</dt><dd>{t("{0} 位學生，已綁定 {1} 位", [row.students, row.bound])}</dd></div>
       </dl>
-      <RosterPanel classId={row.id} students={students} />
+      {archived && <p className={styles.archivedNote} role="status">{t("這個班級已封存，名單與設定不能修改。可以在「設定」分頁恢復。")}</p>}
+      <ClassTabs classId={row.id} active={tab} labels={{ roster: t("名單"), settings: t("班級設定") }} label={t("班級內容")} />
+      {tab === "roster" && <RosterPanel classId={row.id} students={await listRoster(user, row.id)} archived={archived} />}
+      {tab === "settings" && (
+        <SettingsPanel
+          classId={row.id}
+          classCode={row.classCode}
+          archived={archived}
+          settings={{ name: row.name, redThreshold: row.redThreshold, yellowThreshold: row.yellowThreshold, statsFrom: row.statsFrom, statsTo: row.statsTo, countedInputs: row.countedInputs }}
+        />
+      )}
     </section>
   );
 }

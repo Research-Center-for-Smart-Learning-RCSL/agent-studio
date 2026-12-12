@@ -5,7 +5,12 @@ vi.mock("../src/app/(app)/classes/new-class-button", () => ({ NewClassButton: ()
 let signedIn: { email: string; isAdmin: boolean; isMember: boolean };
 vi.mock("../src/lib/authz", () => ({ requireUser: async () => signedIn }));
 vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)])) }));
-vi.mock("../src/app/(app)/classes/[id]/roster-panel", () => ({ RosterPanel: ({ classId, students }: { classId: string; students: unknown[] }) => <div data-roster={classId}>{students.length}</div> }));
+vi.mock("../src/app/(app)/classes/[id]/roster-panel", () => ({ RosterPanel: ({ classId, students, archived }: { classId: string; students: unknown[]; archived: boolean }) => <div data-roster={classId} data-archived={String(archived)}>{students.length}</div> }));
+vi.mock("../src/app/(app)/classes/[id]/settings-panel", () => ({
+  SettingsPanel: ({ classId, classCode, archived, settings }: { classId: string; classCode: string; archived: boolean; settings: { redThreshold: number; name: string } }) => (
+    <div data-settings={classId} data-code={classCode} data-archived={String(archived)}>{settings.name}/{settings.redThreshold}</div>
+  ),
+}));
 const listRoster = vi.fn();
 vi.mock("../src/lib/roster", () => ({ listRoster: (...args: unknown[]) => listRoster(...args) }));
 const listClasses = vi.fn();
@@ -15,13 +20,18 @@ vi.mock("../src/lib/classes", () => ({ listClasses: (...args: unknown[]) => list
 const { default: ClassesPage } = await import("../src/app/(app)/classes/page");
 const { default: ClassPage } = await import("../src/app/(app)/classes/[id]/page");
 
-const row = { id: "11111111-1111-1111-1111-111111111111", name: "Section A", classCode: "ABC234", createdAt: new Date(), students: 12, bound: 8 };
+const row = {
+  id: "11111111-1111-1111-1111-111111111111", name: "Section A", classCode: "ABC234", createdAt: new Date(), archivedAt: null as Date | null, students: 12, bound: 8,
+  redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text"],
+};
+let archivedRows: unknown[];
 const render = async (searchParams: Record<string, string> = {}) => renderToStaticMarkup(await ClassesPage({ searchParams: Promise.resolve(searchParams) } as never));
 const notFound = { digest: expect.stringContaining("404") };
 
 beforeEach(() => {
   signedIn = { email: "t@example.test", isAdmin: false, isMember: true };
-  listClasses.mockReset().mockResolvedValue([row]);
+  archivedRows = [];
+  listClasses.mockReset().mockImplementation(async (_viewer: unknown, _scope: string, state?: string) => (state === "archived" ? archivedRows : [row]));
   getClass.mockReset().mockResolvedValue(row);
   listRoster.mockReset().mockResolvedValue([{ id: "s1", studentNo: "1", name: "A", bound: false }]);
 });
@@ -50,21 +60,48 @@ describe("classes page", () => {
   it("lets an administrator switch between their own and all classes", async () => {
     signedIn = { email: "a@example.test", isAdmin: true, isMember: false };
     expect(await render()).toMatch(/aria-current="page"[^>]*>我的班級/);
-    expect(listClasses).toHaveBeenLastCalledWith(signedIn, "mine");
+    expect(listClasses).toHaveBeenCalledWith(signedIn, "mine");
+    listClasses.mockClear();
     expect(await render({ all: "1" })).toMatch(/aria-current="page"[^>]*>全部班級/);
-    expect(listClasses).toHaveBeenLastCalledWith(signedIn, "all");
+    expect(listClasses).toHaveBeenCalledWith(signedIn, "all");
+    expect(listClasses).not.toHaveBeenCalledWith(signedIn, "mine");
   });
 
   it("says so when there are no classes, differently for a teacher and for all classes", async () => {
-    listClasses.mockResolvedValue([]);
+    listClasses.mockImplementation(async () => []);
     expect(await render()).toContain("你還沒有班級");
     signedIn = { email: "a@example.test", isAdmin: true, isMember: true };
     expect(await render({ all: "1" })).toContain("還沒有任何班級");
   });
 });
 
+describe("archived classes on the list", () => {
+  it("are not shown when there are none", async () => {
+    expect(await render()).not.toContain("已封存的班級");
+  });
+
+  it("sit in a closed section below the list, each linking to the settings tab where it can be restored", async () => {
+    archivedRows = [{ ...row, id: "22222222-2222-2222-2222-222222222222", name: "Old class", archivedAt: new Date() }];
+    const html = await render();
+    expect(html).toContain("已封存的班級（1）");
+    expect(html).toContain('href="/classes/22222222-2222-2222-2222-222222222222?tab=settings"');
+    expect(html).toContain("Old class");
+    expect(html).toMatch(/<details[^>]*>/);
+    expect(html).not.toMatch(/<details[^>]*\sopen/);
+    // The active list comes first and does not include the archived one.
+    expect(html.indexOf(`href="/classes/${row.id}"`)).toBeLessThan(html.indexOf("已封存的班級"));
+  });
+
+  it("are looked up for the same scope as the active list", async () => {
+    signedIn = { email: "a@example.test", isAdmin: true, isMember: false };
+    await render({ all: "1" });
+    expect(listClasses).toHaveBeenCalledWith(signedIn, "all", "archived");
+  });
+});
+
 describe("class page", () => {
-  const open = async (id = row.id) => renderToStaticMarkup(await ClassPage({ params: Promise.resolve({ id }) } as never));
+  const open = async (id = row.id, searchParams: Record<string, string> = {}) =>
+    renderToStaticMarkup(await ClassPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(searchParams) } as never));
 
   it("shows the name, the code and the counts", async () => {
     const html = await open();
@@ -76,7 +113,7 @@ describe("class page", () => {
   it("hands the roster of this class to the roster panel", async () => {
     const html = await open();
     expect(listRoster).toHaveBeenCalledWith(signedIn, row.id);
-    expect(html).toContain(`data-roster="${row.id}">1<`);
+    expect(html).toContain(`data-roster="${row.id}" data-archived="false">1<`);
   });
 
   it("is not found when the person may not see the class, the same as when it does not exist", async () => {
@@ -89,5 +126,44 @@ describe("class page", () => {
     await expect(open()).rejects.toMatchObject(notFound);
     expect(getClass).not.toHaveBeenCalled();
     expect(listRoster).not.toHaveBeenCalled();
+  });
+
+  it("opens on the roster, and takes an unknown tab for the roster", async () => {
+    for (const tab of [undefined, "nonsense", "agents"]) {
+      listRoster.mockClear();
+      const html = await open(row.id, tab ? { tab } : {});
+      expect(html).toContain("data-roster=");
+      expect(html).not.toContain("data-settings=");
+      expect(listRoster).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("shows the settings of this class on the settings tab, and does not read the roster for it", async () => {
+    const html = await open(row.id, { tab: "settings" });
+    expect(html).toContain(`data-settings="${row.id}"`);
+    expect(html).toContain('data-code="ABC234"');
+    expect(html).toContain("Section A/3");
+    expect(html).not.toContain("data-roster=");
+    expect(listRoster).not.toHaveBeenCalled();
+  });
+
+  it("links the tabs by address and marks the open one", async () => {
+    const roster = await open();
+    expect(roster).toContain(`href="/classes/${row.id}"`);
+    expect(roster).toContain(`href="/classes/${row.id}?tab=settings"`);
+    expect(roster).toMatch(/aria-current="page"[^>]*>名單/);
+    expect(await open(row.id, { tab: "settings" })).toMatch(/aria-current="page"[^>]*>班級設定/);
+  });
+
+  it("says a class is archived and tells both panels, so neither offers a change", async () => {
+    getClass.mockResolvedValue({ ...row, archivedAt: new Date() });
+    const roster = await open();
+    expect(roster).toContain("這個班級已封存");
+    expect(roster).toContain('data-archived="true"');
+    expect(await open(row.id, { tab: "settings" })).toContain('data-archived="true"');
+    getClass.mockResolvedValue(row);
+    const active = await open();
+    expect(active).not.toContain("這個班級已封存");
+    expect(active).toContain('data-archived="false"');
   });
 });

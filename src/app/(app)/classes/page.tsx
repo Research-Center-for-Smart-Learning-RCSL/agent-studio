@@ -15,6 +15,7 @@ export default async function ClassesPage(props: PageProps<"/classes">) {
   // Only an administrator can ask for every class; for anyone else the parameter changes nothing.
   const scope = user.isAdmin && all === "1" ? "all" : "mine";
   const rows = await listClasses(user, scope);
+  const archivedRows = await listClasses(user, scope, "archived");
   return (
     <section className={styles.page}>
       <header className={styles.header}>
@@ -41,6 +42,22 @@ export default async function ClassesPage(props: PageProps<"/classes">) {
             </li>
           ))}
         </ul>
+      )}
+      {archivedRows.length > 0 && (
+        // Closed by default: they are rarely needed, but a teacher who archived one by mistake must be able to find it.
+        <details className={styles.archived}>
+          <summary className={styles.archivedSummary}>{t("已封存的班級（{0}）", [archivedRows.length])}</summary>
+          <ul className={styles.list}>
+            {archivedRows.map((row) => (
+              <li key={row.id}>
+                <Link className={styles.card} href={`/classes/${row.id}?tab=settings`}>
+                  <h2 className={styles.name}>{row.name}</h2>
+                  <p className={styles.meta}>{t("{0} 位學生，已綁定 {1} 位", [row.students, row.bound])}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );
