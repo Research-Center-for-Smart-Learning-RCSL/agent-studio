@@ -1149,7 +1149,6 @@
     "{0} {1} 位": "{0}: {1}",
     "{0} 至 {1}": "{0} to {1}",
     "{0}（不計入）": "{0} (not counted)",
-    "下表是虛構的學生，用來預覽版面與燈號。連接 Logs 後會換成班上學生的實際用量。": "The students below are made up, to preview the layout and the lights. Once Logs is connected they are replaced by the real usage of the students in this class.",
     "不限期間": "No period limit",
     "今天": "today",
     "全班燈號": "Lights of the class",
@@ -1163,11 +1162,19 @@
     "有效互動數": "Valid interactions",
     "無": "None",
     "燈號": "Light",
-    "範例資料，尚未連接 Logs": "Sample data, not yet connected to Logs",
     "紅燈": "Red",
     "黃燈": "Yellow",
     "綠燈": "Green",
-    "附件": "Attachments"
+    "附件": "Attachments",
+    "只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。": "Only interactions on the web count, and only with agents given to the whole class or to that student. Interactions on the robot are not counted yet.",
+    "可以在「Agent 指派」分頁指派給全班，或在名單上指派給個別學生。": "Give agents to the whole class on the Agents tab, or to single students on the roster.",
+    "名單還是空的。": "The roster is still empty.",
+    "尚未連接 Logs，這裡不能顯示用量。": "Logs is not connected, so usage cannot be shown here.",
+    "帳號未知": "Account unknown",
+    "暫時讀不到 Logs，請稍後重新整理。": "Logs cannot be read right now. Please reload in a moment.",
+    "這位學生的綁定沒有保存 Google 帳號 ID，請重置綁定後重新綁定。": "This student's binding did not keep a Google account ID. Reset the binding and bind again.",
+    "這個班涉及的專案太多，無法查詢。": "This class involves too many projects to look up.",
+    "這個班還沒有指派 agent，沒有用量可看。": "No agent has been given to this class yet, so there is no usage to see."
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2319,7 +2326,6 @@
     "{0} {1} 位": "{0}: {1}",
     "{0} 至 {1}": "{0} – {1}",
     "{0}（不計入）": "{0} (nie liczone)",
-    "下表是虛構的學生，用來預覽版面與燈號。連接 Logs 後會換成班上學生的實際用量。": "Poniżsi uczniowie są fikcyjni i służą do podglądu układu i kontrolek. Po połączeniu z Logs zastąpi ich rzeczyste użycie uczniów z tej klasy.",
     "不限期間": "Bez ograniczenia okresu",
     "今天": "dziś",
     "全班燈號": "Kontrolki klasy",
@@ -2333,10 +2339,18 @@
     "有效互動數": "Ważne interakcje",
     "無": "Brak",
     "燈號": "Kontrolka",
-    "範例資料，尚未連接 Logs": "Dane przykładowe, jeszcze niepołączone z Logs",
     "紅燈": "Czerwona",
     "黃燈": "Żółta",
     "綠燈": "Zielona",
-    "附件": "Załączniki"
+    "附件": "Załączniki",
+    "只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。": "Liczą się tylko interakcje w przeglądarce i tylko z agentami przydzielonymi całej klasie lub temu uczniowi. Interakcje na robocie nie są jeszcze liczone.",
+    "可以在「Agent 指派」分頁指派給全班，或在名單上指派給個別學生。": "Przydziel agentów całej klasie na karcie Agenci albo pojedynczym uczniom na liście.",
+    "名單還是空的。": "Lista jest jeszcze pusta.",
+    "尚未連接 Logs，這裡不能顯示用量。": "Logs nie jest połączony, więc nie można tu pokazać użycia.",
+    "帳號未知": "Konto nieznane",
+    "暫時讀不到 Logs，請稍後重新整理。": "Nie można teraz odczytać Logs. Odśwież stronę za chwilę.",
+    "這位學生的綁定沒有保存 Google 帳號 ID，請重置綁定後重新綁定。": "Powiązanie tego ucznia nie zachowało identyfikatora konta Google. Zresetuj powiązanie i powiąż ponownie.",
+    "這個班涉及的專案太多，無法查詢。": "Ta klasa obejmuje zbyt wiele projektów, aby ją sprawdzić.",
+    "這個班還沒有指派 agent，沒有用量可看。": "Tej klasie nie przydzielono jeszcze agenta, więc nie ma użycia do wyświetlenia."
   }
 }

@@ -9,14 +9,22 @@ export function lightOf(effective: number, red: number, yellow: number): Light {
   return "green";
 }
 
+/**
+ * Where a roster row stands. Only a student with a Google account whose id is known can be looked up in Logs, which
+ * knows people by that id and by nothing else; the other two have no figures and no light.
+ */
+export type StudentState = "unbound" | "noAccount" | "ready";
+
 export type StudentCounts = {
+  rosterId: string;
   studentNo: string;
   name: string;
+  state: StudentState;
   /** Valid turns by the kind of input the student gave. */
   byKind: Record<ClassInputKind, number>;
   conversations: number;
-  /** Days before today of the last valid turn; null when there is none. */
-  daysAgo: number | null;
+  /** The Taipei calendar day (YYYY-MM-DD) of the last valid turn; null when there is none. */
+  lastUsed: string | null;
 };
 
 export type ReportRow = StudentCounts & {
@@ -24,55 +32,58 @@ export type ReportRow = StudentCounts & {
   effective: number;
   /** Valid interactions per conversation, one decimal; null when there is no conversation. */
   averageTurns: number | null;
-  lastUsed: string | null;
-  light: Light;
+  /** Null for a student who cannot be looked up, since no light would be true. */
+  light: Light | null;
 };
 
 export type ReportSettings = { countedInputs: readonly ClassInputKind[]; redThreshold: number; yellowThreshold: number };
 
-const day = (now: Date, daysAgo: number) => new Date(now.getTime() - daysAgo * 86_400_000).toISOString().slice(0, 10);
-
-export function reportRows(students: readonly StudentCounts[], settings: ReportSettings, now: Date): ReportRow[] {
+export function reportRows(students: readonly StudentCounts[], settings: ReportSettings): ReportRow[] {
   return students.map((student) => {
     const effective = CLASS_INPUT_KINDS.filter((kind) => settings.countedInputs.includes(kind)).reduce((sum, kind) => sum + student.byKind[kind], 0);
     return {
       ...student,
       effective,
       averageTurns: student.conversations > 0 ? Math.round((effective / student.conversations) * 10) / 10 : null,
-      lastUsed: student.daysAgo === null ? null : day(now, student.daysAgo),
-      light: lightOf(effective, settings.redThreshold, settings.yellowThreshold),
+      light: student.state === "ready" ? lightOf(effective, settings.redThreshold, settings.yellowThreshold) : null,
     };
   });
 }
 
 export function lightCounts(rows: readonly ReportRow[]): Record<Light, number> {
   const counts: Record<Light, number> = { red: 0, yellow: 0, green: 0 };
-  for (const row of rows) counts[row.light] += 1;
+  for (const row of rows) if (row.light) counts[row.light] += 1;
   return counts;
 }
 
-const sample = (studentNo: string, name: string, text: number, nextButton: number, touch: number, attachment: number, conversations: number, daysAgo: number | null): StudentCounts => ({
-  studentNo,
-  name,
-  byKind: { text, next_button: nextButton, touch, attachment },
-  conversations,
-  daysAgo,
-});
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The calendar date, or null when it is not a real one (YYYY-MM-DD). */
+function parseDay(text: string): Date | null {
+  const match = DAY.exec(text);
+  if (!match) return null;
+  const at = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return at.toISOString().slice(0, 10) === text ? at : null;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * Made-up students for the results tab until Logs Manager can tell the accounts apart. They are not the class's
- * students, so a number cannot be read as a real one. Chosen so the default thresholds (3 and 6) show every light, both
- * edges of them, and a student whose light depends on whether the Next button is counted (S04).
+ * The reporting period as the times Logs asks for. Days are Taipei days, which have no daylight saving: the period starts
+ * at 00:00 of its first day and ends before 00:00 of the day after its last, so both ends are inclusive. An open end is
+ * left out. Null when a date is not a real one, which the database does not let through.
  */
-export const SAMPLE_STUDENTS: readonly StudentCounts[] = [
-  sample("S01", "範例學生 A", 12, 8, 2, 1, 4, 0),
-  sample("S02", "範例學生 B", 7, 3, 0, 0, 3, 1),
-  sample("S03", "範例學生 C", 4, 2, 1, 0, 2, 2),
-  sample("S04", "範例學生 D", 1, 5, 0, 0, 2, 3),
-  sample("S05", "範例學生 E", 2, 2, 1, 0, 2, 4),
-  sample("S06", "範例學生 F", 1, 1, 0, 0, 1, 6),
-  sample("S07", "範例學生 G", 0, 0, 0, 0, 0, null),
-  sample("S08", "範例學生 H", 3, 0, 0, 0, 1, 5),
-  sample("S09", "範例學生 I", 5, 0, 1, 0, 2, 2),
-  sample("S10", "範例學生 J", 9, 6, 0, 3, 5, 0),
-];
+export function periodBounds(from: string | null, to: string | null): { since?: string; until?: string } | null {
+  const bounds: { since?: string; until?: string } = {};
+  if (from !== null) {
+    if (!parseDay(from)) return null;
+    bounds.since = `${from}T00:00:00+08:00`;
+  }
+  if (to !== null) {
+    const day = parseDay(to);
+    if (!day) return null;
+    const next = new Date(day.getTime() + 86_400_000);
+    bounds.until = `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}T00:00:00+08:00`;
+  }
+  return bounds;
+}

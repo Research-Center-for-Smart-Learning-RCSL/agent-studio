@@ -60,6 +60,7 @@ a.card:hover { border-color: var(--studio-accent); }
 .results { display: grid; gap: 16px; margin-top: 8px; }
 .lightSummary { display: flex; flex-wrap: wrap; gap: 4px; }
 .notCounted { color: var(--studio-muted); }
+.note { margin: 0; color: var(--studio-muted); font-size: 13px; }
 
 .archivedNote { margin: 0; padding: 10px 14px; color: #614700; background: #fff8e1; border: 1px solid #f1d98a; border-radius: 8px; }
 .archived { margin-top: 8px; }

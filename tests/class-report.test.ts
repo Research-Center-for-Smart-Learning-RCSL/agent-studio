@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CLASS_INPUT_KINDS } from "../src/lib/class-settings";
-import { lightCounts, lightOf, reportRows, SAMPLE_STUDENTS } from "../src/lib/class-report";
+import { lightCounts, lightOf, periodBounds, reportRows, type StudentCounts } from "../src/lib/class-report";
 
-const NOW = new Date("2026-12-13T12:00:00Z");
 const DEFAULTS = { countedInputs: CLASS_INPUT_KINDS, redThreshold: 3, yellowThreshold: 6 };
+const student = (over: Partial<StudentCounts> = {}): StudentCounts => ({
+  rosterId: "r1", studentNo: "1", name: "A", state: "ready", byKind: { text: 1, next_button: 5, touch: 0, attachment: 0 }, conversations: 2, lastUsed: "2026-12-09", ...over,
+});
 
 describe("the light", () => {
   it("is red below the red threshold, yellow below the yellow one, green from there", () => {
@@ -17,49 +19,68 @@ describe("the light", () => {
 });
 
 describe("a row of the report", () => {
-  const student = SAMPLE_STUDENTS.find((s) => s.studentNo === "S04")!;
-
   it("adds only the kinds the class counts", () => {
-    expect(reportRows([student], DEFAULTS, NOW)[0]).toMatchObject({ effective: 6, light: "green" });
-    expect(reportRows([student], { ...DEFAULTS, countedInputs: ["text", "touch", "attachment"] }, NOW)[0]).toMatchObject({ effective: 1, light: "red" });
-    expect(reportRows([student], { ...DEFAULTS, countedInputs: [] }, NOW)[0]).toMatchObject({ effective: 0, light: "red" });
+    expect(reportRows([student()], DEFAULTS)[0]).toMatchObject({ effective: 6, light: "green" });
+    expect(reportRows([student()], { ...DEFAULTS, countedInputs: ["text", "touch", "attachment"] })[0]).toMatchObject({ effective: 1, light: "red" });
+    expect(reportRows([student()], { ...DEFAULTS, countedInputs: [] })[0]).toMatchObject({ effective: 0, light: "red" });
   });
 
   it("divides by the conversations, and says nothing when there are none", () => {
-    const [row] = reportRows([student], DEFAULTS, NOW);
-    expect(row.averageTurns).toBe(3);
-    expect(reportRows([{ ...student, conversations: 0 }], DEFAULTS, NOW)[0].averageTurns).toBeNull();
-    expect(reportRows([{ ...student, conversations: 3 }], { ...DEFAULTS, countedInputs: ["text"] }, NOW)[0].averageTurns).toBe(0.3);
+    expect(reportRows([student()], DEFAULTS)[0].averageTurns).toBe(3);
+    expect(reportRows([student({ conversations: 0 })], DEFAULTS)[0].averageTurns).toBeNull();
+    expect(reportRows([student({ conversations: 3 })], { ...DEFAULTS, countedInputs: ["text"] })[0].averageTurns).toBe(0.3);
   });
 
-  it("dates the last use from today, and has none for a student who never used it", () => {
-    const rows = reportRows(SAMPLE_STUDENTS, DEFAULTS, NOW);
-    expect(rows.find((r) => r.studentNo === "S01")!.lastUsed).toBe("2026-12-13");
-    expect(rows.find((r) => r.studentNo === "S06")!.lastUsed).toBe("2026-12-07");
-    expect(rows.find((r) => r.studentNo === "S07")!.lastUsed).toBeNull();
+  it("gives a light only to a student who can be looked up, since a red one for someone not asked about would be false", () => {
+    for (const state of ["unbound", "noAccount"] as const) {
+      expect(reportRows([student({ state, byKind: { text: 0, next_button: 0, touch: 0, attachment: 0 }, conversations: 0, lastUsed: null })], DEFAULTS)[0].light).toBeNull();
+    }
+    expect(reportRows([student({ state: "ready", byKind: { text: 0, next_button: 0, touch: 0, attachment: 0 }, conversations: 0 })], DEFAULTS)[0].light).toBe("red");
   });
 
-  it("counts the lights of the whole class", () => {
-    expect(lightCounts(reportRows(SAMPLE_STUDENTS, DEFAULTS, NOW))).toEqual({ red: 2, yellow: 2, green: 6 });
+  it("keeps the student and the day as given", () => {
+    expect(reportRows([student({ rosterId: "x9", lastUsed: "2026-01-02" })], DEFAULTS)[0]).toMatchObject({ rosterId: "x9", lastUsed: "2026-01-02" });
+  });
+
+  it("counts the lights of the whole class, leaving out those without one", () => {
+    const rows = reportRows(
+      [
+        student({ rosterId: "a", byKind: { text: 0, next_button: 0, touch: 0, attachment: 0 } }),
+        student({ rosterId: "b", byKind: { text: 4, next_button: 0, touch: 0, attachment: 0 } }),
+        student({ rosterId: "c", byKind: { text: 9, next_button: 0, touch: 0, attachment: 0 } }),
+        student({ rosterId: "d", byKind: { text: 9, next_button: 0, touch: 0, attachment: 0 } }),
+        student({ rosterId: "e", state: "unbound" }),
+      ],
+      DEFAULTS,
+    );
+    expect(lightCounts(rows)).toEqual({ red: 1, yellow: 1, green: 2 });
     expect(lightCounts([])).toEqual({ red: 0, yellow: 0, green: 0 });
   });
 });
 
-describe("the sample students", () => {
-  it("show every light under the default thresholds, including both edges of them", () => {
-    const rows = reportRows(SAMPLE_STUDENTS, DEFAULTS, NOW);
-    expect(new Set(rows.map((r) => r.light))).toEqual(new Set(["red", "yellow", "green"]));
-    expect(rows.some((r) => r.effective === DEFAULTS.redThreshold)).toBe(true);
-    expect(rows.some((r) => r.effective === DEFAULTS.yellowThreshold)).toBe(true);
+describe("the reporting period as Taipei time", () => {
+  it("starts at the first day's midnight and ends before the midnight after the last day, so both days are in", () => {
+    expect(periodBounds("2026-09-14", "2027-01-15")).toEqual({ since: "2026-09-14T00:00:00+08:00", until: "2027-01-16T00:00:00+08:00" });
   });
 
-  it("have a student whose light changes with the Next button, so the setting can be seen working", () => {
-    const withButton = reportRows(SAMPLE_STUDENTS, DEFAULTS, NOW);
-    const without = reportRows(SAMPLE_STUDENTS, { ...DEFAULTS, countedInputs: ["text", "touch", "attachment"] }, NOW);
-    expect(withButton.filter((r, i) => r.light !== without[i].light).length).toBeGreaterThan(0);
+  it("leaves an open end out", () => {
+    expect(periodBounds(null, null)).toEqual({});
+    expect(periodBounds("2026-09-14", null)).toEqual({ since: "2026-09-14T00:00:00+08:00" });
+    expect(periodBounds(null, "2026-09-14")).toEqual({ until: "2026-09-15T00:00:00+08:00" });
   });
 
-  it("are not the students of any class", () => {
-    expect(SAMPLE_STUDENTS.every((s) => s.name.startsWith("範例學生") && /^S\d\d$/.test(s.studentNo))).toBe(true);
+  it("carries over months, years and a leap day", () => {
+    expect(periodBounds(null, "2026-12-31")?.until).toBe("2027-01-01T00:00:00+08:00");
+    expect(periodBounds(null, "2026-02-28")?.until).toBe("2026-03-01T00:00:00+08:00");
+    expect(periodBounds(null, "2028-02-28")?.until).toBe("2028-02-29T00:00:00+08:00");
+    expect(periodBounds(null, "2028-02-29")?.until).toBe("2028-03-01T00:00:00+08:00");
+    expect(periodBounds(null, "2026-04-30")?.until).toBe("2026-05-01T00:00:00+08:00");
+  });
+
+  it("refuses a date that is not a real one, on either end", () => {
+    for (const bad of ["2026-02-30", "2026-13-01", "2026-00-10", "2026-1-1", "26-01-01", "", "2026-01-01T00:00", " 2026-01-01"]) {
+      expect(periodBounds(bad, null)).toBeNull();
+      expect(periodBounds(null, bad)).toBeNull();
+    }
   });
 });

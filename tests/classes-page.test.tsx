@@ -16,10 +16,12 @@ vi.mock("../src/app/(app)/classes/[id]/settings-panel", () => ({
   ),
 }));
 vi.mock("../src/app/(app)/classes/[id]/results-panel", () => ({
-  ResultsPanel: ({ redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs, now }: { redThreshold: number; yellowThreshold: number; statsFrom: string | null; statsTo: string | null; countedInputs: string[]; now: string }) => (
-    <div data-results={`${redThreshold}/${yellowThreshold}/${statsFrom}/${statsTo}/${countedInputs.join("+")}`} data-now={now} />
+  ResultsPanel: ({ status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: { status: string; noAgents: boolean; rows: { rosterId: string; effective: number; light: string | null }[]; redThreshold: number; yellowThreshold: number; statsFrom: string | null; statsTo: string | null; countedInputs: string[] }) => (
+    <div data-results={`${status}/${noAgents}/${redThreshold}/${yellowThreshold}/${statsFrom}/${statsTo}/${countedInputs.join("+")}`} data-rows={rows.map((r) => `${r.rosterId}:${r.effective}:${r.light}`).join(",")} />
   ),
 }));
+const getClassUsage = vi.fn();
+vi.mock("../src/lib/class-usage", () => ({ getClassUsage: (...args: unknown[]) => getClassUsage(...args) }));
 const listRoster = vi.fn();
 vi.mock("../src/lib/roster", () => ({ listRoster: (...args: unknown[]) => listRoster(...args) }));
 vi.mock("../src/app/(app)/classes/[id]/agents-panel", () => ({
@@ -61,6 +63,7 @@ beforeEach(() => {
   listAssignedAgents.mockReset().mockResolvedValue([{ id: "agt_1" }]);
   listAssignableAgents.mockReset().mockResolvedValue([{ id: "agt_2" }, { id: "agt_3" }]);
   listTeachers.mockReset().mockResolvedValue([{ email: "t@example.test", name: "T", addedAt: new Date() }, { email: "u@example.test", name: null, addedAt: new Date() }]);
+  getClassUsage.mockReset().mockResolvedValue({ status: "ok", noAgents: false, students: [] });
   listRoster.mockReset().mockResolvedValue([{ id: "s1", studentNo: "1", name: "A", bound: false }]);
 });
 
@@ -168,18 +171,43 @@ describe("class page", () => {
     }
   });
 
-  it("shows the results of this class on the results tab with its thresholds, period and counted inputs, and reads nothing else for it", async () => {
+  const student = (rosterId: string, state: string, text: number, nextButton = 0) => ({ rosterId, studentNo: rosterId, name: rosterId, state, byKind: { text, next_button: nextButton, touch: 0, attachment: 0 }, conversations: 1, lastUsed: null });
+
+  it("shows the results of this class on the results tab, worked out with its own thresholds and counted inputs, and reads nothing else for it", async () => {
     getClass.mockResolvedValue({ ...row, redThreshold: 2, yellowThreshold: 9, statsFrom: "2026-09-01", statsTo: null, countedInputs: ["text", "touch"] });
+    getClassUsage.mockResolvedValue({ status: "ok", noAgents: false, students: [student("a", "ready", 1, 50), student("b", "ready", 5), student("c", "ready", 9), student("d", "unbound", 0)] });
     const html = await open(row.id, { tab: "results" });
-    expect(html).toContain('data-results="2/9/2026-09-01/null/text+touch"');
+    expect(getClassUsage).toHaveBeenCalledWith(signedIn, row.id);
+    expect(html).toContain('data-results="ok/false/2/9/2026-09-01/null/text+touch"');
+    // The Next button is not counted by this class, so student a's 50 presses are not in the light.
+    expect(html).toContain('data-rows="a:1:red,b:5:yellow,c:9:green,d:0:null"');
     expect(html).not.toContain("data-roster=");
     expect(html).not.toContain("data-settings=");
     expect(listRoster).not.toHaveBeenCalled();
     expect(listAssignedAgents).not.toHaveBeenCalled();
     expect(listAssignableAgents).not.toHaveBeenCalled();
     expect(listTeachers).not.toHaveBeenCalled();
-    // The date comes from the server, so the page and its first paint agree.
-    expect(html).toMatch(/data-now="\d{4}-\d\d-\d\dT[\d:.]+Z"/);
+  });
+
+  it("passes a reason and no rows when Logs cannot be read, and says when nothing has been assigned", async () => {
+    for (const status of ["unconfigured", "unavailable", "tooLarge"]) {
+      getClassUsage.mockResolvedValue({ status });
+      const html = await open(row.id, { tab: "results" });
+      expect(html).toContain(`data-results="${status}/false/`);
+      expect(html).toContain('data-rows=""');
+    }
+    getClassUsage.mockResolvedValue({ status: "ok", noAgents: true, students: [student("a", "ready", 0)] });
+    expect(await open(row.id, { tab: "results" })).toContain('data-results="ok/true/');
+  });
+
+  it("is a 404 when the person no longer teaches the class by the time the results are read", async () => {
+    getClassUsage.mockResolvedValue(null);
+    await expect(open(row.id, { tab: "results" })).rejects.toMatchObject(notFound);
+  });
+
+  it("asks Logs for nothing on the other tabs", async () => {
+    for (const tab of [undefined, "agents", "settings"]) await open(row.id, tab ? { tab } : {});
+    expect(getClassUsage).not.toHaveBeenCalled();
   });
 
   it("lists the results tab between the agents and the settings", async () => {

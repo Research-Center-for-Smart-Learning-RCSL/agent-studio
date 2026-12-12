@@ -6,6 +6,8 @@ import { listAssignableAgents, listAssignedAgents } from "@/lib/class-agents";
 import { listStudentAgents } from "@/lib/class-student-agents";
 import { listTeachers } from "@/lib/class-teachers";
 import { getClass } from "@/lib/classes";
+import { reportRows } from "@/lib/class-report";
+import { getClassUsage } from "@/lib/class-usage";
 import { getTranslator } from "@/lib/i18n-server";
 import { listRoster } from "@/lib/roster";
 import { ClassTabs, tabFrom } from "./class-tabs";
@@ -25,6 +27,9 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
   const t = await getTranslator();
   const tab = tabFrom((await props.searchParams).tab);
   const archived = row.archivedAt !== null;
+  // Logs is asked only for this tab. The class was read for this person a moment ago; losing it between the two reads looks like it never existed.
+  const usage = tab === "results" ? await getClassUsage(user, row.id) : null;
+  if (tab === "results" && !usage) notFound();
   return (
     <section className={styles.page}>
       <Link className={styles.back} href="/classes">{t("返回班級列表")}</Link>
@@ -45,14 +50,16 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
         />
       )}
       {tab === "agents" && <AgentsPanel classId={row.id} archived={archived} assigned={await listAssignedAgents(user, row.id)} assignable={archived ? [] : await listAssignableAgents(user, row.id)} />}
-      {tab === "results" && (
+      {tab === "results" && usage && (
         <ResultsPanel
+          status={usage.status}
+          noAgents={usage.status === "ok" && usage.noAgents}
+          rows={usage.status === "ok" ? reportRows(usage.students, row) : []}
           redThreshold={row.redThreshold}
           yellowThreshold={row.yellowThreshold}
           statsFrom={row.statsFrom}
           statsTo={row.statsTo}
           countedInputs={row.countedInputs}
-          now={new Date().toISOString()}
         />
       )}
       {tab === "settings" && (
