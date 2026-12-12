@@ -27,7 +27,7 @@ vi.mock("../src/lib/class-teachers", () => ({
 const { saveSettingsAction, resetClassCodeAction, archiveClassAction, addTeacherAction, removeTeacherAction } = await import("../src/app/(app)/classes/[id]/settings-actions");
 
 const id = "11111111-1111-4111-8111-111111111111";
-const input = { name: " Section A ", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["timeout", "text"] };
+const input = { name: " Section A ", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["touch", "text"] };
 const calls = () => [updateClassSettings, resetClassCode, setClassArchived, addTeacher, removeTeacher].reduce((n, fn) => n + fn.mock.calls.length, 0);
 
 beforeEach(() => {
@@ -78,7 +78,7 @@ describe("class settings actions", () => {
 
   it("hands the library the parsed settings, with the name trimmed and the input kinds in a fixed order", async () => {
     expect(await saveSettingsAction(id, input)).toEqual({ ok: true, data: { changed: ["name"] } });
-    expect(updateClassSettings).toHaveBeenCalledWith(signedIn, id, { name: "Section A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text", "timeout"] });
+    expect(updateClassSettings).toHaveBeenCalledWith(signedIn, id, { name: "Section A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text", "touch"] });
   });
 
   it("refuses settings the form would refuse, with the message alone, and calls nothing", async () => {

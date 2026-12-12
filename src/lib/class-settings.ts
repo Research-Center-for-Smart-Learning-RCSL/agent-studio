@@ -1,9 +1,16 @@
 /**
- * The kinds of student input a turn can carry. Besides typed text, the tablet and robot send control inputs on the
- * student's behalf (NEXT STEP, BELLY TOUCHED, TIMEOUT, an attachment marker). Each class chooses which kinds count as
- * a valid interaction, which is what the red and yellow thresholds count.
+ * The kinds of student input a class may count as a valid interaction, which is what the red and yellow thresholds
+ * count. Only inputs the student chose to give are here. Two kinds of turn are not, because the student did nothing:
+ * a `NEXT STEP` that the client sends when the agent's reply carries a [NEXT STEP] tag (the designer decided it, in
+ * the web chat and on the robot alike), and a `TIMEOUT`. Neither is a setting; the report never counts them.
+ *
+ * The environments differ. `next_button` is the green Next button of the web chat box, which sends a lower-case
+ * `next` when the box is empty, so it exists only on the web. `touch` is a body part of the robot being touched, so it
+ * exists only on the robot. Text and attachments exist in both. Telling `next` from `NEXT STEP` is therefore a
+ * case-sensitive comparison, and normalizing the case would count the automatic turns as the student's own.
+ * See docs/design.md.
  */
-export const CLASS_INPUT_KINDS = ["text", "next_step", "belly_touched", "timeout", "attachment"] as const;
+export const CLASS_INPUT_KINDS = ["text", "next_button", "touch", "attachment"] as const;
 
 export type ClassInputKind = (typeof CLASS_INPUT_KINDS)[number];
 

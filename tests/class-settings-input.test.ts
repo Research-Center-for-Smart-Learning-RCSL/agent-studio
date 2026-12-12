@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import dictionary from "../src/lib/i18n-dictionary.json";
+import { CLASS_INPUT_KINDS } from "../src/lib/class-settings";
 import { classNameSchema, classSettingsSchema, firstSettingsProblem, SETTINGS_PROBLEMS } from "../src/lib/class-settings-input";
 
-const ok = { name: "Section A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text", "next_step"] };
+const ok = { name: "Section A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text", "next_button"] };
 const problem = (patch: Record<string, unknown>) => firstSettingsProblem({ ...ok, ...patch });
 
 describe("class settings input", () => {
@@ -40,11 +41,19 @@ describe("class settings input", () => {
     expect(problem({ statsFrom: "2026-03-02", statsTo: "2026-03-01" })).toBe(SETTINGS_PROBLEMS.periodReversed);
   });
 
-  it("needs at least one kind of input, knows only the five, and stores each once in a fixed order", () => {
+  it("needs at least one kind of input, knows only the four, and stores each once in a fixed order", () => {
+    expect(CLASS_INPUT_KINDS).toEqual(["text", "next_button", "touch", "attachment"]);
     expect(problem({ countedInputs: [] })).toBe(SETTINGS_PROBLEMS.noInputKind);
     expect(firstSettingsProblem({ ...ok, countedInputs: ["text", "voice"] })).toBeDefined();
-    expect(classSettingsSchema.parse({ ...ok, countedInputs: ["attachment", "text", "text", "timeout"] }).countedInputs).toEqual(["text", "timeout", "attachment"]);
-    expect(classSettingsSchema.parse({ ...ok, countedInputs: ["timeout", "text"] }).countedInputs).toEqual(classSettingsSchema.parse({ ...ok, countedInputs: ["text", "timeout"] }).countedInputs);
+    expect(classSettingsSchema.parse({ ...ok, countedInputs: ["attachment", "text", "text", "touch"] }).countedInputs).toEqual(["text", "touch", "attachment"]);
+    expect(classSettingsSchema.parse({ ...ok, countedInputs: ["touch", "text"] }).countedInputs).toEqual(classSettingsSchema.parse({ ...ok, countedInputs: ["text", "touch"] }).countedInputs);
+  });
+
+  // The student did nothing in these: the client sends them itself. They must not be selectable, or a class could count them.
+  it("refuses the turns the client sends by itself, which are not student interaction", () => {
+    for (const automatic of ["next_step", "NEXT STEP", "NEXT_STEP", "timeout", "TIMEOUT", "belly_touched"]) {
+      expect(firstSettingsProblem({ ...ok, countedInputs: ["text", automatic] }), automatic).toBeDefined();
+    }
   });
 
   it("trims the name, and refuses an empty one, a long one and control characters", () => {
