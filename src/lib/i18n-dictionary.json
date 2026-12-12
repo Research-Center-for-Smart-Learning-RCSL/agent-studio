@@ -1012,11 +1012,6 @@
     "班級內容": "Class sections",
     "班級設定": "Settings",
     "這個班級已封存，名單與設定不能修改。可以在「設定」分頁恢復。": "This class is archived, so its roster and settings cannot be changed. You can restore it on the Settings tab.",
-    "一般輸入（學生打字或說話）": "Ordinary input (the student types or speaks)",
-    "NEXT STEP（下一步按鈕）": "NEXT STEP (the next-step button)",
-    "BELLY TOUCHED（摸機器人的肚子）": "BELLY TOUCHED (the robot's belly is touched)",
-    "TIMEOUT（逾時自動送出）": "TIMEOUT (sent automatically after a pause)",
-    "附件標記（學生傳了圖片或檔案）": "Attachment marker (the student sent an image or file)",
     "已儲存設定": "Settings saved",
     "燈號門檻": "Light thresholds",
     "紅燈門檻": "Red threshold",
@@ -1032,7 +1027,6 @@
     "兩天都計入；留空表示不限。": "Both days are included; leave empty for no limit.",
     "計入有效互動的輸入": "Inputs that count as a valid interaction",
     "至少要選一種輸入類型": "Choose at least one kind of input",
-    "NEXT STEP、BELLY TOUCHED、TIMEOUT 與附件標記是裝置代學生送出的輸入，近 30 天約占網頁回合的四成。全部計入時燈號會偏綠，可以取消勾選。": "NEXT STEP, BELLY TOUCHED, TIMEOUT and attachment markers are inputs the device sends for the student; in the last 30 days they made up about four in ten web turns. Counting all of them tilts the lights toward green, so untick the ones that should not count.",
     "儲存設定": "Save settings",
     "平板與機器人輸入這個代碼進入班級模式。重置後舊代碼立刻失效，使用舊代碼的裝置需要輸入新代碼。": "Tablets and robots type this code to enter class mode. After a reset the old code stops working at once, and a device that has it must be given the new one.",
     "重置班級代碼？": "Reset the class code?",
@@ -1078,7 +1072,12 @@
     "還沒有指派任何 Agent": "No agents assigned yet",
     "請選擇要指派的 Agent": "Choose an agent to assign",
     "找不到這個 Agent，或它還不能指派給班級": "No such agent, or it cannot be assigned to a class yet",
-    "班級已封存，不能修改 Agent": "The class is archived, so its agents cannot be changed"
+    "班級已封存，不能修改 Agent": "The class is archived, so its agents cannot be changed",
+    "打字或說話（網頁與機器人）": "Typing or speaking (web and robot)",
+    "按下綠色的 Next 按鈕（只有網頁）": "Pressing the green Next button (web only)",
+    "傳送圖片或檔案（網頁與機器人）": "Sending an image or file (web and robot)",
+    "只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。": "Only inputs the student chose are listed. Advancing automatically on a [NEXT STEP] tag in the agent's reply, and sending after a timeout, are designed in or happen by themselves, not student interaction, and are never counted.",
+    "摸機器人的身體部位（網頁點畫面上的機器人，或摸實體機器人）": "Touching a part of the robot's body (clicking the robot on the web, or touching the real robot)"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2093,11 +2092,6 @@
     "班級內容": "Sekcje klasy",
     "班級設定": "Ustawienia",
     "這個班級已封存，名單與設定不能修改。可以在「設定」分頁恢復。": "Ta klasa jest zarchiwizowana, więc nie można zmieniać jej listy ani ustawień. Można ją przywrócić na karcie Ustawienia.",
-    "一般輸入（學生打字或說話）": "Zwykłe dane wejściowe (uczeń pisze lub mówi)",
-    "NEXT STEP（下一步按鈕）": "NEXT STEP (przycisk następnego kroku)",
-    "BELLY TOUCHED（摸機器人的肚子）": "BELLY TOUCHED (dotknięcie brzucha robota)",
-    "TIMEOUT（逾時自動送出）": "TIMEOUT (wysyłane automatycznie po przerwie)",
-    "附件標記（學生傳了圖片或檔案）": "Znacznik załącznika (uczeń wysłał obraz lub plik)",
     "已儲存設定": "Ustawienia zostały zapisane",
     "燈號門檻": "Progi świateł",
     "紅燈門檻": "Próg czerwonego",
@@ -2113,7 +2107,6 @@
     "兩天都計入；留空表示不限。": "Oba dni są wliczane; puste pole oznacza brak ograniczenia.",
     "計入有效互動的輸入": "Dane wejściowe liczone jako ważna interakcja",
     "至少要選一種輸入類型": "Wybierz co najmniej jeden rodzaj danych wejściowych",
-    "NEXT STEP、BELLY TOUCHED、TIMEOUT 與附件標記是裝置代學生送出的輸入，近 30 天約占網頁回合的四成。全部計入時燈號會偏綠，可以取消勾選。": "NEXT STEP, BELLY TOUCHED, TIMEOUT i znaczniki załączników to dane wysyłane przez urządzenie w imieniu ucznia; w ciągu ostatnich 30 dni stanowiły około czterech na dziesięć tur w sieci. Wliczenie wszystkich przechyla światła ku zielonemu, więc odznacz te, które nie powinny się liczyć.",
     "儲存設定": "Zapisz ustawienia",
     "平板與機器人輸入這個代碼進入班級模式。重置後舊代碼立刻失效，使用舊代碼的裝置需要輸入新代碼。": "Tablety i roboty wpisują ten kod, aby wejść w tryb klasy. Po zresetowaniu stary kod przestaje działać od razu, a urządzenie, które go ma, musi otrzymać nowy.",
     "重置班級代碼？": "Zresetować kod klasy?",
@@ -2159,6 +2152,11 @@
     "還沒有指派任何 Agent": "Nie przypisano jeszcze żadnych agentów",
     "請選擇要指派的 Agent": "Wybierz agenta do przypisania",
     "找不到這個 Agent，或它還不能指派給班級": "Nie znaleziono agenta albo nie można go jeszcze przypisać do klasy",
-    "班級已封存，不能修改 Agent": "Klasa jest zarchiwizowana, więc nie można zmieniać jej agentów"
+    "班級已封存，不能修改 Agent": "Klasa jest zarchiwizowana, więc nie można zmieniać jej agentów",
+    "打字或說話（網頁與機器人）": "Pisanie lub mówienie (sieć i robot)",
+    "按下綠色的 Next 按鈕（只有網頁）": "Naciśnięcie zielonego przycisku Next (tylko sieć)",
+    "傳送圖片或檔案（網頁與機器人）": "Wysłanie obrazu lub pliku (sieć i robot)",
+    "只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。": "Wymienione są tylko dane wejściowe wybrane przez ucznia. Automatyczne przejście po znaczniku [NEXT STEP] w odpowiedzi agenta oraz wysłanie po upływie czasu są zaprojektowane lub dzieją się samoczynnie, nie są interakcją ucznia i nigdy nie są liczone.",
+    "摸機器人的身體部位（網頁點畫面上的機器人，或摸實體機器人）": "Dotknięcie części ciała robota (kliknięcie robota w sieci lub dotknięcie prawdziwego robota)"
   }
 }

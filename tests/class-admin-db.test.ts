@@ -23,7 +23,7 @@ describe.skipIf(!url)("class administration", () => {
   const teacher = { email: "t@example.com", isAdmin: false };
   const other = { email: "o@example.com", isAdmin: false };
   const admin = { email: "a@example.com", isAdmin: true };
-  const settings = { name: "Section A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text", "next_step", "belly_touched", "timeout", "attachment"] as never };
+  const settings = { name: "Section A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text", "next_button", "touch", "attachment"] as never };
   const audit = async (action: string) => (await sql("select actor, detail from audit_events where action = $1 order by id", [action])).rows;
 
   beforeAll(async () => {
@@ -54,12 +54,23 @@ describe.skipIf(!url)("class administration", () => {
   const make = async (name = "Section A") => (await lib.createClass(teacher, name)).id;
 
   describe("settings", () => {
+    // The default lives twice, in the migration and in the code. A new class takes the database's, so they must agree.
+    it("gives a new class the counted inputs the code names as the default, and only inputs a student chooses", async () => {
+      const { DEFAULT_COUNTED_INPUTS, CLASS_INPUT_KINDS } = await import("../src/lib/class-settings");
+      const id = await make();
+      expect((await lib.getClass(teacher, id))?.countedInputs).toEqual([...DEFAULT_COUNTED_INPUTS]);
+      expect(DEFAULT_COUNTED_INPUTS).toEqual([...CLASS_INPUT_KINDS]);
+      const stored = (await sql("select counted_inputs from classes where id = $1", [id])).rows[0].counted_inputs as string[];
+      expect(stored).not.toContain("next_step");
+      expect(stored).not.toContain("timeout");
+    });
+
     it("stores every field and reads it back through getClass", async () => {
       const id = await make();
-      const input = { name: "Renamed", redThreshold: 2, yellowThreshold: 9, statsFrom: "2026-02-01", statsTo: "2026-06-30", countedInputs: ["text", "timeout"] as never };
+      const input = { name: "Renamed", redThreshold: 2, yellowThreshold: 9, statsFrom: "2026-02-01", statsTo: "2026-06-30", countedInputs: ["text", "touch"] as never };
       expect((await admin_.updateClassSettings(teacher, id, input)).changed.sort()).toEqual(["countedInputs", "name", "redThreshold", "statsFrom", "statsTo", "yellowThreshold"]);
       const row = await lib.getClass(teacher, id);
-      expect(row).toMatchObject({ name: "Renamed", redThreshold: 2, yellowThreshold: 9, statsFrom: "2026-02-01", statsTo: "2026-06-30", countedInputs: ["text", "timeout"] });
+      expect(row).toMatchObject({ name: "Renamed", redThreshold: 2, yellowThreshold: 9, statsFrom: "2026-02-01", statsTo: "2026-06-30", countedInputs: ["text", "touch"] });
     });
 
     it("reports and records only what changed, and writes nothing when nothing did", async () => {

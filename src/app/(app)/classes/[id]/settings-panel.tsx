@@ -35,11 +35,10 @@ function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "ar
 
   // Without these labels the stored kinds would be shown as their keys.
   const kindLabels: Record<ClassInputKind, string> = {
-    text: t("一般輸入（學生打字或說話）"),
-    next_step: t("NEXT STEP（下一步按鈕）"),
-    belly_touched: t("BELLY TOUCHED（摸機器人的肚子）"),
-    timeout: t("TIMEOUT（逾時自動送出）"),
-    attachment: t("附件標記（學生傳了圖片或檔案）"),
+    text: t("打字或說話（網頁與機器人）"),
+    next_button: t("按下綠色的 Next 按鈕（只有網頁）"),
+    touch: t("摸機器人的身體部位（網頁點畫面上的機器人，或摸實體機器人）"),
+    attachment: t("傳送圖片或檔案（網頁與機器人）"),
   };
 
   const submit = async (values: FormValues) => {
@@ -103,7 +102,7 @@ function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "ar
         <Form.Item name="countedInputs" rules={[{ required: true, type: "array", min: 1, message: t("至少要選一種輸入類型") }]}>
           <Checkbox.Group className={styles.checks} options={CLASS_INPUT_KINDS.map((kind) => ({ value: kind, label: kindLabels[kind] }))} />
         </Form.Item>
-        <p className={styles.hint}>{t("NEXT STEP、BELLY TOUCHED、TIMEOUT 與附件標記是裝置代學生送出的輸入，近 30 天約占網頁回合的四成。全部計入時燈號會偏綠，可以取消勾選。")}</p>
+        <p className={styles.hint}>{t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。")}</p>
       </fieldset>
 
       <Button type="primary" htmlType="submit" loading={busy} disabled={archived}>{t("儲存設定")}</Button>
