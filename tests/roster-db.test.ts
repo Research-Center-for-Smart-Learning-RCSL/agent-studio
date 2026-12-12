@@ -140,6 +140,19 @@ describe.skipIf(!url)("roster", () => {
     expect(await names()).toEqual(["1:Alice"]);
   });
 
+  it("refuses a preview of an archived class, so a teacher is not led to a confirm that cannot work", async () => {
+    await sql("update classes set archived_at = now() where id = $1", [classId]);
+    await expect(lib.previewRoster(teacher, classId, rows("2\tB"))).rejects.toThrow("已封存");
+  });
+
+  it("matches a full-width student number with the stored ordinary one", async () => {
+    await lib.applyRoster(teacher, classId, rows("123\tAmy"));
+    const { plan } = await lib.previewRoster(teacher, classId, rows("１２３\tAmy Lee"));
+    expect(plan.map((p) => p.action)).toEqual(["rename"]);
+    await lib.applyRoster(teacher, classId, rows("１２３\tAmy Lee"));
+    expect(await names()).toEqual(["123:Amy Lee"]);
+  });
+
   it("previews without changing anything", async () => {
     await lib.applyRoster(teacher, classId, rows("1\tAlice"));
     const { plan, counts } = await lib.previewRoster(teacher, classId, rows("1\tAlicia\n2\tBob"));

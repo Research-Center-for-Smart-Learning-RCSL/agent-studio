@@ -40,7 +40,9 @@ async function currentStudents(executor: Pick<typeof db, "select">, classId: str
 
 /** What an import would do, without changing anything. */
 export async function previewRoster(viewer: ClassViewer, classId: string, rows: ParsedRow[], options: { existingIsError?: boolean } = {}): Promise<{ plan: PlannedRow[]; counts: PlanCounts }> {
-  await editableClass(viewer, classId);
+  const found = await editableClass(viewer, classId);
+  // Say so now rather than only when the teacher confirms.
+  if (found.archivedAt) throw new RosterImportError("班級已封存，不能修改名單");
   const plan = planRoster(rows, await currentStudents(db, classId), options);
   return { plan, counts: countPlan(plan) };
 }

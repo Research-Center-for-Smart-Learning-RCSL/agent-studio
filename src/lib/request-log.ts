@@ -63,7 +63,7 @@ function sqlState(error: Error): string | undefined {
  * message ("Failed query: ...\nparams: ..."), and PostgreSQL messages quote offending values, so neither
  * may be logged.
  */
-function isDatabaseError(error: Error): boolean {
+export function isDatabaseError(error: Error): boolean {
   const code = (error as { code?: unknown }).code;
   return (
     "query" in error ||

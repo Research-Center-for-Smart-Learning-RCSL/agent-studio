@@ -1002,7 +1002,12 @@
     "已綁定": "Bound",
     "未綁定": "Not bound",
     "移除 {0}？": "Remove {0}?",
-    "名單上不再顯示，已有的互動紀錄仍會保留。": "The student no longer appears on the roster. Existing interaction records are kept."
+    "名單上不再顯示，已有的互動紀錄仍會保留。": "The student no longer appears on the roster. Existing interaction records are kept.",
+    "姓名含有不能使用的字元": "The name contains a character that is not allowed",
+    "班級名稱含有不能使用的字元": "The class name contains a character that is not allowed",
+    "資料庫發生錯誤，請稍後再試": "A database error occurred. Please try again later.",
+    "已從名單移除": "Removed from the roster",
+    "移除學生 {0}": "Remove student {0}"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2007,6 +2012,11 @@
     "已綁定": "Powiązany",
     "未綁定": "Niepowiązany",
     "移除 {0}？": "Usunąć ucznia {0}?",
-    "名單上不再顯示，已有的互動紀錄仍會保留。": "Uczeń nie będzie już widoczny na liście. Istniejące zapisy interakcji zostają zachowane."
+    "名單上不再顯示，已有的互動紀錄仍會保留。": "Uczeń nie będzie już widoczny na liście. Istniejące zapisy interakcji zostają zachowane.",
+    "姓名含有不能使用的字元": "Imię i nazwisko zawiera niedozwolony znak",
+    "班級名稱含有不能使用的字元": "Nazwa klasy zawiera niedozwolony znak",
+    "資料庫發生錯誤，請稍後再試": "Wystąpił błąd bazy danych. Spróbuj ponownie później.",
+    "已從名單移除": "Usunięto z listy",
+    "移除學生 {0}": "Usuń ucznia {0}"
   }
 }

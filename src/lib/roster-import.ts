@@ -13,6 +13,7 @@ export const PROBLEMS = {
   studentNoTooLong: "學號太長（最多 32 個字）",
   nameTooLong: "姓名太長（最多 80 個字）",
   badStudentNo: "學號含有空白或不能使用的字元",
+  badName: "姓名含有不能使用的字元",
   repeated: "這個學號在貼上的內容中重複",
   exists: "這個班級已有這個學號",
 } as const;
@@ -28,36 +29,110 @@ export type PlannedRow = ParsedRow & {
   previousName?: string;
 };
 
-// A first line that only names the columns is not a student.
-const HEADER_WORDS = new Set(["學號", "學生編號", "編號", "student id", "student no", "student number", "studentid", "student_id", "id", "no", "no."]);
+/**
+ * The form in which a student number is stored and compared. A spreadsheet typed with an East Asian input method
+ * produces full-width digits ("１２３"), which look the same as "123" and must not be a different student. Case is
+ * kept: "a1" and "A1" are different numbers.
+ */
+export function normalizeStudentNo(value: string): string {
+  return value.normalize("NFKC").trim();
+}
 
-const unquote = (cell: string) => {
-  const trimmed = cell.trim();
-  return trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"') ? trimmed.slice(1, -1).replace(/""/g, '"').trim() : trimmed;
+// A first line that only names the columns is not a student. Every non-empty cell must be such a word, so a student
+// whose number happens to be "id" or "no" is kept.
+const HEADER_WORDS = new Set([
+  "學號", "學生學號", "學生編號", "編號", "座號", "姓名", "名字", "學生姓名",
+  "student id", "student no", "student number", "student name", "studentid", "student_id", "id", "no", "no.", "name",
+]);
+
+const isHeader = (cells: readonly string[]) => {
+  const filled = cells.filter(Boolean);
+  return filled.length > 0 && filled.every((cell) => HEADER_WORDS.has(cell.toLowerCase()));
 };
 
+type SourceRecord = { line: number; cells: string[] };
+
 /**
- * Reads pasted text: one student per line, the student number first and the name second, separated by a tab (what a
- * spreadsheet copies) or, when the line has no tab, a comma. Further columns are ignored. At most MAX_IMPORT_ROWS rows
- * are returned; `tooMany` says there were more.
+ * Splits pasted text into records and cells the way a spreadsheet export does: a cell that starts with a quote runs to
+ * the closing quote and may hold separators, line breaks and doubled quotes. The separator is a tab if the text has
+ * one outside quotes (what a spreadsheet copies), otherwise a comma. A record's line is where it starts.
+ */
+function records(text: string): SourceRecord[] {
+  const source = text.replace(/^﻿/, "");
+  let delimiter = ",";
+  for (let i = 0, inQuotes = false, cellEmpty = true; i < source.length; i++) {
+    const ch = source[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (source[i + 1] === '"') i++;
+        else inQuotes = false;
+      }
+    } else if (ch === '"' && cellEmpty) inQuotes = true;
+    else if (ch === "\t") {
+      delimiter = "\t";
+      break;
+    } else cellEmpty = ch === "," || ch === "\n" || ch === "\r" || (cellEmpty && ch === " ");
+  }
+
+  const out: SourceRecord[] = [];
+  let cells: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+  let quoted = false;
+  let line = 1;
+  let startLine = 1;
+  const endCell = () => {
+    cells.push(cell.trim());
+    cell = "";
+    quoted = false;
+  };
+  const endRecord = () => {
+    endCell();
+    if (cells.some(Boolean)) out.push({ line: startLine, cells });
+    cells = [];
+  };
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (source[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else inQuotes = false;
+      } else {
+        if (ch === "\n") line++;
+        cell += ch;
+      }
+    } else if (ch === '"' && !quoted && cell.trim() === "") {
+      inQuotes = true;
+      quoted = true;
+      cell = "";
+    } else if (ch === delimiter) endCell();
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && source[i + 1] === "\n") i++;
+      endRecord();
+      line++;
+      startLine = line;
+    } else cell += ch;
+  }
+  endRecord();
+  return out;
+}
+
+/**
+ * Reads pasted text: one student per record, the student number first and the name second. Further columns are
+ * ignored. At most MAX_IMPORT_ROWS rows are returned; `tooMany` says there were more.
  */
 export function parseRosterText(text: string): { rows: ParsedRow[]; tooMany: boolean } {
-  const lines = text.replace(/^﻿/, "").split(/\r\n|\r|\n/);
   const rows: ParsedRow[] = [];
   let tooMany = false;
-  let first = true;
-  lines.forEach((raw, index) => {
-    if (!raw.trim()) return;
-    const cells = (raw.includes("\t") ? raw.split("\t") : raw.split(",")).map(unquote);
-    if (first) {
-      first = false;
-      if (HEADER_WORDS.has(cells[0].toLowerCase())) return;
-    }
+  records(text).forEach((record, index) => {
+    if (index === 0 && isHeader(record.cells)) return;
     if (rows.length >= MAX_IMPORT_ROWS) {
       tooMany = true;
       return;
     }
-    rows.push({ line: index + 1, studentNo: cells[0], name: cells[1] ?? "" });
+    rows.push({ line: record.line, studentNo: record.cells[0], name: record.cells[1] ?? "" });
   });
   return { rows, tooMany };
 }
@@ -65,20 +140,25 @@ export function parseRosterText(text: string): { rows: ParsedRow[]; tooMany: boo
 function problemOf(row: ParsedRow): Problem | null {
   if (!row.studentNo) return PROBLEMS.noStudentNo;
   if (row.studentNo.length > MAX_STUDENT_NO) return PROBLEMS.studentNoTooLong;
-  if (/[\s\p{Cc}]/u.test(row.studentNo)) return PROBLEMS.badStudentNo;
+  // Format characters (zero-width spaces and the like) are invisible, so two numbers that look equal would differ.
+  if (/[\s\p{Cc}\p{Cf}]/u.test(row.studentNo)) return PROBLEMS.badStudentNo;
   if (!row.name) return PROBLEMS.noName;
   if (row.name.length > MAX_NAME) return PROBLEMS.nameTooLong;
+  // A NUL cannot be stored by the database; other control characters are never part of a name.
+  if (/\p{Cc}/u.test(row.name)) return PROBLEMS.badName;
   return null;
 }
 
 /**
  * What importing `rows` into a class whose current students are `existing` (student number to name) would do. A
  * student number that is already there only has its name updated, because the student's binding belongs to the row
- * and must survive a re-import. With `existingIsError` (adding one student by hand) it is refused instead.
+ * and must survive a re-import. With `existingIsError` (adding one student by hand) it is refused instead. Student
+ * numbers are normalized first (see normalizeStudentNo), and the planned rows carry the normalized form.
  */
 export function planRoster(rows: ParsedRow[], existing: ReadonlyMap<string, string>, options: { existingIsError?: boolean } = {}): PlannedRow[] {
   const seen = new Set<string>();
-  return rows.map((row): PlannedRow => {
+  return rows.map((raw): PlannedRow => {
+    const row = { ...raw, studentNo: normalizeStudentNo(raw.studentNo) };
     const problem = problemOf(row);
     if (problem) return { ...row, action: "error", reason: problem };
     if (seen.has(row.studentNo)) return { ...row, action: "error", reason: PROBLEMS.repeated };

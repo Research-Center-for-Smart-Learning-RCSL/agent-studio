@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import dictionary from "../src/lib/i18n-dictionary.json";
-import { countPlan, MAX_IMPORT_ROWS, parseRosterText, planRoster, PROBLEMS } from "../src/lib/roster-import";
+import { countPlan, MAX_IMPORT_ROWS, normalizeStudentNo, parseRosterText, planRoster, PROBLEMS } from "../src/lib/roster-import";
 
 const none = new Map<string, string>();
 
@@ -85,5 +85,70 @@ describe("the messages a teacher sees", () => {
       const entries = dictionary[locale] as Record<string, string>;
       for (const message of Object.values(PROBLEMS)) expect(entries[message], `${locale}: ${message}`).toBeTruthy();
     }
+  });
+});
+
+describe("quoted cells, as a spreadsheet exports them", () => {
+  it("keeps a separator inside quotes in the cell, for commas and tabs", () => {
+    expect(parseRosterText('1,"Smith, John"').rows[0]).toMatchObject({ studentNo: "1", name: "Smith, John" });
+    expect(parseRosterText('1\t"A\tB"').rows[0]).toMatchObject({ studentNo: "1", name: "A\tB" });
+  });
+
+  it("reads a doubled quote as one quote and a quoted line break as part of the cell", () => {
+    expect(parseRosterText('1,"He said ""hi"""').rows[0].name).toBe('He said "hi"');
+    const { rows } = parseRosterText('1\t"Am\ny"\n2\tBob');
+    expect(rows.map((r) => [r.line, r.studentNo, r.name])).toEqual([[1, "1", "Am\ny"], [3, "2", "Bob"]]);
+  });
+
+  it("does not take a quote in the middle of a cell as the start of a quoted cell", () => {
+    expect(parseRosterText("1,5\" Ann").rows[0].name).toBe('5" Ann');
+  });
+});
+
+describe("header line", () => {
+  it("is recognized in the common spellings", () => {
+    for (const header of ["學號,姓名", "座號\t姓名", "Name,Student ID", "student id\tname", "No.,Name"]) {
+      // One delimiter per paste: the data line uses the same one as the header.
+      const sep = header.includes("\t") ? "\t" : ",";
+      expect(parseRosterText(`${header}\n1${sep}Alice`).rows.map((r) => r.studentNo), header).toEqual(["1"]);
+    }
+  });
+
+  it("is not mistaken for a student whose number is a header word, unless every cell is one", () => {
+    expect(parseRosterText("id\tAlice").rows).toEqual([{ line: 1, studentNo: "id", name: "Alice" }]);
+    expect(parseRosterText("no,Bob").rows[0].studentNo).toBe("no");
+  });
+
+  it("is only looked for on the first line", () => {
+    expect(parseRosterText("1\tAlice\n學號\t姓名").rows.map((r) => r.studentNo)).toEqual(["1", "學號"]);
+  });
+
+  it("does not turn lines of only separators into students", () => {
+    expect(parseRosterText("1,Alice\n,\n,,\n2,Bob").rows.map((r) => [r.line, r.studentNo])).toEqual([[1, "1"], [4, "2"]]);
+  });
+});
+
+describe("student numbers that only look different", () => {
+  it("treats full-width digits as the ordinary ones, in the plan and against what is stored", () => {
+    expect(normalizeStudentNo("１２３")).toBe("123");
+    const plan = planRoster(parseRosterText("１２３\tAmy\n123\tBob").rows, none);
+    expect(plan.map((p) => [p.studentNo, p.action, p.reason])).toEqual([["123", "add", undefined], ["123", "error", PROBLEMS.repeated]]);
+    expect(planRoster(parseRosterText("１２３\tAmy").rows, new Map([["123", "Amy"]]))[0].action).toBe("same");
+  });
+
+  it("refuses invisible format characters, which would make two equal-looking numbers different", () => {
+    const row = parseRosterText("12\u200B3\tAmy").rows;
+    expect(planRoster(row, none)[0]).toMatchObject({ action: "error", reason: PROBLEMS.badStudentNo });
+  });
+
+  it("keeps letter case", () => {
+    expect(planRoster(parseRosterText("a1\tX\nA1\tY").rows, none).map((p) => p.action)).toEqual(["add", "add"]);
+  });
+});
+
+describe("control characters", () => {
+  it("are refused in a name, so the database never gets a NUL", () => {
+    expect(planRoster([{ line: 1, studentNo: "1", name: "Bad\u0000Name" }], none)[0]).toMatchObject({ action: "error", reason: PROBLEMS.badName });
+    expect(planRoster([{ line: 1, studentNo: "1", name: "Bad\u0007" }], none)[0].action).toBe("error");
   });
 });

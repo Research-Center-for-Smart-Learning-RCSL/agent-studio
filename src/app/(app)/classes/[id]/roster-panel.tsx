@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, App, Button, Form, Input, Modal, Popconfirm, Space, Table, Tag } from "antd";
 import { CheckCircleOutlined, CloseCircleOutlined, MinusCircleOutlined, PlusOutlined, SnippetsOutlined } from "@ant-design/icons";
@@ -12,17 +12,20 @@ import styles from "../classes.module.css";
 
 type Props = { classId: string; students: RosterStudent[] };
 
-/** Runs a server action, shows a refusal as an error, and refreshes the page on success. */
+/**
+ * Runs a server action, shows a refusal as an error, and refreshes the page after a change. It must be used by a
+ * component that is rendered inside <App>: antd's message is taken from the nearest App, and outside one it is empty.
+ */
 function useAct() {
   const { error } = useI18n();
   const { message } = App.useApp();
   const router = useRouter();
-  return async <T,>(promise: Promise<{ ok: true; data?: T } | { ok: false; error: string }>, ok?: string) => {
+  return async <T,>(promise: Promise<{ ok: true; data?: T } | { ok: false; error: string }>, options: { ok?: string; refresh?: boolean } = {}) => {
     const result = await promise;
     if (!result.ok) message.error(error(result.error));
     else {
-      if (ok) message.success(ok);
-      router.refresh();
+      if (options.ok) message.success(options.ok);
+      if (options.refresh !== false) router.refresh();
     }
     return result;
   };
@@ -35,20 +38,25 @@ function PasteModal({ classId, onClose }: { classId: string; onClose: () => void
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<{ plan: PlannedRow[]; counts: PlanCounts } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Counts the edits and previews, so a preview that comes back after the text changed is thrown away.
+  const generation = useRef(0);
 
   const check = async () => {
+    const mine = ++generation.current;
     setBusy(true);
     try {
-      const result = await act(previewRosterAction(classId, text));
-      if (result.ok && result.data) setPreview(result.data);
+      // Nothing changes on the server, so the page does not need to be refreshed.
+      const result = await act(previewRosterAction(classId, text), { refresh: false });
+      if (result.ok && result.data && mine === generation.current) setPreview(result.data);
     } finally {
       setBusy(false);
     }
   };
   const confirm = async () => {
+    if (busy) return;
     setBusy(true);
     try {
-      const result = await act(importRosterAction(classId, text), t("已更新名單"));
+      const result = await act(importRosterAction(classId, text), { ok: t("已更新名單") });
       if (result.ok) onClose();
     } finally {
       setBusy(false);
@@ -77,8 +85,11 @@ function PasteModal({ classId, onClose }: { classId: string; onClose: () => void
       <Input.TextArea
         rows={8}
         value={text}
+        // While a request is out, the text it was sent with must not change under it.
+        disabled={busy}
         placeholder={`${t("學號")}\t${t("姓名")}`}
         onChange={(event) => {
+          generation.current++;
           setText(event.target.value);
           // What was shown no longer matches what is typed, and importing it must not be possible.
           setPreview(null);
@@ -95,7 +106,7 @@ function PasteModal({ classId, onClose }: { classId: string; onClose: () => void
             size="small"
             rowKey="line"
             pagination={false}
-            scroll={{ y: 260 }}
+            scroll={{ x: "max-content", y: 260 }}
             dataSource={preview.plan}
             rowClassName={(row) => (row.action === "error" ? styles.errorRow : "")}
             columns={[
@@ -117,9 +128,11 @@ function AddModal({ classId, onClose }: { classId: string; onClose: () => void }
   const [form] = Form.useForm<{ studentNo: string; name: string }>();
   const [busy, setBusy] = useState(false);
   const submit = async (values: { studentNo: string; name: string }) => {
+    // Enter in a field submits the form again even while the button is loading.
+    if (busy) return;
     setBusy(true);
     try {
-      const result = await act(addStudentAction(classId, values.studentNo, values.name), t("已新增學生"));
+      const result = await act(addStudentAction(classId, values.studentNo, values.name), { ok: t("已新增學生") });
       if (result.ok) onClose();
     } finally {
       setBusy(false);
@@ -139,13 +152,29 @@ function AddModal({ classId, onClose }: { classId: string; onClose: () => void }
   );
 }
 
-export function RosterPanel({ classId, students }: Props) {
+function RemoveButton({ classId, student }: { classId: string; student: RosterStudent }) {
   const { t } = useI18n();
   const act = useAct();
+  return (
+    <Popconfirm
+      title={t("移除 {0}？", [student.name])}
+      description={t("名單上不再顯示，已有的互動紀錄仍會保留。")}
+      okText={t("移除")}
+      cancelText={t("取消")}
+      onConfirm={() => act(removeStudentAction(classId, student.id), { ok: t("已從名單移除") })}
+    >
+      {/* Every row has the same button, so the name says whose it is. */}
+      <Button type="link" danger aria-label={t("移除學生 {0}", [student.name])}>{t("移除")}</Button>
+    </Popconfirm>
+  );
+}
+
+// Everything that shows a message is a child of <App>, which is why RosterPanel itself uses no useAct.
+export function RosterPanel({ classId, students }: Props) {
+  const { t } = useI18n();
   const [dialog, setDialog] = useState<"paste" | "add" | null>(null);
   const bound = students.filter((s) => s.bound).length;
   return (
-    // Pages outside the admin panel have no antd App around them, and without one useApp().message is empty.
     <App component={false}>
       <section className={styles.roster} aria-labelledby="roster-title">
         <header className={styles.header}>
@@ -172,21 +201,7 @@ export function RosterPanel({ classId, students }: Props) {
               render: (isBound: boolean) =>
                 isBound ? <Tag icon={<CheckCircleOutlined />} color="success">{t("已綁定")}</Tag> : <Tag icon={<MinusCircleOutlined />}>{t("未綁定")}</Tag>,
             },
-            {
-              title: "",
-              width: 100,
-              render: (_, student) => (
-                <Popconfirm
-                  title={t("移除 {0}？", [student.name])}
-                  description={t("名單上不再顯示，已有的互動紀錄仍會保留。")}
-                  okText={t("移除")}
-                  cancelText={t("取消")}
-                  onConfirm={() => act(removeStudentAction(classId, student.id), t("已移除"))}
-                >
-                  <Button type="link" danger>{t("移除")}</Button>
-                </Popconfirm>
-              ),
-            },
+            { title: <span className={styles.srOnly}>{t("移除")}</span>, width: 100, render: (_, student) => <RemoveButton classId={classId} student={student} /> },
           ]}
         />
         <p className={styles.hint}>{t("{0} 位學生，已綁定 {1} 位", [students.length, bound])}</p>

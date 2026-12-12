@@ -113,6 +113,10 @@ describe.skipIf(!url)("classes", () => {
     const { id } = await lib.createClass(teacher, "C");
     expect((await lib.getClass(teacher, id))?.name).toBe("C");
     expect((await lib.getClass(admin, id))?.name).toBe("C");
+    // Ids that are not uuids, even ones of the right length, find nothing instead of making the database raise.
+    for (const bad of ["-".repeat(36), "0".repeat(36), "not-an-id", "", "11111111-1111-1111-1111-11111111111g"]) {
+      expect(await lib.getClass(admin, bad), bad).toBeNull();
+    }
     expect(await lib.getClass(other, id)).toBeNull();
   });
 

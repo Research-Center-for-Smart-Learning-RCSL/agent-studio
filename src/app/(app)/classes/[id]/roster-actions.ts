@@ -30,12 +30,16 @@ const refresh = (classId: string) => {
 
 /** Shows what pasting would do. Nothing is changed. */
 export async function previewRosterAction(classId: string, text: string) {
-  return runAction("previewRosterAction", async () => previewRoster(await teacher(), idSchema.parse(classId), rowsOf(text)));
+  return runAction("previewRosterAction", async () => {
+    const user = await teacher();
+    return previewRoster(user, idSchema.parse(classId), rowsOf(z.string().parse(text)));
+  });
 }
 
 export async function importRosterAction(classId: string, text: string) {
   return runAction("importRosterAction", async () => {
-    const counts = await applyRoster(await teacher(), idSchema.parse(classId), rowsOf(text));
+    const user = await teacher();
+    const counts = await applyRoster(user, idSchema.parse(classId), rowsOf(z.string().parse(text)));
     refresh(classId);
     return counts;
   });
@@ -43,9 +47,11 @@ export async function importRosterAction(classId: string, text: string) {
 
 export async function addStudentAction(classId: string, studentNo: string, name: string) {
   return runAction("addStudentAction", async () => {
-    const row: ParsedRow = { line: 1, studentNo: studentNo.trim(), name: name.trim() };
+    // The guard first: nothing the caller sent is looked at before we know they may use this at all.
+    const user = await teacher();
+    const row: ParsedRow = { line: 1, studentNo: z.string().parse(studentNo).trim(), name: z.string().parse(name).trim() };
     // Adding by hand never renames: a number that is already there is a mistake to point out.
-    const counts = await applyRoster(await teacher(), idSchema.parse(classId), [row], { existingIsError: true });
+    const counts = await applyRoster(user, idSchema.parse(classId), [row], { existingIsError: true });
     refresh(classId);
     return counts;
   });
@@ -53,7 +59,8 @@ export async function addStudentAction(classId: string, studentNo: string, name:
 
 export async function removeStudentAction(classId: string, studentId: string) {
   return runAction("removeStudentAction", async () => {
-    await removeStudent(await teacher(), idSchema.parse(classId), idSchema.parse(studentId));
+    const user = await teacher();
+    await removeStudent(user, idSchema.parse(classId), idSchema.parse(studentId));
     refresh(classId);
   });
 }

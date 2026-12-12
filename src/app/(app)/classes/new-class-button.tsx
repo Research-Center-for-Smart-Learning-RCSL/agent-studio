@@ -16,16 +16,19 @@ function NewClassModal({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const submit = async ({ name }: { name: string }) => {
+    // Enter in the field submits the form again even while the button is loading.
+    if (busy) return;
     setBusy(true);
-    try {
-      const result = await createClassAction(name);
+    const result = await createClassAction(name);
+    if (!result.ok) {
       // After a refusal the dialog stays with what was typed.
-      if (!result.ok) return void message.error(error(result.error));
-      message.success(t("已建立班級"));
-      router.push(`/classes/${result.data!.id}`);
-    } finally {
+      message.error(error(result.error));
       setBusy(false);
+      return;
     }
+    message.success(t("已建立班級"));
+    // Stay busy until the page changes: a second submit now would make a second class.
+    router.push(`/classes/${result.data!.id}`);
   };
 
   return (
