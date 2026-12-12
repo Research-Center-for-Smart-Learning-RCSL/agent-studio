@@ -2,19 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canOpenClasses } from "@/lib/access";
-import { ForbiddenError, requireUser } from "@/lib/authz";
 import { applyRoster, previewRoster, removeStudent, RosterImportError } from "@/lib/roster";
 import { MAX_IMPORT_ROWS, parseRosterText, type ParsedRow } from "@/lib/roster-import";
 import { runAction } from "@/lib/run-action";
-
-const idSchema = z.string().uuid();
-
-async function teacher() {
-  const user = await requireUser();
-  if (!canOpenClasses(user)) throw new ForbiddenError();
-  return user;
-}
+import { idSchema, teacher } from "../teacher-guard";
 
 function rowsOf(text: string): ParsedRow[] {
   const { rows, tooMany } = parseRosterText(text);
