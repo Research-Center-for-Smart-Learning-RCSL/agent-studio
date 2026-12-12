@@ -37,7 +37,7 @@ function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "ar
   const kindLabels: Record<ClassInputKind, string> = {
     text: t("打字或說話（網頁與機器人）"),
     next_button: t("按下綠色的 Next 按鈕（只有網頁）"),
-    touch: t("摸機器人的身體部位（只有機器人）"),
+    touch: t("摸機器人的身體部位（網頁點畫面上的機器人，或摸實體機器人）"),
     attachment: t("傳送圖片或檔案（網頁與機器人）"),
   };
 

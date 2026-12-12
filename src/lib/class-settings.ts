@@ -5,8 +5,8 @@
  * the web chat and on the robot alike), and a `TIMEOUT`. Neither is a setting; the report never counts them.
  *
  * The environments differ. `next_button` is the green Next button of the web chat box, which sends a lower-case
- * `next` when the box is empty, so it exists only on the web. `touch` is a body part of the robot being touched, so it
- * exists only on the robot. Text and attachments exist in both. Telling `next` from `NEXT STEP` is therefore a
+ * `next` when the box is empty, so it exists only on the web. `touch` is a body part of the robot being touched: on the
+ * web by clicking the robot on the screen, on the robot by touching it. Text and attachments exist in both. Telling `next` from `NEXT STEP` is therefore a
  * case-sensitive comparison, and normalizing the case would count the automatic turns as the student's own.
  * See docs/design.md.
  */

@@ -1075,9 +1075,9 @@
     "班級已封存，不能修改 Agent": "The class is archived, so its agents cannot be changed",
     "打字或說話（網頁與機器人）": "Typing or speaking (web and robot)",
     "按下綠色的 Next 按鈕（只有網頁）": "Pressing the green Next button (web only)",
-    "摸機器人的身體部位（只有機器人）": "Touching a part of the robot's body (robot only)",
     "傳送圖片或檔案（網頁與機器人）": "Sending an image or file (web and robot)",
-    "只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。": "Only inputs the student chose are listed. Advancing automatically on a [NEXT STEP] tag in the agent's reply, and sending after a timeout, are designed in or happen by themselves, not student interaction, and are never counted."
+    "只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。": "Only inputs the student chose are listed. Advancing automatically on a [NEXT STEP] tag in the agent's reply, and sending after a timeout, are designed in or happen by themselves, not student interaction, and are never counted.",
+    "摸機器人的身體部位（網頁點畫面上的機器人，或摸實體機器人）": "Touching a part of the robot's body (clicking the robot on the web, or touching the real robot)"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2155,8 +2155,8 @@
     "班級已封存，不能修改 Agent": "Klasa jest zarchiwizowana, więc nie można zmieniać jej agentów",
     "打字或說話（網頁與機器人）": "Pisanie lub mówienie (sieć i robot)",
     "按下綠色的 Next 按鈕（只有網頁）": "Naciśnięcie zielonego przycisku Next (tylko sieć)",
-    "摸機器人的身體部位（只有機器人）": "Dotknięcie części ciała robota (tylko robot)",
     "傳送圖片或檔案（網頁與機器人）": "Wysłanie obrazu lub pliku (sieć i robot)",
-    "只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。": "Wymienione są tylko dane wejściowe wybrane przez ucznia. Automatyczne przejście po znaczniku [NEXT STEP] w odpowiedzi agenta oraz wysłanie po upływie czasu są zaprojektowane lub dzieją się samoczynnie, nie są interakcją ucznia i nigdy nie są liczone."
+    "只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。": "Wymienione są tylko dane wejściowe wybrane przez ucznia. Automatyczne przejście po znaczniku [NEXT STEP] w odpowiedzi agenta oraz wysłanie po upływie czasu są zaprojektowane lub dzieją się samoczynnie, nie są interakcją ucznia i nigdy nie są liczone.",
+    "摸機器人的身體部位（網頁點畫面上的機器人，或摸實體機器人）": "Dotknięcie części ciała robota (kliknięcie robota w sieci lub dotknięcie prawdziwego robota)"
   }
 }
