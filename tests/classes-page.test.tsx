@@ -15,6 +15,11 @@ vi.mock("../src/app/(app)/classes/[id]/settings-panel", () => ({
     <div data-settings={classId} data-code={classCode} data-archived={String(archived)} data-me={me} data-teachers={teachers.map((t) => t.email).join(",")}>{settings.name}/{settings.redThreshold}</div>
   ),
 }));
+vi.mock("../src/app/(app)/classes/[id]/results-panel", () => ({
+  ResultsPanel: ({ redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs, now }: { redThreshold: number; yellowThreshold: number; statsFrom: string | null; statsTo: string | null; countedInputs: string[]; now: string }) => (
+    <div data-results={`${redThreshold}/${yellowThreshold}/${statsFrom}/${statsTo}/${countedInputs.join("+")}`} data-now={now} />
+  ),
+}));
 const listRoster = vi.fn();
 vi.mock("../src/lib/roster", () => ({ listRoster: (...args: unknown[]) => listRoster(...args) }));
 vi.mock("../src/app/(app)/classes/[id]/agents-panel", () => ({
@@ -153,17 +158,42 @@ describe("class page", () => {
   });
 
   it("opens on the roster, and takes an unknown tab for the roster", async () => {
-    for (const tab of [undefined, "nonsense", "results"]) {
+    for (const tab of [undefined, "nonsense", "result", "RESULTS"]) {
       listRoster.mockClear();
       const html = await open(row.id, tab ? { tab } : {});
       expect(html).toContain("data-roster=");
       expect(html).not.toContain("data-settings=");
+      expect(html).not.toContain("data-results=");
       expect(listRoster).toHaveBeenCalledTimes(1);
     }
   });
 
+  it("shows the results of this class on the results tab with its thresholds, period and counted inputs, and reads nothing else for it", async () => {
+    getClass.mockResolvedValue({ ...row, redThreshold: 2, yellowThreshold: 9, statsFrom: "2026-09-01", statsTo: null, countedInputs: ["text", "touch"] });
+    const html = await open(row.id, { tab: "results" });
+    expect(html).toContain('data-results="2/9/2026-09-01/null/text+touch"');
+    expect(html).not.toContain("data-roster=");
+    expect(html).not.toContain("data-settings=");
+    expect(listRoster).not.toHaveBeenCalled();
+    expect(listAssignedAgents).not.toHaveBeenCalled();
+    expect(listAssignableAgents).not.toHaveBeenCalled();
+    expect(listTeachers).not.toHaveBeenCalled();
+    // The date comes from the server, so the page and its first paint agree.
+    expect(html).toMatch(/data-now="\d{4}-\d\d-\d\dT[\d:.]+Z"/);
+  });
+
+  it("lists the results tab between the agents and the settings", async () => {
+    const html = await open();
+    const at = (label: string) => html.indexOf(`>${label}<`);
+    expect(at("Agent 指派")).toBeGreaterThan(-1);
+    expect(at("Agent 指派")).toBeLessThan(at("成果"));
+    expect(at("成果")).toBeLessThan(at("班級設定"));
+    expect(html).toContain(`href="/classes/${row.id}?tab=results"`);
+  });
+
   it("shows the settings of this class on the settings tab, and does not read the roster for it", async () => {
     const html = await open(row.id, { tab: "settings" });
+    expect(html).not.toContain("data-results=");
     expect(html).toContain(`data-settings="${row.id}"`);
     expect(html).toContain('data-code="ABC234"');
     expect(html).toContain("Section A/3");
@@ -186,6 +216,7 @@ describe("class page", () => {
     expect(listAssignedAgents).toHaveBeenCalledWith(signedIn, row.id);
     expect(listAssignableAgents).toHaveBeenCalledWith(signedIn, row.id);
     expect(html).toContain(`data-agents="${row.id}"`);
+    expect(html).not.toContain("data-results=");
     expect(html).toContain('data-assigned="agt_1"');
     expect(html).toContain('data-assignable="agt_2,agt_3"');
     expect(listRoster).not.toHaveBeenCalled();
