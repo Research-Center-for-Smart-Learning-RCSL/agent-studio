@@ -1,7 +1,7 @@
 import Link from "next/link";
 import styles from "../classes.module.css";
 
-export const CLASS_TABS = ["roster", "settings"] as const;
+export const CLASS_TABS = ["roster", "agents", "settings"] as const;
 export type ClassTab = (typeof CLASS_TABS)[number];
 
 /** The tab named in the address, or the first one when it is missing or not one of ours. */

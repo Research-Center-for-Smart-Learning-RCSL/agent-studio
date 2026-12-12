@@ -1062,7 +1062,23 @@
     "請輸入有效的電子郵件": "Enter a valid email address",
     "找不到這個帳號，或對方還不能使用班級功能": "No such account, or that person cannot use classes yet",
     "班級至少要有一位老師": "A class needs at least one teacher",
-    "班級已封存，不能修改老師": "The class is archived, so its teachers cannot be changed"
+    "班級已封存，不能修改老師": "The class is archived, so its teachers cannot be changed",
+    "Agent 指派": "Agents",
+    "取消指派": "Unassign",
+    "取消指派 {0}": "Unassign {0}",
+    "取消指派這個 Agent？": "Unassign this agent?",
+    "只能選你所在專案中已發布的 Agent。指派之後，即使你之後離開該專案，班級仍然可以使用。": "You can choose published agents from projects you belong to. Once assigned, the class keeps the agent even if you later leave the project.",
+    "可使用": "Available",
+    "已取消指派": "Unassigned",
+    "已指派 Agent": "Agent assigned",
+    "沒有可以加入的 Agent": "No agents to add",
+    "班級使用的 Agent": "Agents for this class",
+    "這個 Agent 已經指派給班級": "This agent is already assigned to the class",
+    "選擇要加入的 Agent": "Choose an agent to add",
+    "還沒有指派任何 Agent": "No agents assigned yet",
+    "請選擇要指派的 Agent": "Choose an agent to assign",
+    "找不到這個 Agent，或它還不能指派給班級": "No such agent, or it cannot be assigned to a class yet",
+    "班級已封存，不能修改 Agent": "The class is archived, so its agents cannot be changed"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2127,6 +2143,22 @@
     "請輸入有效的電子郵件": "Wpisz prawidłowy adres e-mail",
     "找不到這個帳號，或對方還不能使用班級功能": "Nie znaleziono konta albo ta osoba nie może jeszcze korzystać z klas",
     "班級至少要有一位老師": "Klasa musi mieć co najmniej jednego nauczyciela",
-    "班級已封存，不能修改老師": "Klasa jest zarchiwizowana, więc nie można zmieniać jej nauczycieli"
+    "班級已封存，不能修改老師": "Klasa jest zarchiwizowana, więc nie można zmieniać jej nauczycieli",
+    "Agent 指派": "Agenci",
+    "取消指派": "Cofnij przypisanie",
+    "取消指派 {0}": "Cofnij przypisanie {0}",
+    "取消指派這個 Agent？": "Cofnąć przypisanie tego agenta?",
+    "只能選你所在專案中已發布的 Agent。指派之後，即使你之後離開該專案，班級仍然可以使用。": "Można wybierać opublikowanych agentów z projektów, do których należysz. Po przypisaniu klasa zachowuje agenta, nawet jeśli później opuścisz projekt.",
+    "可使用": "Dostępny",
+    "已取消指派": "Cofnięto przypisanie",
+    "已指派 Agent": "Przypisano agenta",
+    "沒有可以加入的 Agent": "Brak agentów do dodania",
+    "班級使用的 Agent": "Agenci tej klasy",
+    "這個 Agent 已經指派給班級": "Ten agent jest już przypisany do klasy",
+    "選擇要加入的 Agent": "Wybierz agenta do dodania",
+    "還沒有指派任何 Agent": "Nie przypisano jeszcze żadnych agentów",
+    "請選擇要指派的 Agent": "Wybierz agenta do przypisania",
+    "找不到這個 Agent，或它還不能指派給班級": "Nie znaleziono agenta albo nie można go jeszcze przypisać do klasy",
+    "班級已封存，不能修改 Agent": "Klasa jest zarchiwizowana, więc nie można zmieniać jej agentów"
   }
 }

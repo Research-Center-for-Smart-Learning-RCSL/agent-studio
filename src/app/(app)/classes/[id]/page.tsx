@@ -2,11 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canOpenClasses } from "@/lib/access";
 import { requireUser } from "@/lib/authz";
+import { listAssignableAgents, listAssignedAgents } from "@/lib/class-agents";
 import { listTeachers } from "@/lib/class-teachers";
 import { getClass } from "@/lib/classes";
 import { getTranslator } from "@/lib/i18n-server";
 import { listRoster } from "@/lib/roster";
 import { ClassTabs, tabFrom } from "./class-tabs";
+import { AgentsPanel } from "./agents-panel";
 import { RosterPanel } from "./roster-panel";
 import { SettingsPanel } from "./settings-panel";
 import styles from "../classes.module.css";
@@ -30,8 +32,9 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
         <div><dt>{t("學生")}</dt><dd>{t("{0} 位學生，已綁定 {1} 位", [row.students, row.bound])}</dd></div>
       </dl>
       {archived && <p className={styles.archivedNote} role="status">{t("這個班級已封存，名單與設定不能修改。可以在「設定」分頁恢復。")}</p>}
-      <ClassTabs classId={row.id} active={tab} labels={{ roster: t("名單"), settings: t("班級設定") }} label={t("班級內容")} />
+      <ClassTabs classId={row.id} active={tab} labels={{ roster: t("名單"), agents: t("Agent 指派"), settings: t("班級設定") }} label={t("班級內容")} />
       {tab === "roster" && <RosterPanel classId={row.id} students={await listRoster(user, row.id)} archived={archived} />}
+      {tab === "agents" && <AgentsPanel classId={row.id} archived={archived} assigned={await listAssignedAgents(user, row.id)} assignable={archived ? [] : await listAssignableAgents(user, row.id)} />}
       {tab === "settings" && (
         <SettingsPanel
           classId={row.id}
