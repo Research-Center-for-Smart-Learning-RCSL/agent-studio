@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { issueInvites, resetBindings } from "@/lib/class-invites";
 import { applyRoster, previewRoster, removeStudent, RosterImportError } from "@/lib/roster";
 import { MAX_IMPORT_ROWS, parseRosterText, type ParsedRow } from "@/lib/roster-import";
 import { runAction } from "@/lib/run-action";
@@ -53,5 +54,24 @@ export async function removeStudentAction(classId: string, studentId: string) {
     const user = await teacher();
     await removeStudent(user, idSchema.parse(classId), idSchema.parse(studentId));
     refresh(classId);
+  });
+}
+
+// The ids come from the browser. "all" means every student who has no account bound yet, and nothing else does.
+export async function issueInvitesAction(classId: string, studentIds: string[] | "all") {
+  return runAction("issueInvitesAction", async () => {
+    const user = await teacher();
+    const result = await issueInvites(user, idSchema.parse(classId), studentIds === "all" ? null : Array.isArray(studentIds) ? studentIds.map(String) : []);
+    refresh(classId);
+    return result;
+  });
+}
+
+export async function resetBindingsAction(classId: string, studentIds: string[]) {
+  return runAction("resetBindingsAction", async () => {
+    const user = await teacher();
+    const result = await resetBindings(user, idSchema.parse(classId), Array.isArray(studentIds) ? studentIds.map(String) : []);
+    refresh(classId);
+    return result;
   });
 }

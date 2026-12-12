@@ -35,6 +35,13 @@ describe("request log", () => {
     expect(pathOnly("/agents/agt_1#top")).toBe("/agents/agt_1");
     expect(pathOnly("/plain")).toBe("/plain");
   });
+
+  it("keeps an invite code out of a logged path", () => {
+    expect(pathOnly("/join/AbCdEfGhIjKlMnOpQrStUv")).toBe("/join/[code]");
+    expect(pathOnly("/join/AbCdEfGhIjKlMnOpQrStUv?x=1")).toBe("/join/[code]");
+    expect(pathOnly("/join/AbCdEfGhIjKlMnOpQrStUv/extra")).toBe("/join/[code]/extra");
+    expect(pathOnly("/classes/join/abc")).toBe("/classes/join/abc");
+  });
 });
 
 describe("describeError", () => {

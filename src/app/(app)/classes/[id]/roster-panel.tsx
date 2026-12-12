@@ -3,15 +3,16 @@
 import { useMemo, useRef, useState, type Key } from "react";
 import type { SelectProps } from "antd";
 import { Alert, App, Button, Dropdown, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, FileExcelOutlined, FileTextOutlined, MinusCircleOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
+import { CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, FileExcelOutlined, FileTextOutlined, LinkOutlined, MinusCircleOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import type { PlanCounts, PlannedRow } from "@/lib/roster-import";
-import { rosterCsv } from "@/lib/roster-csv";
+import type { IssuedInvite } from "@/lib/class-invites";
+import { inviteCsv, rosterCsv } from "@/lib/roster-csv";
 import type { RosterStudent } from "@/lib/roster";
 import { useAct } from "../use-act";
 import { assignStudentAgentsAction, unassignStudentAgentsAction } from "./agent-actions";
 import { groupAgents, type AgentRow } from "./agent-groups";
-import { addStudentAction, importRosterAction, previewRosterAction, removeStudentAction } from "./roster-actions";
+import { addStudentAction, importRosterAction, issueInvitesAction, previewRosterAction, removeStudentAction, resetBindingsAction } from "./roster-actions";
 import styles from "../classes.module.css";
 
 export type StudentAgentRow = { rosterId: string; agentId: string; name: string; problem: "archived" | "unpublished" | "projectInactive" | null };
@@ -232,6 +233,72 @@ function RemoveButton({ classId, student, disabled }: { classId: string; student
   );
 }
 
+type InviteMode = "all" | "selected" | "reset";
+
+// The codes exist only in what the server returns, so the file is made at once and kept until the dialog closes.
+function InviteModal({ mode, classId, studentIds, onClose }: { mode: InviteMode; classId: string; studentIds: string[]; onClose: () => void }) {
+  const { t } = useI18n();
+  const act = useAct();
+  const [busy, setBusy] = useState(false);
+  // State is read stale by a second click in the same tick; a second request would replace the codes of the first.
+  const sending = useRef(false);
+  const [result, setResult] = useState<{ invites: IssuedInvite[]; skipped: number } | null>(null);
+
+  const save = (invites: IssuedInvite[]) => download(t("邀請連結") + ".csv", inviteCsv(invites, window.location.origin));
+  const confirm = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      const response = await act(mode === "reset" ? resetBindingsAction(classId, studentIds) : issueInvitesAction(classId, mode === "all" ? "all" : studentIds));
+      if (!response.ok || !response.data) return;
+      setResult(response.data);
+      if (response.data.invites.length > 0) save(response.data.invites);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
+
+  if (result) {
+    return (
+      // The codes exist only in this window; a click beside it must not throw them away.
+      <Modal open title={t("邀請連結")} maskClosable={false} onCancel={onClose} footer={<Button type="primary" onClick={onClose}>{t("關閉")}</Button>} destroyOnHidden>
+        {result.invites.length > 0 ? (
+          <>
+            <p>{t("已產生 {0} 位學生的邀請連結，並下載了 CSV 檔（學號、姓名、連結）。", [result.invites.length])}</p>
+            <p>{t("連結只在這一次產生時看得到，關閉後無法再取得；遺失時請重新產生。")}</p>
+            <Button icon={<DownloadOutlined />} onClick={() => save(result.invites)}>{t("再下載一次")}</Button>
+          </>
+        ) : (
+          <p>{mode === "reset" ? t("選取的學生都還沒有綁定帳號，沒有需要重置的。") : t("沒有學生需要邀請連結，大家都已經綁定了。")}</p>
+        )}
+        {result.skipped > 0 && <p className={styles.hint}>{mode === "reset" ? t("另有 {0} 位學生尚未綁定，已略過。", [result.skipped]) : t("另有 {0} 位學生已綁定帳號，已略過。", [result.skipped])}</p>}
+      </Modal>
+    );
+  }
+  return (
+    <Modal
+      open
+      title={mode === "reset" ? t("重置 {0} 位學生的綁定", [studentIds.length]) : mode === "selected" ? t("為 {0} 位學生產生邀請連結", [studentIds.length]) : t("產生全班的邀請連結")}
+      okText={mode === "reset" ? t("重置並產生新連結") : t("產生並下載")}
+      okButtonProps={{ danger: mode === "reset" }}
+      cancelText={t("取消")}
+      confirmLoading={busy}
+      onOk={confirm}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      {mode === "reset" ? (
+        <p>{t("已綁定的學生會被解除綁定，原來的帳號不能再使用這位學生的身分，原來的連結也會失效。系統會產生新的連結，請再發給這位學生。尚未綁定的學生不受影響。")}</p>
+      ) : (
+        <p>{mode === "all" ? t("為還沒有綁定帳號的學生產生邀請連結。") : t("為選取的學生中還沒有綁定帳號的人產生邀請連結。")}{t("這些學生之前發出的連結會失效，已經綁定的學生不受影響。")}</p>
+      )}
+      <p>{t("每位學生有自己專屬的連結，第一個用它登入的 Google 帳號會被綁定。請用 CSV 檔分別發給學生，系統不寄信。")}</p>
+    </Modal>
+  );
+}
+
 // The browser builds the file from what the page already shows, so nothing is requested from the server.
 function download(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
@@ -245,7 +312,7 @@ function download(filename: string, text: string) {
 // Everything that shows a message is a child of <App>, which is why RosterPanel itself uses no useAct.
 export function RosterPanel({ classId, students, studentAgents, assignable, archived = false }: Props) {
   const { t } = useI18n();
-  const [dialog, setDialog] = useState<"paste" | "add" | "assign" | "unassign" | null>(null);
+  const [dialog, setDialog] = useState<"paste" | "add" | "assign" | "unassign" | InviteMode | null>(null);
   const [selected, setSelected] = useState<Key[]>([]);
   const bound = students.filter((s) => s.bound).length;
   // A student removed since the selection was made is no longer chosen, so a change never names someone who is gone.
@@ -285,6 +352,7 @@ export function RosterPanel({ classId, students, studentAgents, assignable, arch
                 <Button icon={<FileExcelOutlined />} aria-label={t("試算表")} aria-haspopup="menu" />
               </Tooltip>
             </Dropdown>
+            <Button icon={<LinkOutlined />} disabled={archived || students.length === bound} onClick={() => setDialog("all")}>{t("邀請連結")}</Button>
             <Button icon={<PlusOutlined />} disabled={archived} onClick={() => setDialog("add")}>{t("新增學生")}</Button>
           </Space>
         </header>
@@ -293,6 +361,8 @@ export function RosterPanel({ classId, students, studentAgents, assignable, arch
             <span>{t("已選 {0} 位", [studentIds.length])}</span>
             <Button disabled={archived} onClick={() => setDialog("assign")}>{t("指派 Agent")}</Button>
             <Button disabled={archived} onClick={() => setDialog("unassign")}>{t("取消指派 Agent")}</Button>
+            <Button disabled={archived} onClick={() => setDialog("selected")}>{t("產生邀請連結")}</Button>
+            <Button disabled={archived} danger onClick={() => setDialog("reset")}>{t("重置綁定")}</Button>
             <Button type="link" onClick={() => setSelected([])}>{t("清除選取")}</Button>
           </div>
         )}
@@ -342,9 +412,10 @@ export function RosterPanel({ classId, students, studentAgents, assignable, arch
           ]}
         />
         <p className={styles.hint}>{t("{0} 位學生，已綁定 {1} 位", [students.length, bound])}</p>
-        <p className={styles.hint}>{t("勾選學生後可以指派個別的 Agent；全班共用的 Agent 在「Agent 指派」分頁。")}</p>
+        <p className={styles.hint}>{t("勾選學生後可以指派個別的 Agent、產生邀請連結或重置綁定；全班共用的 Agent 在「Agent 指派」分頁。")}</p>
         {dialog === "paste" && <PasteModal classId={classId} onClose={() => setDialog(null)} />}
         {dialog === "add" && <AddModal classId={classId} onClose={() => setDialog(null)} />}
+        {(dialog === "all" || dialog === "selected" || dialog === "reset") && <InviteModal mode={dialog} classId={classId} studentIds={studentIds} onClose={() => setDialog(null)} />}
         {(dialog === "assign" || dialog === "unassign") && (
           <AgentModal mode={dialog} classId={classId} studentIds={studentIds} studentAgents={studentAgents} assignable={assignable} onClose={() => setDialog(null)} />
         )}

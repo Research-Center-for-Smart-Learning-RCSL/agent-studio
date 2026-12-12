@@ -21,3 +21,11 @@ export function rosterCsv(students: readonly { studentNo: string; name: string }
   const lines = [ROSTER_CSV_HEADER.join(","), ...students.map((s) => `${cell(s.studentNo)},${cell(s.name)}`)];
   return `﻿${lines.join("\r\n")}\r\n`;
 }
+
+export const INVITE_CSV_HEADER = ["學號", "姓名", "邀請連結"] as const;
+
+/** What a teacher sends out: each student with their own link. Only made when the links are issued, because the codes exist nowhere else. */
+export function inviteCsv(invites: readonly { studentNo: string; name: string; code: string }[], origin: string): string {
+  const lines = [INVITE_CSV_HEADER.join(","), ...invites.map((i) => `${cell(i.studentNo)},${cell(i.name)},${cell(`${origin}/join/${i.code}`)}`)];
+  return `﻿${lines.join("\r\n")}\r\n`;
+}

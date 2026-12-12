@@ -1,19 +1,13 @@
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { auditEvents, classes, roster } from "@/db/schema";
 import { ForbiddenError } from "./forbidden";
+import { unissuedInviteHash } from "./invite-code";
 import { getClass, type ClassViewer } from "./classes";
 import { countPlan, planRoster, type ParsedRow, type PlannedRow, type PlanCounts } from "./roster-import";
 
 export type RosterStudent = { id: string; studentNo: string; name: string; bound: boolean };
-
-/**
- * A fresh invite code is made for every new row but never kept or shown: only this hash is stored. The page that
- * issues invite links will replace the hash and show the new code once, which is the only time it exists.
- */
-const unissuedInviteHash = () => createHash("sha256").update(randomBytes(32)).digest("hex");
 
 /** The class if the person teaches it or administers, otherwise a refusal. Changes also refuse an archived class (see applyRoster). */
 async function editableClass(viewer: ClassViewer, classId: string) {
