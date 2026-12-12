@@ -203,6 +203,25 @@ describe.skipIf(!url)("invite links and binding", () => {
       expect(await audit("roster.bind")).toHaveLength(0);
     });
 
+    it("does not bind with a link a teacher replaced after the student opened it", async () => {
+      const c = await make();
+      const id = await student(c, "1");
+      const old = codeOf(await invites.issueInvites(t1, c, null), "1");
+      const [result] = await whileClassLocked(c, async (locked) => void (await locked.query("update roster set invite_hash = 'replaced' where id = $1", [id])), () => [join.bindInvite(s1, old)]);
+      expect(result).toEqual({ state: "invalid" });
+      expect((await sql("select bound_email from roster where id = $1", [id])).rows[0].bound_email).toBeNull();
+      expect(await audit("roster.bind")).toHaveLength(0);
+    });
+
+    it("answers invalid, not an error, for a sign-in whose account was deleted meanwhile", async () => {
+      const c = await make();
+      const id = await student(c, "1");
+      const code = codeOf(await invites.issueInvites(t1, c, null), "1");
+      const [result] = await whileClassLocked(c, async (locked) => void (await locked.query("delete from users where email = $1", [s1])), () => [join.bindInvite(s1, code)]);
+      expect(result).toEqual({ state: "invalid" });
+      expect((await sql("select bound_email from roster where id = $1", [id])).rows[0].bound_email).toBeNull();
+    });
+
     it("does not bind a student removed after the link was opened", async () => {
       const c = await make();
       const id = await student(c, "1");

@@ -43,10 +43,10 @@ export async function lookupInvite(email: string, code: string): Promise<InviteS
   return (await find(email, code))?.view ?? { state: "invalid" };
 }
 
-const violatesBoundAccount = (error: unknown) => {
-  const pg = (error as { cause?: unknown })?.cause ?? error;
-  return (pg as { code?: string }).code === "23505" && (pg as { constraint?: string }).constraint === "roster_active_bound_email_uq";
-};
+const pgError = (error: unknown) => ((error as { cause?: unknown })?.cause ?? error) as { code?: string; constraint?: string };
+const violatesBoundAccount = (error: unknown) => pgError(error).code === "23505" && pgError(error).constraint === "roster_active_bound_email_uq";
+// A sign-in that outlives its user row (the session lasts hours) has no account to bind.
+const hasNoAccount = (error: unknown) => pgError(error).code === "23503";
 
 /**
  * Binds the account to the student the link belongs to. The first account to do it keeps the row: the update only
@@ -67,13 +67,15 @@ export async function bindInvite(email: string, code: string): Promise<InviteSta
       const updated = await tx
         .update(roster)
         .set({ boundEmail: email, boundSub: account?.sub ?? null, boundAt: new Date() })
-        .where(and(eq(roster.id, rosterId), isNull(roster.boundEmail), isNull(roster.removedAt)))
+        // The link is checked again: a teacher may have replaced it since this student's page was read.
+        .where(and(eq(roster.id, rosterId), eq(roster.inviteHash, hashInviteCode(code)), isNull(roster.boundEmail), isNull(roster.removedAt)))
         .returning({ id: roster.id });
       if (updated.length === 0) return;
       await tx.insert(auditEvents).values({ actor: null, action: "roster.bind", targetType: "class", targetId: classId, detail: { rosterId } });
     });
   } catch (error) {
     if (violatesBoundAccount(error)) return { state: "duplicate" };
+    if (hasNoAccount(error)) return { state: "invalid" };
     throw error;
   }
   // Whatever happened, say what is true now: bound by this account, taken by another, or no longer valid.

@@ -88,10 +88,10 @@ export function shortMessage(value: unknown, max = 200): string {
   return value instanceof Error ? describeError(value).slice(0, max) : oneLine(String(value), max);
 }
 
-/** The path of a URL without its query string. */
+/** The path of a URL without its query string, and without an invite code: the link works until a student uses it. */
 export function pathOnly(url: string): string {
   const index = url.search(/[?#]/);
-  return index === -1 ? url : url.slice(0, index);
+  return (index === -1 ? url : url.slice(0, index)).replace(/^\/join\/[^/]+/, "/join/[code]");
 }
 
 type ParamsContext = { params?: Promise<Record<string, string | string[] | undefined>> };

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { auth, signIn, signOut } from "@/auth";
+import { auth, devLoginEnabled, signIn, signOut } from "@/auth";
 import { bindInvite } from "@/lib/class-join";
 import { INVITE_CODE_PATTERN } from "@/lib/invite-code";
 
@@ -14,8 +14,9 @@ const joinPath = (code: string) => {
 export async function signInToJoin(code: string, data?: FormData) {
   const path = joinPath(String(code));
   const dev = data?.get("email");
-  if (typeof dev === "string" && dev) await signIn("dev", { email: dev, redirectTo: path });
-  await signIn("google", { redirectTo: path });
+  if (devLoginEnabled && typeof dev === "string" && dev) await signIn("dev", { email: dev, redirectTo: path });
+  // Ask which account, so "use another account" on a phone that holds one Google session does not return the same one.
+  await signIn("google", { redirectTo: path }, { prompt: "select_account" });
 }
 
 export async function switchAccount(code: string) {

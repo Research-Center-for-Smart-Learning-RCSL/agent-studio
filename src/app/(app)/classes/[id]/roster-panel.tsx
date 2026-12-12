@@ -240,11 +240,14 @@ function InviteModal({ mode, classId, studentIds, onClose }: { mode: InviteMode;
   const { t } = useI18n();
   const act = useAct();
   const [busy, setBusy] = useState(false);
+  // State is read stale by a second click in the same tick; a second request would replace the codes of the first.
+  const sending = useRef(false);
   const [result, setResult] = useState<{ invites: IssuedInvite[]; skipped: number } | null>(null);
 
   const save = (invites: IssuedInvite[]) => download(t("邀請連結") + ".csv", inviteCsv(invites, window.location.origin));
   const confirm = async () => {
-    if (busy) return;
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
       const response = await act(mode === "reset" ? resetBindingsAction(classId, studentIds) : issueInvitesAction(classId, mode === "all" ? "all" : studentIds));
@@ -252,13 +255,15 @@ function InviteModal({ mode, classId, studentIds, onClose }: { mode: InviteMode;
       setResult(response.data);
       if (response.data.invites.length > 0) save(response.data.invites);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
 
   if (result) {
     return (
-      <Modal open title={t("邀請連結")} onCancel={onClose} footer={<Button type="primary" onClick={onClose}>{t("關閉")}</Button>} destroyOnHidden>
+      // The codes exist only in this window; a click beside it must not throw them away.
+      <Modal open title={t("邀請連結")} maskClosable={false} onCancel={onClose} footer={<Button type="primary" onClick={onClose}>{t("關閉")}</Button>} destroyOnHidden>
         {result.invites.length > 0 ? (
           <>
             <p>{t("已產生 {0} 位學生的邀請連結，並下載了 CSV 檔（學號、姓名、連結）。", [result.invites.length])}</p>
