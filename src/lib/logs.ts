@@ -67,15 +67,31 @@ async function scopeAliases(projectRows: ScopeProject[], token: string, email: s
   return projectAliases({ projects: projectRows, agentProject: aliasSources.agentProject, logsAgents: aliasSources.logsAgents });
 }
 
-/** The headers that tell Logs who is asking and which projects they may read. */
-export async function logsHeaders(user: CurrentUser, filter: ScopeFilterInput, path: string): Promise<Headers> {
-  const token = env.logsServiceToken;
-  if (!token) throw new Error("LOGS_SERVICE_TOKEN is not set");
-  const rows = await db
+async function projectRows(): Promise<ScopeProject[]> {
+  return db
     .select({ id: projects.id, name: projects.name, organizationId: organizations.id, organizationName: organizations.name })
     .from(projects)
     .innerJoin(organizations, eq(organizations.id, projects.organizationId))
     .orderBy(asc(organizations.name), asc(projects.name));
+}
+
+function scopeHeaders(token: string, email: string, caller: ReturnType<typeof logsCaller>): Headers {
+  const headers = new Headers({ "x-studio-token": token, "x-studio-user": email });
+  if (caller.kind === "admin") {
+    headers.set("x-studio-admin", "1");
+  } else {
+    const scope = encodeScope(caller.pairs);
+    if (scope.length > maxScopeHeaderLength) throw new LogsScopeTooLarge();
+    headers.set("x-studio-scope", scope);
+  }
+  return headers;
+}
+
+/** The headers that tell Logs who is asking and which projects they may read. */
+export async function logsHeaders(user: CurrentUser, filter: ScopeFilterInput, path: string): Promise<Headers> {
+  const token = env.logsServiceToken;
+  if (!token) throw new Error("LOGS_SERVICE_TOKEN is not set");
+  const rows = await projectRows();
   const unrestricted = readsEverything({ isAdmin: user.isAdmin, filter, path });
   const caller = logsCaller({
     isAdmin: user.isAdmin,
@@ -86,15 +102,27 @@ export async function logsHeaders(user: CurrentUser, filter: ScopeFilterInput, p
     // A member who reads no project has nothing to add a spelling to.
     aliases: unrestricted || user.projectRoles.size === 0 ? undefined : await scopeAliases(rows, token, user.email),
   });
-  const headers = new Headers({ "x-studio-token": token, "x-studio-user": user.email });
-  if (caller.kind === "admin") {
-    headers.set("x-studio-admin", "1");
-  } else {
-    const scope = encodeScope(caller.pairs);
-    if (scope.length > maxScopeHeaderLength) throw new LogsScopeTooLarge();
-    headers.set("x-studio-scope", scope);
-  }
-  return headers;
+  return scopeHeaders(token, user.email, caller);
+}
+
+/**
+ * The headers for reading what a class did with its agents: the scope is exactly the projects of those agents, for
+ * everyone, an administrator included, and whatever role the teacher holds in them now, since a class's results do not
+ * depend on it (the role is checked when an agent is given, not after).
+ */
+export async function logsHeadersForProjects(email: string, projectIds: ReadonlySet<string>): Promise<Headers> {
+  const token = env.logsServiceToken;
+  if (!token) throw new Error("LOGS_SERVICE_TOKEN is not set");
+  const rows = await projectRows();
+  const caller = logsCaller({
+    isAdmin: false,
+    projects: rows,
+    readable: projectIds,
+    filter: {},
+    path: "v1/accounts/usage",
+    aliases: projectIds.size === 0 ? undefined : await scopeAliases(rows, token, email),
+  });
+  return scopeHeaders(token, email, caller);
 }
 
 const usageTimeoutMs = 3000;
