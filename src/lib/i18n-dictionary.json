@@ -1141,7 +1141,10 @@
     "前往聊天網站": "Go to the chat site",
     "這個連結已經被另一個帳號綁定。如果那不是你，或是你要換帳號，請聯絡老師重置。": "This link is already bound to another account. If that is not you, or you want to change accounts, ask your teacher to reset it.",
     "{0} 已經綁定為這個班的另一位學生。請聯絡老師，或換一個帳號。": "{0} is already bound as another student of this class. Ask your teacher, or use another account.",
-    "這個連結已經失效，或是不正確。請向老師索取新的連結。": "This link no longer works or is not correct. Ask your teacher for a new one."
+    "這個連結已經失效，或是不正確。請向老師索取新的連結。": "This link no longer works or is not correct. Ask your teacher for a new one.",
+    "顯示學生帳號": "Show student accounts",
+    "顯示學生帳號（{0}）": "Showing student accounts ({0})",
+    "已隱藏 {0} 個學生帳號": "{0} student accounts hidden"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2285,6 +2288,9 @@
     "前往聊天網站": "Przejdź do czatu",
     "這個連結已經被另一個帳號綁定。如果那不是你，或是你要換帳號，請聯絡老師重置。": "Ten link jest już powiązany z innym kontem. Jeśli to nie ty albo chcesz zmienić konto, poproś nauczyciela o reset.",
     "{0} 已經綁定為這個班的另一位學生。請聯絡老師，或換一個帳號。": "Konto {0} jest już powiązane z innym uczniem tej klasy. Zwróć się do nauczyciela albo użyj innego konta.",
-    "這個連結已經失效，或是不正確。請向老師索取新的連結。": "Ten link już nie działa lub jest nieprawidłowy. Poproś nauczyciela o nowy."
+    "這個連結已經失效，或是不正確。請向老師索取新的連結。": "Ten link już nie działa lub jest nieprawidłowy. Poproś nauczyciela o nowy.",
+    "顯示學生帳號": "Pokaż konta uczniów",
+    "顯示學生帳號（{0}）": "Pokazano konta uczniów ({0})",
+    "已隱藏 {0} 個學生帳號": "Ukryte konta uczniów: {0}"
   }
 }

@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { announcements, auditEvents, memberships, modelPresets, organizations, projects, secrets, users } from "@/db/schema";
 import { canOpenAdmin, requireUser } from "@/lib/authz";
 import { loginsPerPerson } from "@/lib/login-place";
+import { studentOnlyEmails } from "@/lib/student-accounts";
 import { credentialGranted, mcpCredentialReferences } from "@/lib/mcp-credentials";
 import { AdminPanel } from "./admin-panel";
 
@@ -50,6 +51,7 @@ export default async function AdminPage() {
   // Users: everyone for admins; for a manager, the people holding a membership in their organizations, and themselves.
   const memberEmails = new Set([user.email, ...membershipRows.map((m) => m.userEmail)]);
   const userRows = (await db.select().from(users).orderBy(asc(users.email))).filter((u) => !scoped || memberEmails.has(u.email));
+  const students = await studentOnlyEmails();
   const auditRows = auditRaw as { id: number; actor: string | null; action: string; targetType: string; targetId: string; detail: unknown; createdAt: Date }[];
 
   // Published agents whose MCP tools have no credential reference yet.
@@ -89,7 +91,7 @@ export default async function AdminPage() {
       me={user.email}
       isAdmin={user.isAdmin}
       managedOrgIds={orgIds}
-      users={userRows.map((u) => ({ email: u.email, name: u.name, isAdmin: scoped ? false : u.isAdmin, lastSeenAt: u.lastSeenAt?.toISOString() ?? null }))}
+      users={userRows.map((u) => ({ email: u.email, name: u.name, isAdmin: scoped ? false : u.isAdmin, student: students.has(u.email), lastSeenAt: u.lastSeenAt?.toISOString() ?? null }))}
       memberships={membershipRows.map((m) => ({ id: m.id, userEmail: m.userEmail, organizationId: m.organizationId, projectId: m.projectId, role: m.role }))}
       organizations={orgRows.map((o) => ({ id: o.id, name: o.name, active: o.active }))}
       projects={projectRows.map((p) => ({ id: p.id, name: p.name, organizationId: p.organizationId, active: p.active }))}

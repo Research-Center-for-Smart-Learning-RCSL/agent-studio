@@ -41,7 +41,8 @@ type Props = {
   /** Admins see and change everything; an organization manager only their organizations'. */
   isAdmin: boolean;
   managedOrgIds: string[];
-  users: { email: string; name: string | null; isAdmin: boolean; lastSeenAt: string | null }[];
+  /** `student`: the account exists only because a student was bound to a class, so the list hides it by default. */
+  users: { email: string; name: string | null; isAdmin: boolean; student: boolean; lastSeenAt: string | null }[];
   memberships: { id: number; userEmail: string; organizationId: string | null; projectId: string | null; role: "viewer" | "editor" | "manager" }[];
   organizations: { id: string; name: string; active: boolean }[];
   projects: { id: string; name: string; organizationId: string; active: boolean }[];
@@ -162,6 +163,9 @@ function Members(props: Props) {
   // On a phone each member is a card and the authorization form opens on demand, so the list stays in view while it is reviewed.
   const phone = useMediaQuery(PHONE_QUERY);
   const [grantOpen, setGrantOpen] = useState(false);
+  const [showStudents, setShowStudents] = useState(false);
+  const studentCount = props.users.filter((u) => u.student).length;
+  const listedUsers = showStudents ? props.users : props.users.filter((u) => !u.student);
   // Each cell names its column for the phone card, where the header row is hidden.
   const labelled = (title: string) => ({ onCell: () => ({ "data-label": title }) as React.HTMLAttributes<HTMLElement> });
 
@@ -320,12 +324,18 @@ function Members(props: Props) {
 
   return (
     <div className={styles.stack}>
+      {studentCount > 0 && (
+        <Space>
+          <Switch size="small" checked={showStudents} onChange={setShowStudents} aria-label={t("顯示學生帳號")} />
+          <Typography.Text type="secondary">{showStudents ? t("顯示學生帳號（{0}）", [studentCount]) : t("已隱藏 {0} 個學生帳號", [studentCount])}</Typography.Text>
+        </Space>
+      )}
       <Table
         className={styles.membersTable}
         scroll={phone ? undefined : { x: 720 }}
         rowKey="email"
         size="small"
-        dataSource={props.users}
+        dataSource={listedUsers}
         pagination={false}
         columns={[
           { title: t("帳號"), dataIndex: "email", ...labelled(""), render: (e: string, u) => <Space orientation="vertical" size={0}>{e}<Typography.Text type="secondary" style={{ fontSize: 12 }}>{u.name}</Typography.Text></Space> },
