@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Typography } from "antd";
+import { Alert, Button } from "antd";
 import { useI18n } from "@/lib/i18n-client";
 import type { RegistryPreview } from "@/lib/registry-overlay";
 
@@ -45,7 +45,6 @@ export function RegistryPreviewCard() {
 
   return (
     <section>
-      <Typography.Text strong>{t("平板讀取預覽")}</Typography.Text>
       <p style={{ margin: "4px 0 8px" }}>{t("平板現在向 Studio 讀取金鑰。這裡列出它拿到的清單和 RCSL 登錄表有哪些不同，不顯示金鑰。")}</p>
       <Button loading={busy} onClick={load}>
         {t("產生預覽")}
