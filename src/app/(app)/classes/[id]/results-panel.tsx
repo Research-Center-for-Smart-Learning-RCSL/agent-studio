@@ -1,13 +1,14 @@
 "use client";
 
-import { Alert, Table, Tag } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, MinusCircleOutlined } from "@ant-design/icons";
+import { Alert, Button, Table, Tag } from "antd";
+import { CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, ExclamationCircleOutlined, MinusCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
 import { lightCounts, type Light, type ReportRow } from "@/lib/class-report";
 import styles from "../classes.module.css";
 
 type Props = {
+  classId: string;
   /** Why there are no figures, or "ok". */
   status: "ok" | "unconfigured" | "unavailable" | "tooLarge";
   /** Nothing has been given to the class or to a student. */
@@ -28,7 +29,7 @@ const LIGHT_ICON: Record<Light, React.ReactNode> = {
 const LIGHT_COLOR: Record<Light, string> = { red: "error", yellow: "warning", green: "success" };
 
 /** What the students of the class did with the agents they were given, from Logs. */
-export function ResultsPanel({ status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
+export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
   const { t } = useI18n();
   const counts = lightCounts(rows);
   const lightLabel: Record<Light, string> = { red: t("紅燈"), yellow: t("黃燈"), green: t("綠燈") };
@@ -70,6 +71,10 @@ export function ResultsPanel({ status, noAgents, rows, redThreshold, yellowThres
       {status === "ok" && (
         <>
           <p className={styles.note}>{t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")}</p>
+          <div>
+            {/* A plain link: the browser downloads the file and the server decides who may have it. */}
+            <Button href={`/api/classes/${classId}/results`} icon={<DownloadOutlined />}>{t("下載 Excel")}</Button>
+          </div>
           <Table<ReportRow>
             size="middle"
             rowKey="rosterId"

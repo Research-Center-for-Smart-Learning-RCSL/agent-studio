@@ -16,8 +16,8 @@ vi.mock("../src/app/(app)/classes/[id]/settings-panel", () => ({
   ),
 }));
 vi.mock("../src/app/(app)/classes/[id]/results-panel", () => ({
-  ResultsPanel: ({ status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: { status: string; noAgents: boolean; rows: { rosterId: string; effective: number; light: string | null }[]; redThreshold: number; yellowThreshold: number; statsFrom: string | null; statsTo: string | null; countedInputs: string[] }) => (
-    <div data-results={`${status}/${noAgents}/${redThreshold}/${yellowThreshold}/${statsFrom}/${statsTo}/${countedInputs.join("+")}`} data-rows={rows.map((r) => `${r.rosterId}:${r.effective}:${r.light}`).join(",")} />
+  ResultsPanel: ({ classId, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: { classId: string; status: string; noAgents: boolean; rows: { rosterId: string; effective: number; light: string | null }[]; redThreshold: number; yellowThreshold: number; statsFrom: string | null; statsTo: string | null; countedInputs: string[] }) => (
+    <div data-class={classId} data-results={`${status}/${noAgents}/${redThreshold}/${yellowThreshold}/${statsFrom}/${statsTo}/${countedInputs.join("+")}`} data-rows={rows.map((r) => `${r.rosterId}:${r.effective}:${r.light}`).join(",")} />
   ),
 }));
 const getClassUsage = vi.fn();
@@ -178,6 +178,7 @@ describe("class page", () => {
     getClassUsage.mockResolvedValue({ status: "ok", noAgents: false, students: [student("a", "ready", 1, 50), student("b", "ready", 5), student("c", "ready", 9), student("d", "unbound", 0)] });
     const html = await open(row.id, { tab: "results" });
     expect(getClassUsage).toHaveBeenCalledWith(signedIn, row.id);
+    expect(html).toContain(`data-class="${row.id}"`);
     expect(html).toContain('data-results="ok/false/2/9/2026-09-01/null/text+touch"');
     // The Next button is not counted by this class, so student a's 50 presses are not in the light.
     expect(html).toContain('data-rows="a:1:red,b:5:yellow,c:9:green,d:0:null"');

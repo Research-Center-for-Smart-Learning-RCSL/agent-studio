@@ -1,0 +1,90 @@
+import { CLASS_INPUT_KINDS, type ClassInputKind } from "./class-settings";
+import type { Light, ReportRow } from "./class-report";
+import { titleAsName } from "./logs-export";
+import type { XlsxCell, XlsxSheet } from "./xlsx";
+
+type Translate = (key: string, values?: unknown[]) => string;
+
+export type ClassReportInput = {
+  className: string;
+  statsFrom: string | null;
+  statsTo: string | null;
+  redThreshold: number;
+  yellowThreshold: number;
+  countedInputs: readonly ClassInputKind[];
+  rows: readonly ReportRow[];
+  /** Nothing has been given to the class or to a student, so every figure is a true zero for want of anything to use. */
+  noAgents: boolean;
+  /** Taipei wall-clock time of the export, "YYYY-MM-DD HH:mm". */
+  exportedAt: string;
+};
+
+/**
+ * The workbook a teacher downloads from the results tab: the table the tab shows, and a sheet that says what it
+ * covers. A student who cannot be looked up has no figures and no light and is left blank, never 0, because 0 would say
+ * the student used nothing when nobody asked.
+ */
+export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSheet[] {
+  const lightLabel: Record<Light, string> = { red: t("紅燈"), yellow: t("黃燈"), green: t("綠燈") };
+  const kindLabel: Record<ClassInputKind, string> = { text: t("打字或說話"), next_button: t("Next 按鈕"), touch: t("摸機器人"), attachment: t("附件") };
+  const counted = new Set<ClassInputKind>(input.countedInputs);
+  const stateLabel = { ready: t("已綁定"), unbound: t("未綁定"), noAccount: t("帳號未知") };
+
+  const heading: XlsxCell[] = [
+    t("學號"),
+    t("姓名"),
+    t("綁定狀態"),
+    t("有效互動數"),
+    ...CLASS_INPUT_KINDS.map((kind) => (counted.has(kind) ? kindLabel[kind] : t("{0}（不計入）", [kindLabel[kind]]))),
+    t("對話數"),
+    t("平均輪次"),
+    t("最後使用"),
+    t("燈號"),
+  ];
+  const body = input.rows.map((row): XlsxCell[] => {
+    const known = row.state === "ready";
+    return [
+      row.studentNo,
+      row.name,
+      stateLabel[row.state],
+      known ? row.effective : null,
+      ...CLASS_INPUT_KINDS.map((kind) => (known ? row.byKind[kind] : null)),
+      known ? row.conversations : null,
+      known ? row.averageTurns : null,
+      known ? row.lastUsed : null,
+      row.light ? lightLabel[row.light] : null,
+    ];
+  });
+
+  const period = input.statsFrom || input.statsTo ? t("{0} 至 {1}", [input.statsFrom ?? t("最早"), input.statsTo ?? t("今天")]) : t("不限期間");
+  const countedText = CLASS_INPUT_KINDS.filter((kind) => counted.has(kind)).map((kind) => kindLabel[kind]).join(", ") || t("無");
+  const about: XlsxCell[][] = [
+    [t("班級"), input.className],
+    [t("統計期間"), period],
+    [t("燈號門檻"), t("有效互動少於 {0} 為紅燈，少於 {1} 為黃燈", [input.redThreshold, input.yellowThreshold])],
+    [t("計入的輸入"), countedText],
+    [t("匯出時間"), input.exportedAt],
+    [null, null],
+    [t("說明"), t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")],
+    [null, t("未綁定或帳號未知的學生沒有數字，空白不是 0。")],
+  ];
+  if (input.noAgents) about.push([null, t("這個班還沒有指派 agent，沒有用量可看。")]);
+
+  return [
+    { name: t("成果"), rows: [heading, ...body], widths: [12, 16, 12, 12, 14, 12, 12, 10, 10, 10, 14, 10], headingRows: 1 },
+    { name: t("說明"), rows: about, widths: [16, 80] },
+  ];
+}
+
+/** "2026-12-13 09:05" in Taipei, which has no daylight saving. */
+export function taipeiMinute(at: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
+}
+
+/** The file's name: the class, what it is, and the day, made safe for a file system. */
+export function reportFileName(className: string, exportedAt: string, t: Translate): string {
+  const base = titleAsName(className, "xlsx") || t("班級");
+  return `${base}_${t("成果")}_${exportedAt.slice(0, 10)}.xlsx`;
+}

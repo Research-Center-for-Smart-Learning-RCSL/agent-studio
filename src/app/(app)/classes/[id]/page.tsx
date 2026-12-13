@@ -52,6 +52,7 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
       {tab === "agents" && <AgentsPanel classId={row.id} archived={archived} assigned={await listAssignedAgents(user, row.id)} assignable={archived ? [] : await listAssignableAgents(user, row.id)} />}
       {tab === "results" && usage && (
         <ResultsPanel
+          classId={row.id}
           status={usage.status}
           noAgents={usage.status === "ok" && usage.noAgents}
           rows={usage.status === "ok" ? reportRows(usage.students, row) : []}
