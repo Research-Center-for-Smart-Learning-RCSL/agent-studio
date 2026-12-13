@@ -1,0 +1,35 @@
+import { canOpenClasses } from "@/lib/access";
+import { getCurrentUser } from "@/lib/authz";
+import { exportClassResults } from "@/lib/class-export";
+import { getTranslator } from "@/lib/i18n-server";
+
+type ResultsRoute = RouteContext<"/api/classes/[id]/results">;
+
+const noStore = { "Cache-Control": "no-store" };
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+function failure(error: string, status: number) {
+  return Response.json({ error }, { status, headers: noStore });
+}
+
+// RFC 5987: the characters a filename* may leave unescaped; encodeURIComponent also leaves ' ( ) * alone.
+const encodeFileName = (name: string) => encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+/** The class's results as an .xlsx file. A person who does not teach the class gets the same 404 as for a class that does not exist. */
+export async function GET(_request: Request, context: ResultsRoute) {
+  const user = await getCurrentUser();
+  if (!user) return failure("請先登入", 401);
+  if (!canOpenClasses(user)) return failure("找不到", 404);
+  const { id } = await context.params;
+  const result = await exportClassResults(user, id, await getTranslator());
+  if (result.status === "notFound") return failure("找不到", 404);
+  if (result.status === "unavailable") return failure("目前讀不到 Logs，無法匯出", 503);
+  return new Response(result.bytes as BodyInit, {
+    headers: {
+      ...noStore,
+      "Content-Type": XLSX_TYPE,
+      "Content-Disposition": `attachment; filename="class-results.xlsx"; filename*=UTF-8''${encodeFileName(result.fileName)}`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

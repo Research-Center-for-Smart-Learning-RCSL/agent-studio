@@ -1174,7 +1174,12 @@
     "暫時讀不到 Logs，請稍後重新整理。": "Logs cannot be read right now. Please reload in a moment.",
     "這位學生的綁定沒有保存 Google 帳號 ID，請重置綁定後重新綁定。": "This student's binding did not keep a Google account ID. Reset the binding and bind again.",
     "這個班涉及的專案太多，無法查詢。": "This class involves too many projects to look up.",
-    "這個班還沒有指派 agent，沒有用量可看。": "No agent has been given to this class yet, so there is no usage to see."
+    "這個班還沒有指派 agent，沒有用量可看。": "No agent has been given to this class yet, so there is no usage to see.",
+    "下載 Excel": "Download Excel",
+    "匯出時間": "Exported at",
+    "未綁定或帳號未知的學生沒有數字，空白不是 0。": "Students who are not bound, or whose account is unknown, have no figures. A blank is not 0.",
+    "目前讀不到 Logs，無法匯出": "Logs cannot be read right now, so nothing can be exported",
+    "計入的輸入": "Inputs counted"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2351,6 +2356,11 @@
     "暫時讀不到 Logs，請稍後重新整理。": "Nie można teraz odczytać Logs. Odśwież stronę za chwilę.",
     "這位學生的綁定沒有保存 Google 帳號 ID，請重置綁定後重新綁定。": "Powiązanie tego ucznia nie zachowało identyfikatora konta Google. Zresetuj powiązanie i powiąż ponownie.",
     "這個班涉及的專案太多，無法查詢。": "Ta klasa obejmuje zbyt wiele projektów, aby ją sprawdzić.",
-    "這個班還沒有指派 agent，沒有用量可看。": "Tej klasie nie przydzielono jeszcze agenta, więc nie ma użycia do wyświetlenia."
+    "這個班還沒有指派 agent，沒有用量可看。": "Tej klasie nie przydzielono jeszcze agenta, więc nie ma użycia do wyświetlenia.",
+    "下載 Excel": "Pobierz Excel",
+    "匯出時間": "Czas eksportu",
+    "未綁定或帳號未知的學生沒有數字，空白不是 0。": "Uczniowie niepowiązani lub o nieznanym koncie nie mają liczb. Puste pole nie oznacza 0.",
+    "目前讀不到 Logs，無法匯出": "Nie można teraz odczytać Logs, więc nie można nic wyeksportować",
+    "計入的輸入": "Liczone dane wejściowe"
   }
 }
