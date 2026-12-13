@@ -7,7 +7,7 @@ const exportClassResults = vi.fn();
 vi.mock("../src/lib/class-export", () => ({ exportClassResults: (...args: unknown[]) => exportClassResults(...args) }));
 vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string) => key }));
 
-import { GET } from "../src/app/api/classes/[id]/results/route";
+import { GET, HEAD, OPTIONS } from "../src/app/api/classes/[id]/results/route";
 
 const member = { email: "t@example.com", isAdmin: false, isMember: true };
 const call = (id = "c1") => GET(new Request(`http://studio.test/api/classes/${id}/results`), { params: Promise.resolve({ id }) } as never);
@@ -17,7 +17,37 @@ beforeEach(() => {
   exportClassResults.mockReset().mockResolvedValue({ status: "ok", bytes: new Uint8Array([80, 75, 3, 4]), fileName: "x.xlsx" });
 });
 
+it("allows only download requests to generate a report", () => {
+  const head = HEAD();
+  const options = OPTIONS();
+  expect(head.status).toBe(405);
+  expect(head.body).toBeNull();
+  expect(head.headers.get("allow")).toBe("GET, OPTIONS");
+  expect(options.status).toBe(204);
+  expect(options.headers.get("allow")).toBe("GET, OPTIONS");
+  expect(getCurrentUser).not.toHaveBeenCalled();
+  expect(exportClassResults).not.toHaveBeenCalled();
+});
+
 describe("GET /api/classes/[id]/results", () => {
+  it("refuses a request another site started before it reads anything, even from a signed-out browser", async () => {
+    for (const site of ["cross-site", "same-site"]) {
+      getCurrentUser.mockClear();
+      const response = await GET(new Request("http://studio.test/api/classes/c1/results", { headers: { "sec-fetch-site": site } }), { params: Promise.resolve({ id: "c1" }) } as never);
+      expect(response.status).toBe(403);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(getCurrentUser).not.toHaveBeenCalled();
+    }
+    expect(exportClassResults).not.toHaveBeenCalled();
+  });
+
+  it("serves the page's own request and a direct visit", async () => {
+    for (const site of ["same-origin", "none"]) {
+      const response = await GET(new Request("http://studio.test/api/classes/c1/results", { headers: { "sec-fetch-site": site } }), { params: Promise.resolve({ id: "c1" }) } as never);
+      expect(response.status).toBe(200);
+    }
+  });
+
   it("asks a person who is not signed in to sign in, and exports nothing", async () => {
     getCurrentUser.mockResolvedValue(null);
     expect((await call()).status).toBe(401);

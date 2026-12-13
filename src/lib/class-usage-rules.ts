@@ -27,6 +27,30 @@ export function parseUsage(body: unknown): UsageItem[] | null {
   return items;
 }
 
+/** Logs takes at most this many accounts and this many agents in one request (USAGE_ACCOUNTS_MAX, USAGE_AGENTS_MAX). */
+export const USAGE_CHUNK = 1000;
+/** More requests than this for one page view is a class too large to read this way. */
+export const USAGE_MAX_REQUESTS = 16;
+
+/**
+ * The requests that together ask Logs about every account and every agent: each pair of an accounts chunk and an
+ * agents chunk, so that an account and an agent meet in exactly one request and no figure is added twice. Null when
+ * that would take more than USAGE_MAX_REQUESTS.
+ */
+export function usageRequests(accounts: readonly string[], agents: readonly string[]): { accounts: string[]; agents: string[] }[] | null {
+  const chunks = (items: readonly string[]) => Array.from({ length: Math.ceil(items.length / USAGE_CHUNK) }, (_, i) => items.slice(i * USAGE_CHUNK, (i + 1) * USAGE_CHUNK));
+  const accountChunks = chunks(accounts);
+  const agentChunks = chunks(agents);
+  if (accountChunks.length * agentChunks.length > USAGE_MAX_REQUESTS) return null;
+  return accountChunks.flatMap((a) => agentChunks.map((g) => ({ accounts: a, agents: g })));
+}
+
+/**
+ * Whether a status Logs answered with says the request itself is wrong, which asking again will not change: a bad
+ * body, an unknown kind, a refused token. Slowness (408, 429) and Logs failing (5xx) are worth trying again.
+ */
+export const isPermanentRefusal = (status: number) => status >= 400 && status < 500 && status !== 408 && status !== 429;
+
 const emptyKinds = (): Record<ClassInputKind, number> => Object.fromEntries(CLASS_INPUT_KINDS.map((kind) => [kind, 0])) as Record<ClassInputKind, number>;
 
 /**
@@ -41,13 +65,23 @@ export function addUp(
   ownAgentIds: ReadonlyMap<string, ReadonlySet<string>>,
   items: readonly UsageItem[],
 ): StudentCounts[] {
+  const byAccount = new Map<string, UsageItem[]>();
+  for (const item of items) {
+    const accountItems = byAccount.get(item.account);
+    if (accountItems) accountItems.push(item);
+    else byAccount.set(item.account, [item]);
+  }
+
   return students.map((student) => {
-    const state = student.boundEmail === null ? "unbound" : student.boundSub === null ? "noAccount" : "ready";
-    const counts: StudentCounts = { rosterId: student.rosterId, studentNo: student.studentNo, name: student.name, state, byKind: emptyKinds(), conversations: 0, lastUsed: null };
-    if (state !== "ready") return counts;
     const own = ownAgentIds.get(student.rosterId);
-    for (const item of items) {
-      if (item.account !== student.boundSub || !(classAgentIds.has(item.agent) || own?.has(item.agent))) continue;
+    const state = student.boundEmail === null ? "unbound"
+      : student.boundSub === null ? "noAccount"
+      : classAgentIds.size === 0 && !own?.size ? "noAgents"
+      : "ready";
+    const counts: StudentCounts = { rosterId: student.rosterId, studentNo: student.studentNo, name: student.name, state, byKind: emptyKinds(), conversations: 0, lastUsed: null };
+    if (state !== "ready" || student.boundSub === null) return counts;
+    for (const item of byAccount.get(student.boundSub) ?? []) {
+      if (!(classAgentIds.has(item.agent) || own?.has(item.agent))) continue;
       for (const kind of CLASS_INPUT_KINDS) counts.byKind[kind] += item.turns[kind] ?? 0;
       counts.conversations += item.conversations;
       const day = item.lastUsed?.slice(0, 10) ?? null;

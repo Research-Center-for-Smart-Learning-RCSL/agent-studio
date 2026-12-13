@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addUp, parseUsage, type UsageItem } from "../src/lib/class-usage-rules";
+import { addUp, isPermanentRefusal, parseUsage, usageRequests, type UsageItem } from "../src/lib/class-usage-rules";
 
 const item = (over: Partial<UsageItem> = {}): UsageItem => ({
   account: "sub-a", agent: "agt_1", turns: { text: 2, next_button: 1, touch: 0, attachment: 0, next_step: 4, timeout: 1, start: 1 }, conversations: 2, lastUsed: "2026-12-02T11:00:00.000+08:00", ...over,
@@ -80,5 +80,53 @@ describe("adding up a class", () => {
   it("keeps the roster's order and every student", () => {
     const rows = addUp([s("b", "sub-b"), s("a", "sub-a"), s("c", null)], classAgents, own, []);
     expect(rows.map((r) => r.rosterId)).toEqual(["b", "a", "c"]);
+  });
+});
+
+describe("the requests that ask Logs about every account and agent", () => {
+  const names = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
+
+  it("is one request while both lists fit", () => {
+    expect(usageRequests(names(1000, "a"), names(1000, "g"))).toHaveLength(1);
+    expect(usageRequests(names(1, "a"), names(1, "g"))).toEqual([{ accounts: ["a0"], agents: ["g0"] }]);
+  });
+
+  it("splits at a thousand, so that Logs accepts each one", () => {
+    const requests = usageRequests(names(1001, "a"), names(1000, "g"));
+    expect(requests?.map((r) => [r.accounts.length, r.agents.length])).toEqual([[1000, 1000], [1, 1000]]);
+    const both = usageRequests(names(2050, "a"), names(1100, "g"));
+    expect(both).toHaveLength(6);
+    expect(Math.max(...(both ?? []).map((r) => Math.max(r.accounts.length, r.agents.length)))).toBe(1000);
+  });
+
+  it("meets every account with every agent exactly once, so no figure is added twice", () => {
+    const accounts = names(2500, "a");
+    const agents = names(2100, "g");
+    const requests = usageRequests(accounts, agents) ?? [];
+    // Samples at the edges of the chunks: the requests that hold one account, put together, hold every agent once.
+    for (const a of ["a0", "a999", "a1000", "a1999", "a2000", "a2499"]) {
+      const held = requests.filter((r) => r.accounts.includes(a)).flatMap((r) => r.agents);
+      expect(held.slice().sort(), a).toEqual(agents.slice().sort());
+    }
+    for (const g of ["g0", "g999", "g1000", "g1999", "g2000", "g2099"]) {
+      const held = requests.filter((r) => r.agents.includes(g)).flatMap((r) => r.accounts);
+      expect(held.slice().sort(), g).toEqual(accounts.slice().sort());
+    }
+  });
+
+  it("gives up on a class that would take more than sixteen requests", () => {
+    expect(usageRequests(names(4000, "a"), names(4000, "g"))).toHaveLength(16);
+    expect(usageRequests(names(4001, "a"), names(4000, "g"))).toBeNull();
+    // The edge itself, where the number of requests is not a product of two even sizes.
+    expect(usageRequests(names(16_000, "a"), names(1, "g"))).toHaveLength(16);
+    expect(usageRequests(names(16_001, "a"), names(1, "g"))).toBeNull();
+    expect(usageRequests(names(1, "a"), names(16_001, "g"))).toBeNull();
+  });
+});
+
+describe("what a status from Logs says", () => {
+  it("blames the request for a client error, and not for slowness or Logs failing", () => {
+    for (const status of [400, 401, 403, 404, 405, 413, 422]) expect(isPermanentRefusal(status), String(status)).toBe(true);
+    for (const status of [408, 429, 500, 502, 503, 504, 200, 302]) expect(isPermanentRefusal(status), String(status)).toBe(false);
   });
 });

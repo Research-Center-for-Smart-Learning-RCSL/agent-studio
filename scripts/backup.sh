@@ -15,6 +15,7 @@ DIR=${BACKUP_DIR:-$HOME/backups/studio-daily}
 RETAIN_DAYS=${RETAIN_DAYS:-14}
 MIN_KEEP=${MIN_KEEP:-3}
 STALE_HOURS=${STALE_HOURS:-26}
+CLOCK_SKEW_SECONDS=${CLOCK_SKEW_SECONDS:-300}
 DB_USER=${DB_USER:-studio}
 DB_NAME=${DB_NAME:-agent_studio}
 
@@ -28,17 +29,26 @@ load_hooks
 
 if [ "${1:-}" = status ]; then
   [ -f "$DIR/STATUS" ] || { echo "no backup has run yet"; exit 2; }
-  read -r state stamp rest < "$DIR/STATUS"
-  age=$(( ( $(date +%s) - $(date -d "$stamp" +%s) ) / 3600 ))
-  echo "last run: $state, $age hours ago ${rest:+($rest)}"
+  read -r state stamp rest < "$DIR/STATUS" || true
+  at=$(stamp_epoch "${stamp:-}") || { echo "last run: ${state:-unknown}, but its time is missing or not a time"; exit 1; }
+  age=$(( $(date +%s) - at ))
+  [ "$age" -ge $(( -CLOCK_SKEW_SECONDS )) ] || { echo "last run: $state, but its time is in the future"; exit 1; }
+  echo "last run: $state, $(( age / 3600 )) hours ago ${rest:+($rest)}"
   [ "$state" = ok ] || exit 1
-  [ "$age" -le "$STALE_HOURS" ] || { echo "older than $STALE_HOURS hours"; exit 1; }
+  [ "$age" -le $(( STALE_HOURS * 3600 )) ] || { echo "older than $STALE_HOURS hours"; exit 1; }
   exit 0
 fi
 
-# Two runs at once would race on the files; the second gives up and is recorded as a failure.
+# Two runs at once would race on the files, so the second gives up. It leaves STATUS alone: the run that holds the lock
+# is a legitimate one, and a failure written here could land after its "ok" while it still copies the dump off the host.
+# What the holder does not finish is seen through the RUNNING mark below, and a backup that never comes through through
+# the age of the dump.
 exec 9>"$DIR/.lock"
-flock -n 9 || { log "another backup is running"; exit 1; }
+flock -n 9 || { log "another backup is running, this run does nothing"; exit 1; }
+
+# Marks that a run is under way, for backup-check.sh to tell a run that was killed from one that is only slow.
+date +%s > "$DIR/RUNNING"
+trap 'rm -f "$DIR/RUNNING"' EXIT
 
 stamp=$(date +%Y%m%d-%H%M%S)
 final="$DIR/agent-studio-daily-$stamp.sql.gz"

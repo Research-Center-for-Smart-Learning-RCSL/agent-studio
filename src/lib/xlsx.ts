@@ -17,16 +17,25 @@ export type XlsxSheet = {
 // quote in the cell, so a pasted name cannot become a formula and is not altered.
 const FORMULA_START = /^[=+\-@\t\r]/;
 
-const MAX_CELL_CHARS = 32_767;
+// Excel counts a cell's length in UTF-16 units, so an emoji is two.
+const MAX_CELL_UNITS = 32_767;
 const MAX_ROWS = 1_048_576;
 const MAX_COLUMNS = 16_384;
 
 // Characters XML 1.0 cannot hold; one of them would make the file unreadable.
 const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
-// A bare carriage return in XML text is read back as a line feed; a character reference is kept as it is.
+// SpreadsheetML decodes _xHHHH_ escapes in strings. Protect literal sequences before encoding carriage returns.
 function xmlText(value: string): string {
-  return value.replace(NOT_XML, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r/g, "&#13;");
+  return value.replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_")
+    .replace(/\r/g, "_x000D_").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** At most Excel's cell length, cut so that no surrogate pair is left in half. */
+function capText(text: string): string {
+  if (text.length <= MAX_CELL_UNITS) return text;
+  const cut = text.charCodeAt(MAX_CELL_UNITS - 1);
+  return text.slice(0, cut >= 0xd800 && cut <= 0xdbff ? MAX_CELL_UNITS - 1 : MAX_CELL_UNITS);
 }
 
 function columnName(index: number): string {
@@ -41,7 +50,7 @@ const FORBIDDEN_SHEET_CHARS = /[[\]:*?/\\]/g;
 export function sheetNames(names: readonly string[]): string[] {
   const used = new Set<string>();
   return names.map((raw, index) => {
-    const base = [...raw.replace(FORBIDDEN_SHEET_CHARS, " ").replace(/^'+|'+$/g, "").trim()].slice(0, 31).join("").trim() || `Sheet${index + 1}`;
+    const base = [...raw.replace(NOT_XML, "").replace(FORBIDDEN_SHEET_CHARS, " ").replace(/^'+|'+$/g, "").trim()].slice(0, 31).join("").trim() || `Sheet${index + 1}`;
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) {
       const suffix = ` ${n}`;
@@ -65,8 +74,10 @@ function sheetXml(sheet: XlsxSheet): string {
   const view = headingRows
     ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${headingRows}" topLeftCell="A${headingRows + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
     : "";
+  let lastColumn = 1;
   const rows = sheet.rows.map((row, r) => {
     if (row.length > MAX_COLUMNS) throw new Error("too many columns for a worksheet");
+    lastColumn = Math.max(lastColumn, row.length);
     const cells = row.flatMap((cell, c) => {
       if (cell === null) return [];
       const ref = `${columnName(c)}${r + 1}`;
@@ -74,13 +85,14 @@ function sheetXml(sheet: XlsxSheet): string {
         if (!Number.isFinite(cell)) throw new Error(`cell ${ref} is not a finite number`);
         return [`<c r="${ref}"${r < headingRows ? ` s="${STYLE_HEADING}"` : ""}><v>${cell}</v></c>`];
       }
-      const text = [...cell].slice(0, MAX_CELL_CHARS).join("");
+      const text = capText(cell.replace(NOT_XML, ""));
       const style = r < headingRows ? STYLE_HEADING : FORMULA_START.test(text) ? STYLE_QUOTED : STYLE_PLAIN;
       return [`<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ""}><is><t xml:space="preserve">${xmlText(text)}</t></is></c>`];
     });
     return `<row r="${r + 1}">${cells.join("")}</row>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${view}${cols}<sheetData>${rows.join("")}</sheetData></worksheet>`;
+  const dimension = `A1:${columnName(lastColumn - 1)}${Math.max(1, sheet.rows.length)}`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="${dimension}"/>${view}${cols}<sheetData>${rows.join("")}</sheetData></worksheet>`;
 }
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" quotePrefix="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
@@ -97,7 +109,7 @@ export function xlsx(sheets: readonly XlsxSheet[]): Uint8Array {
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     ),
     "xl/workbook.xml": strToU8(
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${xmlText(n).replace(/"/g, "&quot;")}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${names.map((n, i) => `<sheet name="${xmlText(n).replace(/"/g, "&quot;")}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
     ),
     "xl/_rels/workbook.xml.rels": strToU8(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,

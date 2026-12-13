@@ -1187,7 +1187,15 @@
     "完整原權限": "Full access as before",
     "已儲存。執行環境最多需要 1 分鐘才會跟上。": "Saved. The runtime can take up to a minute to follow.",
     "班級內權限": "Class access only",
-    "執行環境身分": "Runtime standing"
+    "執行環境身分": "Runtime standing",
+    "登入已過期，請重新整理頁面並登入後再下載。": "Your sign-in has expired. Reload the page, sign in and download again.",
+    "瀏覽器拒絕了這次下載，請在這個頁面上按下載鈕。": "The download was refused because it did not start from this page. Use the download button on this page.",
+    "找不到這個班級，或你已不是這個班的老師。": "This class cannot be found, or you no longer teach it.",
+    "目前讀不到 Logs，無法匯出，請稍後再試。": "Logs cannot be read right now, so nothing can be exported. Please try again in a moment.",
+    "下載失敗，請稍後再試。": "The download failed. Please try again in a moment.",
+    "不允許從其他網站下載": "Downloads cannot be started from another site",
+    "Logs 拒絕了這次查詢，重新整理也不會改變，請通知管理員。": "Logs refused this request, and reloading will not change that. Please tell an administrator.",
+    "未指派 agent": "No agent given"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2377,6 +2385,14 @@
     "完整原權限": "Pełny dostęp jak dotychczas",
     "已儲存。執行環境最多需要 1 分鐘才會跟上。": "Zapisano. Środowisko może potrzebować do minuty, aby to uwzględnić.",
     "班級內權限": "Tylko dostęp klasowy",
-    "執行環境身分": "Rola w środowisku"
+    "執行環境身分": "Rola w środowisku",
+    "登入已過期，請重新整理頁面並登入後再下載。": "Logowanie wygasło. Odśwież stronę, zaloguj się i pobierz ponownie.",
+    "瀏覽器拒絕了這次下載，請在這個頁面上按下載鈕。": "Pobieranie odrzucono, ponieważ nie rozpoczęło się z tej strony. Użyj przycisku pobierania na tej stronie.",
+    "找不到這個班級，或你已不是這個班的老師。": "Nie znaleziono tej klasy lub już jej nie prowadzisz.",
+    "目前讀不到 Logs，無法匯出，請稍後再試。": "Nie można teraz odczytać Logs, więc nic nie można wyeksportować. Spróbuj ponownie za chwilę.",
+    "下載失敗，請稍後再試。": "Pobieranie nie powiodło się. Spróbuj ponownie za chwilę.",
+    "不允許從其他網站下載": "Pobierania nie można rozpocząć z innej witryny",
+    "Logs 拒絕了這次查詢，重新整理也不會改變，請通知管理員。": "Logs odrzucił to zapytanie, a odświeżenie strony tego nie zmieni. Powiadom administratora.",
+    "未指派 agent": "Brak przydzielonego agenta"
   }
 }

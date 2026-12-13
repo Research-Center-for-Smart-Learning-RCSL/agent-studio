@@ -5,20 +5,44 @@ import { agents, classAgents, roster, rosterAgents } from "@/db/schema";
 import { env } from "@/lib/env";
 import { getClass, type ClassViewer } from "./classes";
 import { periodBounds, type StudentCounts } from "./class-report";
-import { addUp, parseUsage } from "./class-usage-rules";
-import { logsConfigured, logsHeadersForProjects, LogsScopeTooLarge } from "./logs";
+import { addUp, isPermanentRefusal, parseUsage, usageRequests, type UsageItem } from "./class-usage-rules";
+import { logsConfigured, logsHeadersForProjects, LogsAliasesUnavailable, LogsScopeTooLarge } from "./logs";
 import { logEvent } from "./request-log";
 
 export type ClassUsage =
   | { status: "ok"; students: StudentCounts[]; /** Nothing has been given to the class or to a student, so there was nothing to ask. */ noAgents: boolean }
-  | { status: "unconfigured" | "unavailable" | "tooLarge" };
+  /** `rejected`: Logs refused the request itself, so asking again will not help. */
+  | { status: "unconfigured" | "unavailable" | "tooLarge" | "rejected" };
 
 const timeoutMs = 8000;
 
+type Answer = { status: "ok"; items: UsageItem[] } | { status: "unavailable" | "rejected" };
+
+async function askLogs(headers: Headers, body: unknown): Promise<Answer> {
+  const response = await fetch(`${env.logsApi}/v1/accounts/usage`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    redirect: "manual",
+    cache: "no-store",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) {
+    logEvent("class_usage_failed", { reason: "http", status: response.status });
+    return { status: isPermanentRefusal(response.status) ? "rejected" : "unavailable" };
+  }
+  const items = parseUsage(await response.json());
+  if (!items) {
+    logEvent("class_usage_failed", { reason: "unexpected_body" });
+    return { status: "unavailable" };
+  }
+  return { status: "ok", items };
+}
+
 /**
  * What each student of a class did with the agents the class, or the student, was given, over the class's reporting
- * period. Null when the person does not teach the class. Logs is asked once, with the students' accounts, and may be
- * slow or away: the page opens either way, and says so.
+ * period. Null when the person does not teach the class. Logs is asked about students who have an account and at
+ * least one assigned agent. The page opens and reports the problem when Logs is unavailable.
  */
 export async function getClassUsage(viewer: ClassViewer, classId: string): Promise<ClassUsage | null> {
   const found = await getClass(viewer, classId);
@@ -40,37 +64,35 @@ export async function getClassUsage(viewer: ClassViewer, classId: string): Promi
   for (const row of ofStudents) ownAgentIds.set(row.rosterId, (ownAgentIds.get(row.rosterId) ?? new Set<string>()).add(row.agentId));
 
   const agentIds = [...new Set([...classAgentIds, ...ofStudents.map((row) => row.agentId)])];
-  const accounts = [...new Set(students.flatMap((s) => (s.boundEmail !== null && s.boundSub !== null ? [s.boundSub] : [])))];
-  // With nothing to ask there is nothing to wait for: every figure is zero.
-  if (agentIds.length === 0 || accounts.length === 0) return { status: "ok", students: addUp(students, classAgentIds, ownAgentIds, []), noAgents: agentIds.length === 0 };
+  const accounts = [...new Set(students.flatMap((s) => {
+    const hasAgent = classAgentIds.size > 0 || ownAgentIds.has(s.rosterId);
+    return hasAgent && s.boundEmail !== null && s.boundSub !== null ? [s.boundSub] : [];
+  }))];
+  if (accounts.length === 0) return { status: "ok", students: addUp(students, classAgentIds, ownAgentIds, []), noAgents: agentIds.length === 0 };
 
   const period = periodBounds(found.statsFrom, found.statsTo);
   if (!period) return { status: "unavailable" };
   try {
     const projectRows = await db.select({ projectId: agents.projectId }).from(agents).where(inArray(agents.id, agentIds));
+    const requests = usageRequests(accounts, agentIds);
+    if (!requests) return { status: "tooLarge" };
     const headers = await logsHeadersForProjects(viewer.email, new Set(projectRows.map((row) => row.projectId)));
     headers.set("content-type", "application/json");
     headers.set("accept-encoding", "identity");
-    const response = await fetch(`${env.logsApi}/v1/accounts/usage`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ accounts, agents: agentIds, counted: found.countedInputs, ...period }),
-      redirect: "manual",
-      cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) {
-      logEvent("class_usage_failed", { reason: "http", status: response.status });
-      return { status: "unavailable" };
-    }
-    const items = parseUsage(await response.json());
-    if (!items) {
-      logEvent("class_usage_failed", { reason: "unexpected_body" });
-      return { status: "unavailable" };
+    // Any request that fails fails the page: the figures of the others would be partial ones shown as whole.
+    const answers = await Promise.all(requests.map((request) => askLogs(headers, { ...request, counted: found.countedInputs, ...period })));
+    const items: UsageItem[] = [];
+    for (const answer of answers) {
+      if (answer.status !== "ok") return { status: answer.status };
+      for (const item of answer.items) items.push(item);
     }
     return { status: "ok", students: addUp(students, classAgentIds, ownAgentIds, items), noAgents: false };
   } catch (error) {
     if (error instanceof LogsScopeTooLarge) return { status: "tooLarge" };
+    if (error instanceof LogsAliasesUnavailable) {
+      logEvent("class_usage_failed", { reason: "aliases" });
+      return { status: "unavailable" };
+    }
     logEvent("class_usage_failed", { reason: error instanceof Error ? error.name : typeof error });
     return { status: "unavailable" };
   }

@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/db/client";
 import { auditEvents } from "@/db/schema";
 import { getClass, type ClassViewer } from "./classes";
-import { reportRows } from "./class-report";
+import { reportRows, type StudentState } from "./class-report";
 import { classReportSheets, reportFileName, taipeiMinute } from "./class-report-sheet";
 import { getClassUsage } from "./class-usage";
 import { xlsx } from "./xlsx";
@@ -14,7 +14,7 @@ export type ClassExport =
   /** Not a teacher of the class: the same answer as for a class that does not exist. */
   | { status: "notFound" }
   /** Logs could not say what the students did; a file of zeros would say they did nothing. */
-  | { status: "unavailable"; reason: "unconfigured" | "unavailable" | "tooLarge" };
+  | { status: "unavailable"; reason: "unconfigured" | "unavailable" | "tooLarge" | "rejected" };
 
 /**
  * The results tab as a workbook, from the same figures the tab shows. The download is written to the audit log with the
@@ -35,13 +35,14 @@ export async function exportClassResults(viewer: ClassViewer, classId: string, t
       t,
     ),
   );
-  const count = (state: string) => rows.filter((row) => row.state === state).length;
+  const counts: Record<StudentState, number> = { ready: 0, unbound: 0, noAccount: 0, noAgents: 0 };
+  for (const row of rows) counts[row.state]++;
   await db.insert(auditEvents).values({
     actor: viewer.email,
     action: "class.results_export",
     targetType: "class",
     targetId: classId,
-    detail: { rows: rows.length, ready: count("ready"), unbound: count("unbound"), noAccount: count("noAccount") },
+    detail: { rows: rows.length, ...counts },
   });
   return { status: "ok", bytes, fileName: reportFileName(found.name, exportedAt, t) };
 }

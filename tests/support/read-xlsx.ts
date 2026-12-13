@@ -3,10 +3,11 @@ import { strFromU8, unzipSync } from "fflate";
 export type ReadCell = { value: string | number; type: "string" | "number"; style: number; formula: boolean };
 export type ReadSheet = { name: string; cells: Map<string, ReadCell>; xml: string };
 
-const decode = (text: string) => text.replace(/&#13;/g, "\r").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+const decode = (text: string) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&")
+  .replace(/_x([0-9a-f]{4})_/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
 
 /** Reads back the parts of a workbook the tests care about: sheet names, each cell's value, type and style, and the raw XML. */
-export function readXlsx(bytes: Uint8Array): { sheets: ReadSheet[]; files: string[]; styles: string } {
+export function readXlsx(bytes: Uint8Array): { sheets: ReadSheet[]; files: string[]; styles: string; xfs: string[]; workbook: string } {
   const files = unzipSync(bytes);
   const workbook = strFromU8(files["xl/workbook.xml"]);
   const names = [...workbook.matchAll(/<sheet name="([^"]*)"/g)].map((m) => decode(m[1]));
@@ -21,7 +22,10 @@ export function readXlsx(bytes: Uint8Array): { sheets: ReadSheet[]; files: strin
     }
     return { name, cells, xml };
   });
-  return { sheets, files: Object.keys(files), styles: strFromU8(files["xl/styles.xml"]) };
+  const styles = strFromU8(files["xl/styles.xml"]);
+  // Only the cell formats: the cell style formats before them also hold xf elements, and a cell's s attribute indexes cellXfs.
+  const xfs = [...(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles)?.[1] ?? "").matchAll(/<xf\b[^>]*\/>/g)].map((m) => m[0]);
+  return { sheets, files: Object.keys(files), styles, xfs, workbook };
 }
 
 /** A sheet as rows of values; a missing cell is null. */

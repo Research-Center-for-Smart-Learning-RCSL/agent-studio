@@ -146,6 +146,24 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     expect(await audit()).toEqual([]);
   });
 
+  it("returns no file when the audit row cannot be written, since a download that is not recorded does not leave", async () => {
+    const c = await make();
+    await giveClass(c, "a-p1");
+    await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
+    const { db } = await import("../src/db/client");
+    const spy = vi.spyOn(db, "insert").mockImplementation(() => {
+      throw new Error("audit down");
+    });
+    try {
+      await expect(lib.exportClassResults(t1, c, t, NOW)).rejects.toThrow("audit down");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await audit()).toEqual([]);
+    expect((await lib.exportClassResults(t1, c, t, NOW)).status).toBe("ok");
+    expect(await audit()).toHaveLength(1);
+  });
+
   it("says so when nothing was given to the class, and the zeros are then true", async () => {
     const c = await make();
     await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
@@ -153,6 +171,9 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     expect(JSON.stringify(grid(sheets[1]))).toContain("還沒有指派 agent");
     expect(grid(sheets[0])[1].slice(3, 4)).toEqual([0]);
     expect(usageCalls).toBe(0);
+    expect(await audit()).toMatchObject([
+      { detail: { rows: 1, ready: 0, unbound: 0, noAccount: 0, noAgents: 1 } },
+    ]);
   });
 
   it("is open to an administrator of any class, and to the class's teacher, and records who and how many, never a name", async () => {
