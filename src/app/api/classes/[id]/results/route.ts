@@ -1,6 +1,7 @@
 import { canOpenClasses } from "@/lib/access";
 import { getCurrentUser } from "@/lib/authz";
 import { exportClassResults } from "@/lib/class-export";
+import { isCrossSite } from "@/lib/cross-site";
 import { getTranslator } from "@/lib/i18n-server";
 
 type ResultsRoute = RouteContext<"/api/classes/[id]/results">;
@@ -16,7 +17,9 @@ function failure(error: string, status: number) {
 const encodeFileName = (name: string) => encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
 /** The class's results as an .xlsx file. A person who does not teach the class gets the same 404 as for a class that does not exist. */
-export async function GET(_request: Request, context: ResultsRoute) {
+export async function GET(request: Request, context: ResultsRoute) {
+  // Before anything is read or written: this route records the download and asks Logs, so another site must not start it.
+  if (isCrossSite(request)) return failure("不允許從其他網站下載", 403);
   const user = await getCurrentUser();
   if (!user) return failure("請先登入", 401);
   if (!canOpenClasses(user)) return failure("找不到", 404);

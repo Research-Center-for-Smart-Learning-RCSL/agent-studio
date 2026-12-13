@@ -36,6 +36,42 @@ describe("xlsx", () => {
     expect(readXlsx(xlsx([{ name: "S", rows: [["=1"]] }])).styles).toMatch(/<xf [^>]*quotePrefix="1"/);
   });
 
+  it("points a quoted cell at the format that has the quote prefix, and no other cell at one", () => {
+    const { sheets, xfs } = readXlsx(xlsx([{ name: "S", headingRows: 1, rows: [["=head", "h2"], ["=1+1", "plain", "@x", 7, null]] }]));
+    const [sheet] = sheets;
+    const quoted = (ref: string) => /quotePrefix="1"/.test(xfs[sheet.cells.get(ref)!.style]);
+    expect(quoted("A2")).toBe(true);
+    expect(quoted("C2")).toBe(true);
+    expect(/numFmtId="49"/.test(xfs[sheet.cells.get("A2")!.style])).toBe(true);
+    for (const ref of ["A1", "B1", "B2", "D2"]) expect(quoted(ref), ref).toBe(false);
+    expect(xfs.filter((xf) => /quotePrefix="1"/.test(xf))).toHaveLength(1);
+  });
+
+  it("states the used range and one workbook view, which the sheet view refers to", () => {
+    const { sheets, workbook } = readXlsx(xlsx([{ name: "S", headingRows: 1, rows: [["a", "b", "c"], ["d"], []] }, { name: "Empty", rows: [] }]));
+    expect(sheets[0].xml).toMatch(/<dimension ref="A1:C3"\/><sheetViews>/);
+    expect(sheets[1].xml).toContain('<dimension ref="A1:A1"/>');
+    expect(workbook).toMatch(/<bookViews><workbookView\/><\/bookViews><sheets>/);
+    expect(sheets[0].xml).toContain('workbookViewId="0"');
+  });
+
+  it("caps a cell at Excel's length in UTF-16 units, an emoji counting as two, and never cuts a pair in half", () => {
+    const text = (rows: string[]) => readXlsx(xlsx([{ name: "S", rows: [rows] }])).sheets[0].cells;
+    const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    // Only emoji: 40,000 units. The cut falls inside the 16,384th pair, so that pair goes whole.
+    const emoji = String(text(["\u{1F600}".repeat(20_000)]).get("A1")!.value);
+    expect(emoji.length).toBe(32_766);
+    expect(lone.test(emoji)).toBe(false);
+    // One unit in front shifts the cut so that it falls between two pairs.
+    const shifted = String(text(["a" + "\u{1F600}".repeat(20_000)]).get("A1")!.value);
+    expect(shifted.length).toBe(32_767);
+    expect(lone.test(shifted)).toBe(false);
+    // Plain text is cut at the limit, and text under it is left whole.
+    expect(String(text(["x".repeat(40_000)]).get("A1")!.value)).toHaveLength(32_767);
+    expect(String(text(["x".repeat(32_767)]).get("A1")!.value)).toHaveLength(32_767);
+    expect(String(text(["\u{1F600}".repeat(16_383)]).get("A1")!.value)).toHaveLength(32_766);
+  });
+
   it("escapes markup and drops characters XML cannot hold, which would make the file unreadable", () => {
     const [sheet] = readXlsx(xlsx([{ name: "S", rows: [["<b>&\"'</b>", "a\u0000b\u0008c\u000Bd\uFFFEe", "ok\u{1F600}", "lone\uD800x"]] }])).sheets;
     expect(sheet.cells.get("A1")!.value).toBe("<b>&\"'</b>");

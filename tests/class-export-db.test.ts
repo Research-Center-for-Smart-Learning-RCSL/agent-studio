@@ -146,6 +146,24 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     expect(await audit()).toEqual([]);
   });
 
+  it("returns no file when the audit row cannot be written, since a download that is not recorded does not leave", async () => {
+    const c = await make();
+    await giveClass(c, "a-p1");
+    await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
+    const { db } = await import("../src/db/client");
+    const spy = vi.spyOn(db, "insert").mockImplementation(() => {
+      throw new Error("audit down");
+    });
+    try {
+      await expect(lib.exportClassResults(t1, c, t, NOW)).rejects.toThrow("audit down");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await audit()).toEqual([]);
+    expect((await lib.exportClassResults(t1, c, t, NOW)).status).toBe("ok");
+    expect(await audit()).toHaveLength(1);
+  });
+
   it("says so when nothing was given to the class, and the zeros are then true", async () => {
     const c = await make();
     await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
