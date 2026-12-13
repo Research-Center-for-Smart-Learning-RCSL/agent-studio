@@ -15,6 +15,7 @@ DIR=${BACKUP_DIR:-$HOME/backups/studio-daily}
 RETAIN_DAYS=${RETAIN_DAYS:-14}
 MIN_KEEP=${MIN_KEEP:-3}
 STALE_HOURS=${STALE_HOURS:-26}
+CLOCK_SKEW_SECONDS=${CLOCK_SKEW_SECONDS:-300}
 DB_USER=${DB_USER:-studio}
 DB_NAME=${DB_NAME:-agent_studio}
 
@@ -31,6 +32,7 @@ if [ "${1:-}" = status ]; then
   read -r state stamp rest < "$DIR/STATUS" || true
   at=$(stamp_epoch "${stamp:-}") || { echo "last run: ${state:-unknown}, but its time is missing or not a time"; exit 1; }
   age=$(( $(date +%s) - at ))
+  [ "$age" -ge $(( -CLOCK_SKEW_SECONDS )) ] || { echo "last run: $state, but its time is in the future"; exit 1; }
   echo "last run: $state, $(( age / 3600 )) hours ago ${rest:+($rest)}"
   [ "$state" = ok ] || exit 1
   [ "$age" -le $(( STALE_HOURS * 3600 )) ] || { echo "older than $STALE_HOURS hours"; exit 1; }

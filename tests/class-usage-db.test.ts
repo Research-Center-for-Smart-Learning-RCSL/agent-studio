@@ -131,6 +131,25 @@ describe.skipIf(!url)("what a class did with its agents, from Logs", () => {
     expect(calls).toEqual([]);
   });
 
+  it("only queries and grades the students with assignments when there is no class-wide agent", async () => {
+    const c = await make();
+    const assigned = await student(c, "1", await bindable("s1@example.com", "sub-1"));
+    await student(c, "2", await bindable("s2@example.com", "sub-2"));
+    await giveStudent(assigned, "a-p1");
+    usageAnswer = () => json({ items: [item("sub-1", "a-p1", 4, 1)] });
+
+    const result = await lib.getClassUsage(t1, c);
+
+    expect(usageCalls()).toHaveLength(1);
+    expect(usageCalls()[0].body?.accounts).toEqual(["sub-1"]);
+    expect(result).toMatchObject({
+      status: "ok", noAgents: false, students: [
+        { studentNo: "1", state: "ready", byKind: { text: 4 } },
+        { studentNo: "2", state: "noAgents", byKind: { text: 0 } },
+      ],
+    });
+  });
+
   it("asks Logs once, with the bound accounts and every agent anyone may use, in the class's period and counted kinds", async () => {
     const c = await make();
     await sql("update classes set stats_from = '2026-09-14', stats_to = '2026-12-31', counted_inputs = '[\"text\",\"touch\"]' where id = $1", [c]);

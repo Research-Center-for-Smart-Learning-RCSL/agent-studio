@@ -25,9 +25,10 @@ const MAX_COLUMNS = 16_384;
 // Characters XML 1.0 cannot hold; one of them would make the file unreadable.
 const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
-// A bare carriage return in XML text is read back as a line feed; a character reference is kept as it is.
+// SpreadsheetML decodes _xHHHH_ escapes in strings. Protect literal sequences before encoding carriage returns.
 function xmlText(value: string): string {
-  return value.replace(NOT_XML, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r/g, "&#13;");
+  return value.replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_")
+    .replace(/\r/g, "_x000D_").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 /** At most Excel's cell length, cut so that no surrogate pair is left in half. */
@@ -49,7 +50,7 @@ const FORBIDDEN_SHEET_CHARS = /[[\]:*?/\\]/g;
 export function sheetNames(names: readonly string[]): string[] {
   const used = new Set<string>();
   return names.map((raw, index) => {
-    const base = [...raw.replace(FORBIDDEN_SHEET_CHARS, " ").replace(/^'+|'+$/g, "").trim()].slice(0, 31).join("").trim() || `Sheet${index + 1}`;
+    const base = [...raw.replace(NOT_XML, "").replace(FORBIDDEN_SHEET_CHARS, " ").replace(/^'+|'+$/g, "").trim()].slice(0, 31).join("").trim() || `Sheet${index + 1}`;
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) {
       const suffix = ` ${n}`;
@@ -73,10 +74,10 @@ function sheetXml(sheet: XlsxSheet): string {
   const view = headingRows
     ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${headingRows}" topLeftCell="A${headingRows + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
     : "";
-  const lastColumn = Math.max(1, ...sheet.rows.map((row) => row.length));
-  const dimension = `A1:${columnName(lastColumn - 1)}${Math.max(1, sheet.rows.length)}`;
+  let lastColumn = 1;
   const rows = sheet.rows.map((row, r) => {
     if (row.length > MAX_COLUMNS) throw new Error("too many columns for a worksheet");
+    lastColumn = Math.max(lastColumn, row.length);
     const cells = row.flatMap((cell, c) => {
       if (cell === null) return [];
       const ref = `${columnName(c)}${r + 1}`;
@@ -84,12 +85,13 @@ function sheetXml(sheet: XlsxSheet): string {
         if (!Number.isFinite(cell)) throw new Error(`cell ${ref} is not a finite number`);
         return [`<c r="${ref}"${r < headingRows ? ` s="${STYLE_HEADING}"` : ""}><v>${cell}</v></c>`];
       }
-      const text = capText(cell);
+      const text = capText(cell.replace(NOT_XML, ""));
       const style = r < headingRows ? STYLE_HEADING : FORMULA_START.test(text) ? STYLE_QUOTED : STYLE_PLAIN;
       return [`<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ""}><is><t xml:space="preserve">${xmlText(text)}</t></is></c>`];
     });
     return `<row r="${r + 1}">${cells.join("")}</row>`;
   });
+  const dimension = `A1:${columnName(lastColumn - 1)}${Math.max(1, sheet.rows.length)}`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="${dimension}"/>${view}${cols}<sheetData>${rows.join("")}</sheetData></worksheet>`;
 }
 

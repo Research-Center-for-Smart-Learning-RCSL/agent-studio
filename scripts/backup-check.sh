@@ -34,7 +34,7 @@ now=$(date +%s)
 
 # A dump that is cut short or damaged still looks like a file, so the newest one is opened and read.
 check_dump() {
-  local f=$1 name end tables listed copies
+  local f=$1 name end tables listed
   name=$(basename "$f")
   gzip -t "$f" 2>/dev/null || { problem "$name is not a valid gzip file"; return; }
   end=$(gunzip -c "$f" 2>/dev/null | tail -n 5)
@@ -46,10 +46,16 @@ check_dump() {
   else
     listed=$(grep -c . "$f.counts")
     [ "$tables" -eq "$listed" ] || problem "$name holds $tables tables but its row counts list $listed"
-    # The structure alone passes every test above, so a dump of a database that had rows must also hold them.
+    # Even an empty table has a COPY header. Require a completed COPY block with a data row.
     if awk '($2 + 0) > 0 || ($3 + 0) > 0 { found = 1 } END { exit !found }' "$f.counts"; then
-      copies=$(gunzip -c "$f" 2>/dev/null | grep -c '^COPY ')
-      [ "${copies:-0}" -gt 0 ] || problem "$name lists rows in its row counts but holds no table data"
+      if ! gunzip -c "$f" 2>/dev/null | awk '
+        block && $0 == "\\." { if (rows) found = 1; block = rows = 0; next }
+        block { rows++; next }
+        /^COPY .* FROM stdin;$/ { block = 1 }
+        END { exit !found }
+      '; then
+        problem "$name lists rows in its row counts but holds no table data"
+      fi
     fi
   fi
 }
@@ -116,8 +122,12 @@ check_result "$DIR/DRILL" "restore drill" $(( DRILL_MAX_DAYS * 24 )) no
 # backup.sh marks a run while it works and removes the mark when it ends, however it ends; one that stays was killed.
 if [ -f "$DIR/RUNNING" ]; then
   read -r started < "$DIR/RUNNING" || true
-  if [[ ${started:-} =~ ^[0-9]+$ ]]; then
-    [ $(( now - started )) -le $(( MAX_RUN_HOURS * 3600 )) ] || problem "a backup has been running since $(date -d "@$started" '+%F %T'), more than $MAX_RUN_HOURS hours: it was killed or is stuck"
+  if [[ ${started:-} =~ ^[0-9]+$ ]] && started=$(date -d "@$started" +%s 2>/dev/null); then
+    if [ "$started" -gt $(( now + CLOCK_SKEW_SECONDS )) ]; then
+      problem "the running mark in $DIR/RUNNING is dated in the future"
+    elif [ $(( now - started )) -gt $(( MAX_RUN_HOURS * 3600 )) ]; then
+      problem "a backup has been running since $(date -d "@$started" '+%F %T'), more than $MAX_RUN_HOURS hours: it was killed or is stuck"
+    fi
   else
     problem "the running mark in $DIR/RUNNING is not a time"
   fi

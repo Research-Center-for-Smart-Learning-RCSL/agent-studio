@@ -26,10 +26,13 @@ describe("a request another site started", () => {
     expect(isCrossSite(request({ host: "studio.test", origin: "null" }))).toBe(true);
     expect(isCrossSite(request({ host: "studio.test", referer: "not a url" }))).toBe(true);
     // Behind the reverse proxy the public name arrives in X-Forwarded-Host.
-    expect(isCrossSite(request({ host: "192.168.100.18:8040", "x-forwarded-host": "studio.rcsl.online", origin: "https://studio.rcsl.online" }))).toBe(false);
+    const proxy = { host: "192.168.100.18:8040", "x-forwarded-host": "studio.rcsl.online", "x-forwarded-proto": "https" };
+    expect(isCrossSite(request({ ...proxy, origin: "https://studio.rcsl.online" }))).toBe(false);
     expect(isCrossSite(request({ host: "192.168.100.18:8040", "x-forwarded-host": "studio.rcsl.online, proxy.internal", origin: "https://evil.example" }))).toBe(true);
     // A chain of proxies lists the public name first.
-    expect(isCrossSite(request({ host: "192.168.100.18:8040", "x-forwarded-host": "studio.rcsl.online, proxy.internal", origin: "https://studio.rcsl.online" }))).toBe(false);
+    expect(isCrossSite(request({ ...proxy, "x-forwarded-host": "studio.rcsl.online, proxy.internal", origin: "https://studio.rcsl.online" }))).toBe(false);
+    expect(isCrossSite(request({ ...proxy, origin: "http://studio.rcsl.online" }))).toBe(true);
+    expect(isCrossSite(request({ ...proxy, referer: "http://studio.rcsl.online/classes/c1" }))).toBe(true);
   });
 
   it("lets a request through that carries none of the three, since a script or a browser typing the address sends none", () => {

@@ -7,6 +7,7 @@ import { getTranslator } from "@/lib/i18n-server";
 type ResultsRoute = RouteContext<"/api/classes/[id]/results">;
 
 const noStore = { "Cache-Control": "no-store" };
+const allowedMethods = { ...noStore, Allow: "GET, OPTIONS" };
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function failure(error: string, status: number) {
@@ -15,6 +16,15 @@ function failure(error: string, status: number) {
 
 // RFC 5987: the characters a filename* may leave unescaped; encodeURIComponent also leaves ' ( ) * alone.
 const encodeFileName = (name: string) => encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+// Next.js otherwise runs GET for HEAD, causing an audit entry without a download.
+export function HEAD() {
+  return new Response(null, { status: 405, headers: allowedMethods });
+}
+
+export function OPTIONS() {
+  return new Response(null, { status: 204, headers: allowedMethods });
+}
 
 /** The class's results as an .xlsx file. A person who does not teach the class gets the same 404 as for a class that does not exist. */
 export async function GET(request: Request, context: ResultsRoute) {

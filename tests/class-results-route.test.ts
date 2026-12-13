@@ -7,7 +7,7 @@ const exportClassResults = vi.fn();
 vi.mock("../src/lib/class-export", () => ({ exportClassResults: (...args: unknown[]) => exportClassResults(...args) }));
 vi.mock("../src/lib/i18n-server", () => ({ getTranslator: async () => (key: string) => key }));
 
-import { GET } from "../src/app/api/classes/[id]/results/route";
+import { GET, HEAD, OPTIONS } from "../src/app/api/classes/[id]/results/route";
 
 const member = { email: "t@example.com", isAdmin: false, isMember: true };
 const call = (id = "c1") => GET(new Request(`http://studio.test/api/classes/${id}/results`), { params: Promise.resolve({ id }) } as never);
@@ -15,6 +15,18 @@ const call = (id = "c1") => GET(new Request(`http://studio.test/api/classes/${id
 beforeEach(() => {
   getCurrentUser.mockReset().mockResolvedValue(member);
   exportClassResults.mockReset().mockResolvedValue({ status: "ok", bytes: new Uint8Array([80, 75, 3, 4]), fileName: "x.xlsx" });
+});
+
+it("allows only download requests to generate a report", () => {
+  const head = HEAD();
+  const options = OPTIONS();
+  expect(head.status).toBe(405);
+  expect(head.body).toBeNull();
+  expect(head.headers.get("allow")).toBe("GET, OPTIONS");
+  expect(options.status).toBe(204);
+  expect(options.headers.get("allow")).toBe("GET, OPTIONS");
+  expect(getCurrentUser).not.toHaveBeenCalled();
+  expect(exportClassResults).not.toHaveBeenCalled();
 });
 
 describe("GET /api/classes/[id]/results", () => {

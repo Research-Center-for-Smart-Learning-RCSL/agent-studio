@@ -10,9 +10,8 @@ export function lightOf(effective: number, red: number, yellow: number): Light {
 }
 
 /**
- * Where a roster row stands. Only a student with a Google account whose id is known can be looked up in Logs, which
- * knows people by that id and by nothing else, and only when some agent was given to the class or the student, since
- * with none there is nothing to count; the others have no figures and no light.
+ * Logs can look up a row with a known Google account and an assigned agent. A row with no agent has zero
+ * interactions and no light. Unbound rows and rows with an unknown account have no figures or light.
  */
 export type StudentState = "unbound" | "noAccount" | "noAgents" | "ready";
 

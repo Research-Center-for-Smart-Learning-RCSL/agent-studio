@@ -41,8 +41,8 @@ async function askLogs(headers: Headers, body: unknown): Promise<Answer> {
 
 /**
  * What each student of a class did with the agents the class, or the student, was given, over the class's reporting
- * period. Null when the person does not teach the class. Logs is asked once, with the students' accounts, and may be
- * slow or away: the page opens either way, and says so.
+ * period. Null when the person does not teach the class. Logs is asked about students who have an account and at
+ * least one assigned agent. The page opens and reports the problem when Logs is unavailable.
  */
 export async function getClassUsage(viewer: ClassViewer, classId: string): Promise<ClassUsage | null> {
   const found = await getClass(viewer, classId);
@@ -64,11 +64,11 @@ export async function getClassUsage(viewer: ClassViewer, classId: string): Promi
   for (const row of ofStudents) ownAgentIds.set(row.rosterId, (ownAgentIds.get(row.rosterId) ?? new Set<string>()).add(row.agentId));
 
   const agentIds = [...new Set([...classAgentIds, ...ofStudents.map((row) => row.agentId)])];
-  const accounts = [...new Set(students.flatMap((s) => (s.boundEmail !== null && s.boundSub !== null ? [s.boundSub] : [])))];
-  // With nothing to ask there is nothing to wait for. With no agent given, no student can be told anything: a light
-  // computed from nothing would say they did nothing.
-  if (agentIds.length === 0) return { status: "ok", students: addUp(students, classAgentIds, ownAgentIds, []).map((s) => (s.state === "ready" ? { ...s, state: "noAgents" as const } : s)), noAgents: true };
-  if (accounts.length === 0) return { status: "ok", students: addUp(students, classAgentIds, ownAgentIds, []), noAgents: false };
+  const accounts = [...new Set(students.flatMap((s) => {
+    const hasAgent = classAgentIds.size > 0 || ownAgentIds.has(s.rosterId);
+    return hasAgent && s.boundEmail !== null && s.boundSub !== null ? [s.boundSub] : [];
+  }))];
+  if (accounts.length === 0) return { status: "ok", students: addUp(students, classAgentIds, ownAgentIds, []), noAgents: agentIds.length === 0 };
 
   const period = periodBounds(found.statsFrom, found.statsTo);
   if (!period) return { status: "unavailable" };
@@ -84,7 +84,7 @@ export async function getClassUsage(viewer: ClassViewer, classId: string): Promi
     const items: UsageItem[] = [];
     for (const answer of answers) {
       if (answer.status !== "ok") return { status: answer.status };
-      items.push(...answer.items);
+      for (const item of answer.items) items.push(item);
     }
     return { status: "ok", students: addUp(students, classAgentIds, ownAgentIds, items), noAgents: false };
   } catch (error) {

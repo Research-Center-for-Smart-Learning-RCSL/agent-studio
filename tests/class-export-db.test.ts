@@ -171,6 +171,9 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     expect(JSON.stringify(grid(sheets[1]))).toContain("還沒有指派 agent");
     expect(grid(sheets[0])[1].slice(3, 4)).toEqual([0]);
     expect(usageCalls).toBe(0);
+    expect(await audit()).toMatchObject([
+      { detail: { rows: 1, ready: 0, unbound: 0, noAccount: 0, noAgents: 1 } },
+    ]);
   });
 
   it("is open to an administrator of any class, and to the class's teacher, and records who and how many, never a name", async () => {

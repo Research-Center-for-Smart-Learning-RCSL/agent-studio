@@ -3,30 +3,57 @@
 # Hook commands (where to send an alert, where to copy a dump) can hold an address or a password, so they live in the
 # backup directory and not in the repository. The file is code that runs as this user, so it is read only when it is
 # ours and nobody else can write it.
-# A file that cannot be used must never stop the backup or its check, so a child shell runs it first (syntax, an exit,
-# a hang) and it is sourced here only when that child came to the end. Why it was not used is left in HOOKS_PROBLEM,
-# which backup-check.sh reports: a channel that silently does not exist is worse than one that is known to be down.
+# The file runs once, in a child with a deadline. Only hook settings and changed exports come back. The exports are
+# applied when running hooks, so shell options, traps and working directory changes stay out of the backup itself.
 HOOKS_PROBLEM=
+hook_exports=()
 load_hooks() {
-  local f=${BACKUP_HOOKS:-$DIR/hooks.env} flags=$- reached_end
+  local f=${BACKUP_HOOKS:-$DIR/hooks.env} i
+  local -a settings
   HOOKS_PROBLEM=
+  hook_exports=()
   [ -f "$f" ] || return 0
   if [ "$(stat -c %u "$f")" != "$(id -u)" ] || [ $(( 0$(stat -c %a "$f") & 022 )) -ne 0 ]; then
     HOOKS_PROBLEM="$f is ignored: it must belong to $(id -un) and not be writable by others (chmod 600)"
   elif ! bash -n "$f" 2>/dev/null; then
     HOOKS_PROBLEM="$f has a syntax error and was not used"
   else
-    reached_end=$(timeout -k 2 "${HOOKS_LOAD_TIMEOUT:-10}" bash -c 'set +eu; . "$1" >/dev/null 2>&1 </dev/null; echo end' _ "$f" 2>/dev/null) || true
-    [ "$reached_end" = end ] || HOOKS_PROBLEM="$f did not run to its end (an exit, a hang or a crash) and was not used"
+    mapfile -d '' -t settings < <(
+      timeout -k 2 "${HOOKS_LOAD_TIMEOUT:-10}" bash -c '
+        DIR=$2
+        declare -A original_exports=()
+        while IFS= read -r name; do
+          original_exports[$name]=${!name}
+        done < <(compgen -e)
+        . "$1" >/dev/null 2>&1 </dev/null
+        set +eu
+        printf "%s\0" "$NOTIFY_COMMAND" "$OFFSITE_COMMAND" "$HEARTBEAT_COMMAND" \
+          "$NOTIFY_TIMEOUT" "$OFFSITE_TIMEOUT" "$HOOK_KILL_AFTER"
+        while IFS= read -r name; do
+          case $name in
+            BACKUP_DIR|BACKUP_FILE|BACKUP_COUNTS_FILE|BACKUP_ENV_FILE|BACKUP_EVENT|BACKUP_MESSAGE|BACKUP_HOST) continue ;;
+          esac
+          if [[ ! -v original_exports[$name] || ${original_exports[$name]} != "${!name}" ]]; then
+            printf "%s=%s\0" "$name" "${!name}"
+          fi
+        done < <(compgen -e)
+      ' _ "$f" "$DIR" 2>/dev/null && printf 'end\0'
+    )
+    if [ "${#settings[@]}" -lt 7 ] || [ "${settings[-1]}" != end ]; then
+      HOOKS_PROBLEM="$f did not run to its end (an exit, a hang or a crash) and was not used"
+    else
+      NOTIFY_COMMAND=${settings[0]}
+      OFFSITE_COMMAND=${settings[1]}
+      HEARTBEAT_COMMAND=${settings[2]}
+      NOTIFY_TIMEOUT=${settings[3]}
+      OFFSITE_TIMEOUT=${settings[4]}
+      HOOK_KILL_AFTER=${settings[5]}
+      for ((i = 6; i < ${#settings[@]} - 1; i++)); do hook_exports+=("${settings[i]}"); done
+    fi
   fi
   if [ -n "$HOOKS_PROBLEM" ]; then
-    log "$HOOKS_PROBLEM"
-    return 0
+    log "$HOOKS_PROBLEM" || true
   fi
-  set +eu
-  . "$f" >/dev/null 2>&1 </dev/null
-  case $flags in *e*) set -e ;; *) set +e ;; esac
-  case $flags in *u*) set -u ;; *) set +u ;; esac
   return 0
 }
 
@@ -42,9 +69,14 @@ stamp_epoch() {
 # later backup out. A log that cannot be opened must not stop the hook, so it is tried first. A command that ignores
 # the request to stop is killed HOOK_KILL_AFTER seconds after its time is up.
 run_hook() {
-  local label=$1 secs=$2 cmd=$3 rc=0 out=/dev/null
+  local label=$1 secs=$2 cmd=$3 rc=0 out=/dev/null assignment timeout_path
   { : >> "$DIR/hooks.log"; } 2>/dev/null && out=$DIR/hooks.log
-  { echo "--- $(date '+%F %T') $label"; timeout -k "${HOOK_KILL_AFTER:-5}" "$secs" sh -c "$cmd" 9>&-; } >> "$out" 2>&1 || rc=$?
+  timeout_path=$(command -v timeout) || return 127
+  (
+    echo "--- $(date '+%F %T') $label"
+    for assignment in "${hook_exports[@]}"; do export "$assignment"; done
+    exec "$timeout_path" -k "${HOOK_KILL_AFTER:-5}" "$secs" sh -c "$cmd"
+  ) 9>&- >> "$out" 2>&1 || rc=$?
   if [ "$out" != /dev/null ]; then
     { tail -n 500 "$out" > "$out.tmp" && mv "$out.tmp" "$out"; } 2>/dev/null || true
   fi

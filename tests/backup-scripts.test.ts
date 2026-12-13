@@ -12,13 +12,17 @@ const SLOW = 60_000;
 
 const posix = (p: string) => p.replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`);
 const repo = resolve(__dirname, "..");
-const probe = spawnSync("bash", ["-c", "test -f scripts/backup.sh && date -d '2026-01-01T00:00:00+08:00' +%s && stat -c %Y . && timeout 1 true && gzip -V"], { cwd: repo });
+const probe = spawnSync("bash", ["-c", 'test -f "$BACKUP_TEST_SCRIPT" && date -d "2026-01-01T00:00:00+08:00" +%s && stat -c %Y . && timeout 1 true && gzip -V'], {
+  cwd: repo,
+  // The Windows WSL alias can read the working directory, but does not accept the Git Bash paths and environment.
+  env: { ...process.env, BACKUP_TEST_SCRIPT: posix(join(repo, "scripts", "backup.sh")) },
+});
 const usable = probe.status === 0;
 
 const HOUR = 3600 * 1000;
 const marker = "--\n-- PostgreSQL database dump complete\n--\n";
 const tableSql = (n: number) => Array.from({ length: n }, (_, i) => `CREATE TABLE public.t${i} (id integer);\n`).join("");
-const dumpText = (tables = 3, withMarker = true) => `-- dump\n${tableSql(tables)}COPY public.t0 (id) FROM stdin;\n1\n${withMarker ? marker : ""}`;
+const dumpText = (tables = 3, withMarker = true) => `-- dump\n${tableSql(tables)}COPY public.t0 (id) FROM stdin;\n1\n\\.\n${withMarker ? marker : ""}`;
 const two = (n: number) => String(n).padStart(2, "0");
 // The stamp backup.sh puts in a dump's name: local time, as `date +%Y%m%d-%H%M%S` writes it.
 const nameStamp = (d: Date) => `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
@@ -33,7 +37,7 @@ case "$*" in
     printf 'public.users 3\\npublic.agents 12\\ndrizzle.__migrations 5\\n' ;;
   *pg_dump*)
     case "\${FAKE_DUMP:-ok}" in
-      ok) printf -- '-- dump\\nCREATE TABLE public.users (id integer);\\nCREATE TABLE public.agents (id integer);\\nCREATE TABLE drizzle.__migrations (id integer);\\nCOPY public.users (id) FROM stdin;\\n1\\n--\\n-- PostgreSQL database dump complete\\n--\\n' ;;
+      ok) printf -- '-- dump\\nCREATE TABLE public.users (id integer);\\nCREATE TABLE public.agents (id integer);\\nCREATE TABLE drizzle.__migrations (id integer);\\nCOPY public.users (id) FROM stdin;\\n1\\n\\\\.\\n--\\n-- PostgreSQL database dump complete\\n--\\n' ;;
       cut) printf -- '-- dump\\nCREATE TABLE public.users (id integer);\\nCREATE TABLE public.agents (id integer);\\nCREATE TABLE drizzle.__migrations (id integer);\\nCOPY public.users (id) FROM stdin;\\n1\\n' ;;
       fewer) printf -- '-- dump\\nCREATE TABLE public.users (id integer);\\nCREATE TABLE public.agents (id integer);\\n--\\n-- PostgreSQL database dump complete\\n--\\n' ;;
       fail) printf -- '-- dump\\n'; exit 1 ;;
@@ -61,7 +65,9 @@ describe.skipIf(!usable)("the backup scripts", { timeout: SLOW }, () => {
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
   const run = (script: string, env: Record<string, string> = {}, args: string[] = []) => {
-    const r = spawnSync("bash", [`scripts/${script}`, ...args], {
+    const isolated = 'test -x "$BACKUP_PATH_PREFIX/docker" && test -d "$STUDIO_DIR" && test -n "$BACKUP_DIR"'
+      + ' || { echo "Backup test fixture is unavailable" >&2; exit 125; }; exec bash "$@"';
+    const r = spawnSync("bash", ["-c", isolated, "_", `scripts/${script}`, ...args], {
       cwd: repo,
       encoding: "utf8",
       // Next's types make NODE_ENV a required key of ProcessEnv, so the type check of the production build fails without it.
@@ -162,6 +168,22 @@ describe.skipIf(!usable)("the backup scripts", { timeout: SLOW }, () => {
       expect(notices()).toHaveLength(1);
     });
 
+    it("evaluates hooks.env once and passes its exported variables to the hook", () => {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      writeFileSync(join(dir, "hooks.env"), [
+        'echo evaluated >> "$DIR/evaluations"',
+        'cd "$DIR"',
+        'export COPY_LABEL="copy with spaces"',
+        'OFFSITE_COMMAND=\'printf "%s\\n" "$COPY_LABEL" > "$BACKUP_DIR/label"\'',
+        "",
+      ].join("\n"), { mode: 0o600 });
+      const r = backup();
+      expect(r.status, r.out).toBe(0);
+      expect(read("evaluations")).toBe("evaluated\n");
+      expect(read("label")).toBe("copy with spaces\n");
+      expect(read("env.latest")).toBe("SECRETS_KEY=test\n");
+    });
+
     it.skipIf(process.platform === "win32")("ignores a hooks.env that others can write, since it is code run as this user", () => {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       writeFileSync(join(dir, "hooks.env"), `NOTIFY_COMMAND='${NOTIFY}'\n`);
@@ -205,6 +227,10 @@ describe.skipIf(!usable)("the backup scripts", { timeout: SLOW }, () => {
       const old = run("backup.sh", {}, ["status"]);
       expect(old.status).toBe(1);
       expect(old.out).toMatch(/older than 26 hours/);
+      status(`ok ${new Date(Date.now() + HOUR).toISOString()} x\n`);
+      const future = run("backup.sh", {}, ["status"]);
+      expect(future.status).toBe(1);
+      expect(future.out).toMatch(/time is in the future/);
       for (const bad of ["ok\n", "ok yesterday x\n", "ok 2026-13-45T99:00:00Z x\n", ""]) {
         status(bad);
         expect(run("backup.sh", {}, ["status"]).status, JSON.stringify(bad)).toBe(1);
@@ -477,6 +503,14 @@ describe.skipIf(!usable)("the backup scripts", { timeout: SLOW }, () => {
         expect(r.out).toMatch(/lists rows in its row counts but holds no table data/);
       });
 
+      it("fails when the dump has a COPY header followed immediately by its terminator", () => {
+        const file = healthy();
+        writeFileSync(file, gzipSync(dumpText().replace(";\n1\n", ";\n")));
+        const r = check();
+        expect(r.status).toBe(1);
+        expect(r.out).toMatch(/holds no table data/);
+      });
+
       it("passes when the database really had no rows", () => {
         const file = healthy();
         writeFileSync(file, gzipSync(`-- dump\n${tableSql(3)}${marker}`));
@@ -554,6 +588,8 @@ describe.skipIf(!usable)("the backup scripts", { timeout: SLOW }, () => {
         expect(r.out).toMatch(/has been running since/);
         writeFileSync(join(dir, "RUNNING"), "garbage\n");
         expect(check().out).toMatch(/running mark in .* is not a time/);
+        writeFileSync(join(dir, "RUNNING"), `${Math.floor(Date.now() / 1000) + 3600}\n`);
+        expect(check().out).toMatch(/running mark in .* is dated in the future/);
       });
     });
 

@@ -65,13 +65,23 @@ export function addUp(
   ownAgentIds: ReadonlyMap<string, ReadonlySet<string>>,
   items: readonly UsageItem[],
 ): StudentCounts[] {
+  const byAccount = new Map<string, UsageItem[]>();
+  for (const item of items) {
+    const accountItems = byAccount.get(item.account);
+    if (accountItems) accountItems.push(item);
+    else byAccount.set(item.account, [item]);
+  }
+
   return students.map((student) => {
-    const state = student.boundEmail === null ? "unbound" : student.boundSub === null ? "noAccount" : "ready";
-    const counts: StudentCounts = { rosterId: student.rosterId, studentNo: student.studentNo, name: student.name, state, byKind: emptyKinds(), conversations: 0, lastUsed: null };
-    if (state !== "ready") return counts;
     const own = ownAgentIds.get(student.rosterId);
-    for (const item of items) {
-      if (item.account !== student.boundSub || !(classAgentIds.has(item.agent) || own?.has(item.agent))) continue;
+    const state = student.boundEmail === null ? "unbound"
+      : student.boundSub === null ? "noAccount"
+      : classAgentIds.size === 0 && !own?.size ? "noAgents"
+      : "ready";
+    const counts: StudentCounts = { rosterId: student.rosterId, studentNo: student.studentNo, name: student.name, state, byKind: emptyKinds(), conversations: 0, lastUsed: null };
+    if (state !== "ready" || student.boundSub === null) return counts;
+    for (const item of byAccount.get(student.boundSub) ?? []) {
+      if (!(classAgentIds.has(item.agent) || own?.has(item.agent))) continue;
       for (const kind of CLASS_INPUT_KINDS) counts.byKind[kind] += item.turns[kind] ?? 0;
       counts.conversations += item.conversations;
       const day = item.lastUsed?.slice(0, 10) ?? null;

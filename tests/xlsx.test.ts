@@ -55,6 +55,13 @@ describe("xlsx", () => {
     expect(sheets[0].xml).toContain('workbookViewId="0"');
   });
 
+  it("writes the used range for a sheet taller than the JavaScript argument limit", () => {
+    const rows = Array.from({ length: 150_001 }, (_, index) => [index === 150_000 ? "last" : null]);
+    const [sheet] = readXlsx(xlsx([{ name: "Large", rows }])).sheets;
+    expect(sheet.xml).toContain('<dimension ref="A1:A150001"/>');
+    expect(sheet.cells.get("A150001")?.value).toBe("last");
+  });
+
   it("caps a cell at Excel's length in UTF-16 units, an emoji counting as two, and never cuts a pair in half", () => {
     const text = (rows: string[]) => readXlsx(xlsx([{ name: "S", rows: [rows] }])).sheets[0].cells;
     const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
@@ -86,10 +93,12 @@ describe("xlsx", () => {
     expect(sheet.xml).toContain('xml:space="preserve"');
   });
 
-  it("writes a carriage return as a character reference, because a bare one is read back as a line feed", () => {
-    const [sheet] = readXlsx(xlsx([{ name: "S", rows: [["a\rb"]] }])).sheets;
+  it("escapes carriage returns and preserves literal SpreadsheetML escape sequences", () => {
+    const [sheet] = readXlsx(xlsx([{ name: "S", rows: [["a\rb", "_x0041_", "_x005F_"]] }])).sheets;
     expect(sheet.xml).not.toContain("\r");
-    expect(sheet.xml).toContain("a&#13;b");
+    expect(sheet.xml).toContain("a_x000D_b");
+    expect(sheet.xml).toContain("_x005F_x0041_");
+    expect(grid(sheet)).toEqual([["a\rb", "_x0041_", "_x005F_"]]);
   });
 
   it("addresses columns past Z", () => {
