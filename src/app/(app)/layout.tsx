@@ -14,6 +14,7 @@ import { AnnouncementBanner } from "./announcement-banner";
 import { AnnouncementLink } from "./announcement-link";
 import { AnnouncementStatusProvider } from "./announcement-status";
 import { AppSidebar, type SidebarKey } from "./app-sidebar";
+import { AppAccessMenu } from "./app-access-menu";
 import { AppSound } from "./app-sound";
 import { ScopeFilter } from "./scope-filter";
 
@@ -45,6 +46,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               {scopeProjects.length > 0 && <ScopeFilter projects={scopeProjects} userEmail={user.email} />}
               <div className="studio-account">
                 <AnnouncementLink />
+                <AppAccessMenu email={user.email} />
                 <LanguageSelect />
                 <span className="studio-email" title={user.email}>{user.email}</span>
                 <form

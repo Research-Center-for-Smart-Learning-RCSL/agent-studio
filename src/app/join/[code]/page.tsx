@@ -4,6 +4,8 @@ import { lookupInvite } from "@/lib/class-join";
 import { env } from "@/lib/env";
 import { LanguageSelect } from "@/lib/i18n-client";
 import { getTranslator } from "@/lib/i18n-server";
+import { appAccessChoice } from "@/lib/app-access";
+import { AppAccessControl } from "../../app-access-control";
 import { bindAccount, signInToJoin, switchAccount } from "./actions";
 
 // The address holds the student's personal code, so it must not travel in a Referer header or be indexed.
@@ -14,6 +16,8 @@ export default async function JoinPage(props: PageProps<"/join/[code]">) {
   const t = await getTranslator();
   const email = (await auth())?.user?.email?.toLowerCase();
   const invite = email ? await lookupInvite(email, code) : null;
+  // Only someone with Studio access who is bound has a choice; a student alone is always limited to the class.
+  const appAccess = email && invite?.state === "bound" ? await appAccessChoice(email) : null;
 
   const switchButton = (label: string) => (
     <form action={switchAccount.bind(null, code)}>
@@ -54,6 +58,7 @@ export default async function JoinPage(props: PageProps<"/join/[code]">) {
         {email && invite?.state === "bound" && (
           <>
             <p role="status">{t("已完成，{0} 已綁定為「{1}」的 {2}。", [email, invite.className, invite.studentName])}</p>
+            {appAccess && <AppAccessControl mode={appAccess.mode} />}
             <a className="studio-button login-primary" href={env.chatAppUrl}>{t("前往聊天網站")}</a>
           </>
         )}

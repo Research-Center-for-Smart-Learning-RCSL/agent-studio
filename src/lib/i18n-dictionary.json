@@ -1179,7 +1179,15 @@
     "匯出時間": "Exported at",
     "未綁定或帳號未知的學生沒有數字，空白不是 0。": "Students who are not bound, or whose account is unknown, have no figures. A blank is not 0.",
     "目前讀不到 Logs，無法匯出": "Logs cannot be read right now, so nothing can be exported",
-    "計入的輸入": "Inputs counted"
+    "計入的輸入": "Inputs counted",
+    "你在聊天網站上的身分": "Your standing on the chat site",
+    "只影響聊天網站，你在 Studio 的權限不變。": "This only affects the chat site. Your access in Studio does not change.",
+    "在聊天網站只能使用班級指派給你的 agent，和一般學生相同。": "On the chat site you can use only the agents given to you through the class, like any student.",
+    "在聊天網站可以使用你原本有權使用的所有 agent。": "On the chat site you can use every agent you are already allowed to use.",
+    "完整原權限": "Full access as before",
+    "已儲存。聊天網站最多需要 1 分鐘才會跟上。": "Saved. The chat site can take up to a minute to follow.",
+    "班級內權限": "Class access only",
+    "聊天網站身分": "Chat site standing"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2361,6 +2369,14 @@
     "匯出時間": "Czas eksportu",
     "未綁定或帳號未知的學生沒有數字，空白不是 0。": "Uczniowie niepowiązani lub o nieznanym koncie nie mają liczb. Puste pole nie oznacza 0.",
     "目前讀不到 Logs，無法匯出": "Nie można teraz odczytać Logs, więc nie można nic wyeksportować",
-    "計入的輸入": "Liczone dane wejściowe"
+    "計入的輸入": "Liczone dane wejściowe",
+    "你在聊天網站上的身分": "Twoja rola w serwisie czatu",
+    "只影響聊天網站，你在 Studio 的權限不變。": "Dotyczy to tylko serwisu czatu. Twój dostęp w Studio się nie zmienia.",
+    "在聊天網站只能使用班級指派給你的 agent，和一般學生相同。": "W serwisie czatu możesz używać tylko agentów przydzielonych Ci przez klasę, tak jak każdy uczeń.",
+    "在聊天網站可以使用你原本有權使用的所有 agent。": "W serwisie czatu możesz używać wszystkich agentów, do których masz już dostęp.",
+    "完整原權限": "Pełny dostęp jak dotychczas",
+    "已儲存。聊天網站最多需要 1 分鐘才會跟上。": "Zapisano. Serwis czatu może potrzebować do minuty, aby to uwzględnić.",
+    "班級內權限": "Tylko dostęp klasowy",
+    "聊天網站身分": "Rola w serwisie czatu"
   }
 }

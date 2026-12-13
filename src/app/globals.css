@@ -144,6 +144,84 @@ a {
   color: var(--studio-accent);
 }
 
+.studio-app-access {
+  position: relative;
+}
+
+.studio-app-access summary {
+  list-style: none;
+}
+
+.studio-app-access summary::-webkit-details-marker {
+  display: none;
+}
+
+.studio-app-access-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 20;
+  width: min(360px, 90vw);
+  margin-top: 6px;
+  padding: 14px;
+  border: 1px solid var(--studio-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--studio-shadow);
+  text-align: start;
+}
+
+.app-access {
+  margin: 0 0 16px;
+  text-align: start;
+}
+
+.app-access-title {
+  margin: 0 0 8px !important;
+  color: var(--studio-ink) !important;
+  font-weight: 600;
+}
+
+.app-access-options {
+  display: grid;
+  gap: 8px;
+}
+
+.app-access-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--studio-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.app-access-option:has(input:checked) {
+  border-color: var(--studio-accent);
+  background: #eef3f7;
+}
+
+.app-access-option strong,
+.app-access-hint {
+  display: block;
+}
+
+.app-access-hint {
+  color: var(--studio-muted);
+  font-size: 13px;
+}
+
+.app-access .app-access-note,
+.app-access .app-access-ok,
+.app-access .app-access-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.app-access-error {
+  color: #a33b3b !important;
+}
+
 .studio-email {
   overflow: hidden;
   color: var(--studio-muted);
