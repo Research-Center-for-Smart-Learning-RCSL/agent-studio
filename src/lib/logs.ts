@@ -17,11 +17,14 @@ export function logsConfigured(): boolean {
 
 export class LogsScopeTooLarge extends Error {}
 
+/** The spellings Logs holds could not be read, so a scope built without them might leave a project's turns out. */
+export class LogsAliasesUnavailable extends Error {}
+
 const aliasTimeoutMs = 3000;
 const aliasHitMs = 300_000;
 // A failure is remembered briefly so that a stalled Logs does not delay every request.
 const aliasMissMs = 30_000;
-type AliasSources = { until: number; logsAgents: LogsAgentRef[]; agentProject: Map<string, string> };
+type AliasSources = { until: number; logsAgents: LogsAgentRef[]; agentProject: Map<string, string>; /** The read behind these lists failed; they are the last good ones, or none. */ failed: boolean };
 let aliasSources: AliasSources | null = null;
 // Requests that arrive while the lists are being read wait for that one read instead of starting their own.
 let aliasLoading: Promise<AliasSources> | null = null;
@@ -44,26 +47,28 @@ async function loadAliasSources(token: string, email: string): Promise<AliasSour
     const logsAgents = parseLogsAgents(await response.json());
     if (!logsAgents) throw new Error("unexpected_body");
     const owned = await db.select({ id: agents.id, projectId: agents.projectId }).from(agents);
-    return { until: Date.now() + aliasHitMs, logsAgents, agentProject: new Map(owned.map((row) => [row.id, row.projectId])) };
+    return { until: Date.now() + aliasHitMs, logsAgents, agentProject: new Map(owned.map((row) => [row.id, row.projectId])), failed: false };
   } catch (error) {
     logEvent("logs_scope_failed", { reason: error instanceof Error ? error.message : typeof error });
     // The last good lists stay in use: they can only name spellings that still pass the checks against fresh project rows.
-    return { until: Date.now() + aliasMissMs, logsAgents: aliasSources?.logsAgents ?? [], agentProject: aliasSources?.agentProject ?? new Map() };
+    return { until: Date.now() + aliasMissMs, logsAgents: aliasSources?.logsAgents ?? [], agentProject: aliasSources?.agentProject ?? new Map(), failed: true };
   }
 }
 
 /**
  * The other spellings Logs holds for the given projects. Logs names projects as it captured them while Studio keeps
  * the RCSL registry's names, and the two can differ in case or punctuation; see `projectAliases`. Empty when Logs
- * cannot be asked, which leaves the scope as it was before aliases existed.
+ * cannot be asked, which leaves the scope as it was before aliases existed; a caller for whom that would show an empty
+ * answer as no use passes `strict` and gets `LogsAliasesUnavailable` instead, also while a failure is still remembered.
  */
-async function scopeAliases(projectRows: ScopeProject[], token: string, email: string): Promise<ScopeAliases> {
+async function scopeAliases(projectRows: ScopeProject[], token: string, email: string, strict = false): Promise<ScopeAliases> {
   if (!aliasSources || aliasSources.until <= Date.now()) {
     const loading = (aliasLoading ??= loadAliasSources(token, email).finally(() => {
       aliasLoading = null;
     }));
     aliasSources = await loading;
   }
+  if (strict && aliasSources.failed) throw new LogsAliasesUnavailable();
   return projectAliases({ projects: projectRows, agentProject: aliasSources.agentProject, logsAgents: aliasSources.logsAgents });
 }
 
@@ -108,7 +113,10 @@ export async function logsHeaders(user: CurrentUser, filter: ScopeFilterInput, p
 /**
  * The headers for reading what a class did with its agents: the scope is exactly the projects of those agents, for
  * everyone, an administrator included, and whatever role the teacher holds in them now, since a class's results do not
- * depend on it (the role is checked when an agent is given, not after).
+ * depend on it (the role is checked when an agent is given, not after). Unlike the other views, it does not go on without
+ * the spellings Logs holds: an agent filed under another spelling would count as outside the scope and the class would
+ * show no use, so it throws `LogsAliasesUnavailable` when they cannot be read, even if older lists are at hand, which
+ * may lack an agent added since.
  */
 export async function logsHeadersForProjects(email: string, projectIds: ReadonlySet<string>): Promise<Headers> {
   const token = env.logsServiceToken;
@@ -120,7 +128,7 @@ export async function logsHeadersForProjects(email: string, projectIds: Readonly
     readable: projectIds,
     filter: {},
     path: "v1/accounts/usage",
-    aliases: projectIds.size === 0 ? undefined : await scopeAliases(rows, token, email),
+    aliases: projectIds.size === 0 ? undefined : await scopeAliases(rows, token, email, true),
   });
   return scopeHeaders(token, email, caller);
 }

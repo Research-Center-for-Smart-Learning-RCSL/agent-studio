@@ -14,7 +14,7 @@ export type ClassExport =
   /** Not a teacher of the class: the same answer as for a class that does not exist. */
   | { status: "notFound" }
   /** Logs could not say what the students did; a file of zeros would say they did nothing. */
-  | { status: "unavailable"; reason: "unconfigured" | "unavailable" | "tooLarge" };
+  | { status: "unavailable"; reason: "unconfigured" | "unavailable" | "tooLarge" | "rejected" };
 
 /**
  * The results tab as a workbook, from the same figures the tab shows. The download is written to the audit log with the

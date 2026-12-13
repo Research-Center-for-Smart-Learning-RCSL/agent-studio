@@ -28,7 +28,7 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
   const lightLabel: Record<Light, string> = { red: t("紅燈"), yellow: t("黃燈"), green: t("綠燈") };
   const kindLabel: Record<ClassInputKind, string> = { text: t("打字或說話"), next_button: t("Next 按鈕"), touch: t("摸機器人"), attachment: t("附件") };
   const counted = new Set<ClassInputKind>(input.countedInputs);
-  const stateLabel = { ready: t("已綁定"), unbound: t("未綁定"), noAccount: t("帳號未知") };
+  const stateLabel = { ready: t("已綁定"), unbound: t("未綁定"), noAccount: t("帳號未知"), noAgents: t("未指派 agent") };
 
   const heading: XlsxCell[] = [
     t("學號"),
@@ -42,7 +42,7 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
     t("燈號"),
   ];
   const body = input.rows.map((row): XlsxCell[] => {
-    const known = row.state === "ready";
+    const known = row.state === "ready" || row.state === "noAgents";
     return [
       row.studentNo,
       row.name,
