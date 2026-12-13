@@ -1,10 +1,11 @@
 "use client";
 
-import { Alert, Button, Table, Tag } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, ExclamationCircleOutlined, MinusCircleOutlined } from "@ant-design/icons";
+import { Alert, Table, Tag } from "antd";
+import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, MinusCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
 import { lightCounts, type Light, type ReportRow } from "@/lib/class-report";
+import { ResultsDownloadButton } from "./results-download-button";
 import styles from "../classes.module.css";
 
 type Props = {
@@ -72,8 +73,7 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
         <>
           <p className={styles.note}>{t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")}</p>
           <div>
-            {/* A plain link: the browser downloads the file and the server decides who may have it. */}
-            <Button href={`/api/classes/${classId}/results`} icon={<DownloadOutlined />}>{t("下載 Excel")}</Button>
+            <ResultsDownloadButton classId={classId} />
           </div>
           <Table<ReportRow>
             size="middle"

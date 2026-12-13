@@ -18,6 +18,24 @@ beforeEach(() => {
 });
 
 describe("GET /api/classes/[id]/results", () => {
+  it("refuses a request another site started before it reads anything, even from a signed-out browser", async () => {
+    for (const site of ["cross-site", "same-site"]) {
+      getCurrentUser.mockClear();
+      const response = await GET(new Request("http://studio.test/api/classes/c1/results", { headers: { "sec-fetch-site": site } }), { params: Promise.resolve({ id: "c1" }) } as never);
+      expect(response.status).toBe(403);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(getCurrentUser).not.toHaveBeenCalled();
+    }
+    expect(exportClassResults).not.toHaveBeenCalled();
+  });
+
+  it("serves the page's own request and a direct visit", async () => {
+    for (const site of ["same-origin", "none"]) {
+      const response = await GET(new Request("http://studio.test/api/classes/c1/results", { headers: { "sec-fetch-site": site } }), { params: Promise.resolve({ id: "c1" }) } as never);
+      expect(response.status).toBe(200);
+    }
+  });
+
   it("asks a person who is not signed in to sign in, and exports nothing", async () => {
     getCurrentUser.mockResolvedValue(null);
     expect((await call()).status).toBe(401);
