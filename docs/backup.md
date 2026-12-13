@@ -14,9 +14,23 @@ The dump contains the project keys encrypted with `SECRETS_KEY`, and `SECRETS_KE
 
 ## Telling whether it works
 
-Nobody is notified when a run fails. This was decided on 2026-12-12 and is the weakest part of the setup, so the check has to be made by a person: `scripts/backup.sh status` prints the last result and exits non-zero unless the last run succeeded and is less than 26 hours old, and the files `STATUS` and `DRILL` in the backup directory hold the last result of the daily run and of the drill. `backup.log` keeps the last thousand lines. A failure leaves the previous dumps in place and removes nothing.
+A failed run exits non-zero, writes `FAIL` and the reason to `STATUS`, removes what it had half written, and leaves the previous dumps alone. `backup.sh status` prints the last result and exits non-zero unless the last run succeeded and is less than 26 hours old. `STATUS`, `LAST_OK` (the time and name of the last good dump) and `DRILL` in the backup directory hold the results of the daily run, the last success and the monthly drill, and `backup.log` keeps the last thousand lines.
 
-The backups are on the same disk as the database. They protect against a mistaken delete, a bad migration and a corrupted database, not against losing the host or its disk. Copying them elsewhere is not done yet; because the files hold personal data it needs encryption and a decision about where they may go.
+A run that fails cannot report that cron never started it, so a second script, `scripts/backup-check.sh`, looks at the directory instead of trusting the run. It fails when there is no dump, when the newest one is older than 26 hours, when that dump is not valid gzip, does not end with the completion marker, holds no tables or lacks a `.counts` file that lists the same tables, when `STATUS` says the last run failed, when an off-host copy is set up and its last result is a failure or too old, and when the restore drill has failed or is more than 35 days old. It is meant to run from cron a few hours after the backup. It opens and reads the newest dump on every run, so a dump damaged after it was written is found as well.
+
+Both scripts hand a message to a command of the operator's choosing, so the channel can be changed without touching the scripts. The commands are set in `hooks.env` in the backup directory, which holds an address or a password and therefore stays out of the repository. It is a shell file and runs as the backup user, so the scripts read it only if the user owns it and nobody else can write it:
+
+```sh
+NOTIFY_COMMAND='...'      # run on a failure and when things are in order again; the message is in $BACKUP_MESSAGE
+OFFSITE_COMMAND='...'     # run after every good dump; $BACKUP_FILE is the dump, $BACKUP_COUNTS_FILE its counts
+HEARTBEAT_COMMAND='...'   # run by backup-check.sh only when every check passes
+```
+
+`$BACKUP_EVENT` names the case (`backup-failed`, `offsite-failed`, `backup-problem`, `backup-recovered`) and `$BACKUP_HOST` the host. The output of every hook goes to `hooks.log` in the backup directory. A hook that fails or runs longer than its limit (30 seconds for a notification, 30 minutes for a copy) is logged and never changes what the run does, so a broken channel cannot hide a failure; when no `NOTIFY_COMMAND` is set the log says that nobody was told. `backup-check.sh` tells about the same problem once, again when the findings change, and again after 24 hours if nobody has fixed it, and it says once when everything is in order again; a notice is counted as sent only when the command succeeded. `HEARTBEAT_COMMAND` exists for the failure that no script on the host can report, a host that is down or a cron that stopped: a service that expects a ping every day raises the alarm when it does not come, and the check sends the ping only while all is well.
+
+If an off-host copy fails, the dump itself is good, so `STATUS` stays `ok`, `OFFSITE` records the failure, and the run exits non-zero. Because the files hold names and student numbers, an off-host copy should be encrypted before it leaves the host, and the destination has to be a place where such data may be kept; both are the business of the `OFFSITE_COMMAND`, not of the script.
+
+As of 2026-12-13 none of the three commands is set on lab-100-18 and `backup-check.sh` is not in the crontab, so nobody is notified yet. The backups are on the same disk as the database. They protect against a mistaken delete, a bad migration and a corrupted database, not against losing the host or its disk.
 
 ## Restoring
 
@@ -34,7 +48,7 @@ If the dump is older than the running code, the application applies the migratio
 
 ## Cron
 
-The two entries in the crontab of `sysadmin`:
+The two entries in the crontab of `sysadmin` today (`backup-check.sh` is to follow them, for example `15 6 * * *`, once a channel is set in `hooks.env`):
 
 ```
 30 2 * * * /bin/bash /home/sysadmin/agent-studio/scripts/backup.sh >> /home/sysadmin/backups/studio-daily/cron.log 2>&1
