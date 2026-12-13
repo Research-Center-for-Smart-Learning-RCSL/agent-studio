@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Alert, Button, Card, Input, Popconfirm, Space, Table, Typography } from "antd";
+import { useState, type ReactNode } from "react";
+import { Alert, Button, Card, Collapse, Input, Popconfirm, Space, Typography } from "antd";
 import { useI18n } from "@/lib/i18n-client";
-import type { ImportReport, TeamPlan } from "@/lib/project-key-rows";
+import type { ImportReport } from "@/lib/project-key-rows";
 import { importRegistryKeysAction } from "../../actions";
 import styles from "./admin-panel.module.css";
 import type { Act } from "./project-keys-tab";
@@ -15,7 +15,7 @@ const PROBLEM_LINES = 12;
 const ORGANIZATION_ID = /^org-[A-Za-z0-9]+$/;
 
 // The tools for moving the registry's keys into Studio, kept out of the way of the daily work on the keys table.
-export function RegistryMigration({ act, onChanged }: { act: Act; onChanged: () => void }) {
+export function RegistryMigration({ act, onChanged, children }: { act: Act; onChanged: () => void; children?: ReactNode }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<ImportReport | null>(null);
@@ -63,9 +63,7 @@ export function RegistryMigration({ act, onChanged }: { act: Act; onChanged: () 
 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-      <Typography.Paragraph type="secondary" className={styles.formHint}>
-        {t("平板向 Studio 讀取金鑰，新增的金鑰不必再登錄在 RCSL。「狀態」欄顯示 RCSL 登錄表是否登記了同一把金鑰，只供對照。")}
-      </Typography.Paragraph>
+      <Typography.Text type="secondary">{t("平板向 Studio 讀取金鑰，新增的金鑰不必再登錄在 RCSL。匯入會檢查整份登錄表。")}</Typography.Text>
       <div>
         <Popconfirm
           title={t("從登錄表匯入金鑰？")}
@@ -75,7 +73,7 @@ export function RegistryMigration({ act, onChanged }: { act: Act; onChanged: () 
           placement="bottomLeft"
           onConfirm={() => importKeys()}
         >
-          <Button loading={busy}>{t("從登錄表匯入")}</Button>
+          <Button type="primary" loading={busy}>{t("從登錄表匯入")}</Button>
         </Popconfirm>
       </div>
       {report && (
@@ -103,54 +101,35 @@ export function RegistryMigration({ act, onChanged }: { act: Act; onChanged: () 
           <Typography.Paragraph type="secondary" className={styles.formHint}>
             {t("OpenAI 不會從金鑰透露組織代號。請到 OpenAI 後台的 Settings → Organization → General 複製 org-…，貼在對應的團隊。只有填了代號的團隊會納入；代號會逐一用這個團隊的金鑰核對，不符就不會建立任何東西。專案名稱建立後無法在 Studio 修改，先用登錄表的標籤，可展開團隊修改。")}
           </Typography.Paragraph>
-          <Table<TeamPlan>
-            size="small"
-            rowKey="registryOrganization"
-            pagination={false}
-            dataSource={report.teams}
-            scroll={{ x: "max-content" }}
-            expandable={{
-              expandedRowRender: (team) => (
-                <Space orientation="vertical" size={6}>
-                  {team.projects.map((project) => (
-                    <Space key={project.projectId} size={8} wrap>
-                      <Input
-                        aria-label={t("專案名稱")}
-                        style={{ width: 360 }}
-                        maxLength={150}
-                        value={projectNames[project.projectId] ?? project.name}
-                        onChange={(event) => setProjectNames((previous) => ({ ...previous, [project.projectId]: event.target.value }))}
-                      />
-                      <Typography.Text type="secondary">{t("{0} 把金鑰", [project.keys])}</Typography.Text>
-                    </Space>
-                  ))}
-                </Space>
-              ),
-            }}
-            columns={[
-              { title: t("團隊（登錄表標籤）"), dataIndex: "registryOrganization" },
-              { title: t("專案與金鑰"), render: (_, team) => t("{0} 個專案、{1} 把金鑰", [team.projects.length, team.projects.reduce((sum, project) => sum + project.keys, 0)]) },
-              {
-                title: t("組織代號"),
-                render: (_, team) => {
-                  const value = organizationIds[team.registryOrganization] ?? "";
-                  return (
-                    <Input
-                      aria-label={t("組織代號")}
-                      placeholder="org-…"
-                      style={{ width: 300 }}
-                      spellCheck={false}
-                      autoComplete="off"
-                      maxLength={100}
-                      status={value.trim() && !ORGANIZATION_ID.test(value.trim()) ? "error" : undefined}
-                      value={value}
+          <ul className={styles.teamList}>
+            {report.teams.map((team) => {
+              const value = organizationIds[team.registryOrganization] ?? "";
+              return (
+                <li key={team.registryOrganization}>
+                  <label className={styles.teamField}>
+                    <strong>{team.registryOrganization}</strong>
+                    <span>{t("組織代號")}</span>
+                    <Input placeholder="org-…" spellCheck={false} autoComplete="off" maxLength={100}
+                      value={value} status={value.trim() && !ORGANIZATION_ID.test(value.trim()) ? "error" : undefined}
                       onChange={(event) => setOrganizationIds((previous) => ({ ...previous, [team.registryOrganization]: event.target.value }))}
                     />
-                  );
-                },
-              },
-            ]}
-          />
+                  </label>
+                  <details>
+                    <summary>{t("{0} 個專案、{1} 把金鑰", [team.projects.length, team.projects.reduce((n, p) => n + p.keys, 0)])}</summary>
+                    {team.projects.map((project) => (
+                      <label className={styles.teamField} key={project.projectId}>
+                        {t("專案名稱")}
+                        <Input maxLength={150} value={projectNames[project.projectId] ?? project.name}
+                          onChange={(event) => setProjectNames((previous) => ({ ...previous, [project.projectId]: event.target.value }))}
+                        />
+                        {t("{0} 把金鑰", [project.keys])}
+                      </label>
+                    ))}
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
           <Popconfirm
             title={t("納入 {0} 個團隊？", [teamsToBringIn.length])}
             description={t("會建立組織與專案並存入金鑰。專案名稱建立後無法在 Studio 修改。")}
@@ -164,7 +143,8 @@ export function RegistryMigration({ act, onChanged }: { act: Act; onChanged: () 
           </Popconfirm>
         </Card>
       )}
-      <RegistryPreviewCard />
+      {children}
+      <Collapse size="small" items={[{ key: "preview", label: t("平板讀取預覽"), children: <RegistryPreviewCard /> }]} />
     </Space>
   );
 }

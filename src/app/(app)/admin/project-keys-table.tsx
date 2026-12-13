@@ -44,7 +44,7 @@ function Details({ keyView, phone }: { keyView: KeyView; phone: boolean }) {
         {`${keyView.createdBy} (${time(keyView.createdAt)})`}
       </span>
       <span>
-        <Typography.Text type="secondary">{t("最近驗證")} </Typography.Text>
+        <Typography.Text type="secondary">{t("上次驗證成功")} </Typography.Text>
         {time(keyView.verifiedAt)}
       </span>
       <span>
@@ -153,8 +153,8 @@ export function ProjectKeysTable({ rows, page, onPage, loading, phone, busy, onA
         { title: t("組織"), render: (_, row, index) => startsOrganization(shown, index) && row.project.organizationName },
         { title: t("專案"), render: (_, row, index) => startsProject(shown, index) && row.project.name },
         { title: t("金鑰"), render: (_, row) => (row.key ? <Tag>{`…${row.key.lastFour}`}</Tag> : "-") },
-        { title: t("狀態"), render: (_, row) => status(row) },
-        { title: t("最近驗證"), render: (_, row) => (row.key?.verifiedAt ? formatTaipeiDate(row.key.verifiedAt, locale) : "-") },
+        { title: t("登錄表比對"), render: (_, row) => status(row) },
+        { title: t("上次驗證成功"), render: (_, row) => (row.key?.verifiedAt ? formatTaipeiDate(row.key.verifiedAt, locale) : "-") },
         { title: t("操作"), render: (_, row) => actions(row) },
       ];
 

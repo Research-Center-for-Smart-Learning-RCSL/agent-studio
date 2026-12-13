@@ -93,6 +93,31 @@
 .page .keysToolbar .keysOrganizationSelect { flex: 0 1 16rem; min-width: 11rem; }
 .page .keysToolbar .keysAdd { order: 3; margin-inline-start: auto; }
 
+.reviewList, .teamList { list-style: none; margin: 0; padding: 0; }
+.reviewList { container-type: inline-size; }
+.reviewList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-block-start: 1px solid var(--studio-border);
+  overflow-wrap: anywhere;
+}
+.reviewList details { grid-column: 1 / -1; }
+.reviewList summary, .teamList summary { width: fit-content; cursor: pointer; color: var(--studio-accent); }
+.reviewMeta { color: var(--studio-muted); font-size: 13px; }
+.reviewFooter, .teamField { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.reviewFooter { justify-content: space-between; }
+.teamList li { padding-block: 8px; border-block-start: 1px solid var(--studio-border); }
+.teamField { margin-block: 6px; overflow-wrap: anywhere; }
+.teamField input { flex: 1 1 12rem; max-width: 24rem; min-width: 0; }
+@container (max-width: 36rem) {
+  .reviewList li { grid-template-columns: minmax(0, 1fr) auto; }
+  .reviewList li > button { grid-column: 2; grid-row: 1; }
+  .reviewList li > div:nth-child(2) { grid-column: 1 / -1; }
+}
+
 /* Rows of one organization read as a group: the name is written once, and a rule marks where the next group starts. */
 .page :global(.ant-table-tbody) > tr.organizationStart:not(:first-child) > td { border-top: 2px solid var(--studio-border); }
 
@@ -103,14 +128,34 @@
 .keyPages { margin-block-start: 10px; }
 
 @media (max-width: 640px) {
-  .page .keysToolbar .keysAdd { order: -1; flex: 1 1 100%; margin-inline-start: 0; }
-  .page .keysToolbar .keysSearch { max-width: none; }
+  .page .keysToolbar .keysAdd { order: 0; margin-inline-start: 0; }
+  .page .keysToolbar .keysSearch { order: -1; flex: 1 1 9rem; max-width: none; }
   .page .keysToolbar .keysOrganizationSelect { flex: 1 1 100%; }
   /* The title takes a row and the tabs the next one, instead of squeezing every label into a narrow column. */
   .page :global(.ant-tabs-nav) { flex-wrap: wrap; }
   .page :global(.ant-tabs-nav-wrap) { order: 3; flex: 1 1 100%; }
   .page :global(.ant-tabs-extra-content):last-child { display: none; }
   .page :global(.ant-tabs-tab) { white-space: nowrap; min-height: 44px; }
+
+  /* Keep the badged tab stationary while focus moves to it on a narrow screen. */
+  .page > :global(.ant-tabs) > :global(.ant-tabs-nav) :global(.ant-tabs-nav-list) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    transform: none !important;
+  }
+  .page > :global(.ant-tabs) > :global(.ant-tabs-nav) :global(.ant-tabs-tab) {
+    justify-content: center;
+    margin-inline: 0 !important;
+    padding-inline: 3px;
+    white-space: normal;
+    text-align: center;
+  }
+  .page > :global(.ant-tabs) > :global(.ant-tabs-nav) :global(.ant-tabs-ink-bar),
+  .page > :global(.ant-tabs) > :global(.ant-tabs-nav) :global(.ant-tabs-nav-operations) { display: none; }
+  .page > :global(.ant-tabs) > :global(.ant-tabs-nav) :global(.ant-tabs-tab-active) {
+    box-shadow: inset 0 -2px var(--studio-accent);
+  }
 
   .page .form :global(.ant-form-item).field,
   .page .form :global(.ant-form-item).emails,

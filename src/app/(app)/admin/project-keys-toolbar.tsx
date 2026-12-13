@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button, Input, Segmented, Select, Typography } from "antd";
 import { useI18n } from "@/lib/i18n-client";
 import type { KeyFilter } from "@/lib/project-key-view";
@@ -23,6 +24,8 @@ type Props = {
 
 export function ProjectKeysToolbar({ phone, counts, registryAvailable, filter, onFilter, organizations, organizationId, onOrganization, search, onSearch, onAdd }: Props) {
   const { t } = useI18n();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = Number(filter !== "all") + Number(organizationId !== null);
   // The registry filter exists only while the registry can be compared with and there is something it differs on.
   const options: { value: KeyFilter; label: string }[] = counts
     ? [
@@ -34,12 +37,17 @@ export function ProjectKeysToolbar({ phone, counts, registryAvailable, filter, o
 
   return (
     <div className={styles.keysToolbar}>
-      <Button type="primary" size={phone ? "large" : "middle"} className={styles.keysAdd} onClick={onAdd}>
+      <Button type="primary" className={styles.keysAdd} onClick={onAdd}>
         + {t("新增金鑰")}
       </Button>
-      {counts && <Segmented<KeyFilter> value={filter} onChange={onFilter} options={options} />}
+      {phone && <Button aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+        {activeFilters ? t("篩選（{0}）", [activeFilters]) : t("篩選")}
+      </Button>}
+      {counts && (!phone ? <Segmented<KeyFilter> value={filter} onChange={onFilter} options={options} /> : filtersOpen && (
+        <Select<KeyFilter> aria-label={t("專案篩選")} value={filter} onChange={onFilter} options={options} className={styles.keysOrganizationSelect} />
+      ))}
       {/* One organization has nothing to choose between, which is what a manager of a single organization sees. */}
-      {organizations.length > 1 && (
+      {organizations.length > 1 && (!phone || filtersOpen) && (
         <Select
           allowClear
           showSearch={{ optionFilterProp: "label" }}

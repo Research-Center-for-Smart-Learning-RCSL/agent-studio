@@ -18,7 +18,7 @@ import { formatPrice, type ModelPrice } from "@/lib/model-price";
 import styles from "./admin-panel.module.css";
 import { DirectoryRobot } from "../directory-robot";
 import { AnnouncementsTab, type AdminAnnouncement } from "./announcements-tab";
-import { ProjectKeysTab } from "./project-keys-tab";
+import { ProjectKeysTab, type KeysWorkspace } from "./project-keys-tab";
 import { RequestLogsTab } from "./request-logs-tab";
 import { useRegistryDrift, type DriftState } from "./use-registry-drift";
 import {
@@ -61,12 +61,16 @@ const time = (value: string | null, locale: string) => (value ? formatTaipei(val
 export function AdminPanel(props: Props) {
   const { t } = useI18n();
   const drift = useRegistryDrift(props.isAdmin);
-  const awaiting = drift.drift?.pending.length ?? 0;
+  const [keysWorkspace, setKeysWorkspace] = useState<KeysWorkspace>("projects");
+  const awaiting = props.isAdmin ? drift.drift?.pending.length ?? 0 : 0;
   return (
     <App className={styles.page}>
       <Tabs
         size="small"
         tabBarGutter={16}
+        onTabClick={(tab) => {
+          if (tab === "keys") setKeysWorkspace(props.isAdmin && (!drift.drift || awaiting > 0) ? "review" : "projects");
+        }}
         // Title, tabs and mascot share one row, so the page below gets the height.
         tabBarExtraContent={{
           left: <h1 className={styles.title}>{t("管理")}</h1>,
@@ -76,7 +80,7 @@ export function AdminPanel(props: Props) {
           { key: "members", label: t("成員與權限"), children: <Members {...props} /> },
           { key: "secrets", label: t("憑證"), children: <Secrets {...props} /> },
           // The count is of registry keys Studio never took in, so an administrator sees them without opening the tab.
-          { key: "keys", label: awaiting > 0 ? <Space size={6}>{t("專案金鑰")}<Badge count={awaiting} size="small" /></Space> : t("專案金鑰"), children: <ProjectKeys {...props} drift={drift} /> },
+          { key: "keys", label: awaiting > 0 ? <Space size={6}>{t("專案金鑰")}<Badge count={awaiting} size="small" /></Space> : t("專案金鑰"), children: <ProjectKeys {...props} drift={drift} workspace={keysWorkspace} onWorkspace={setKeysWorkspace} /> },
           // Named differently from the "系統公告" page in the header, which is where announcements are read.
           ...(props.isAdmin ? [{ key: "announcements", label: t("公告管理"), children: <Announcements {...props} /> }] : []),
           { key: "records", label: t("紀錄"), children: <Records {...props} /> },
@@ -135,8 +139,8 @@ function Announcements(props: Props) {
   return <AnnouncementsTab announcements={props.announcements} act={useAction()} />;
 }
 
-function ProjectKeys(props: Props & { drift: DriftState }) {
-  return <ProjectKeysTab isAdmin={props.isAdmin} organizations={props.organizations} projects={props.projects} act={useAction()} drift={props.drift} />;
+function ProjectKeys(props: Props & { drift: DriftState; workspace: KeysWorkspace; onWorkspace: (value: KeysWorkspace) => void }) {
+  return <ProjectKeysTab isAdmin={props.isAdmin} organizations={props.organizations} projects={props.projects} act={useAction()} drift={props.drift} workspace={props.workspace} onWorkspace={props.onWorkspace} />;
 }
 
 type GrantValues = { emails: string[]; scope: MembershipScope; organizationIds: string[]; organizationId?: string; projectIds: string[]; role: MembershipRole };

@@ -53,7 +53,7 @@ describe("the project keys table on a wide screen", () => {
   const html = render(projects);
 
   it("has a column each for organization, project, key, status, last verified and actions", () => {
-    for (const title of ["組織", "專案", "金鑰", "狀態", "最近驗證", "操作"]) expect(html).toContain(`>${title}</th>`);
+    for (const title of ["組織", "專案", "金鑰", "登錄表比對", "上次驗證成功", "操作"]) expect(html).toContain(`>${title}</th>`);
   });
 
   it("writes an organization once for its run of rows, and a project once for its keys", () => {
@@ -108,7 +108,7 @@ describe("the project keys table on a phone", () => {
 
   it("keeps a column for the project and one for the actions, with the key and its status under the name", () => {
     for (const title of ["專案", "操作"]) expect(html).toContain(`>${title}</th>`);
-    for (const title of ["組織", "金鑰", "狀態", "最近驗證"]) expect(html).not.toContain(`>${title}</th>`);
+    for (const title of ["組織", "金鑰", "登錄表比對", "上次驗證成功"]) expect(html).not.toContain(`>${title}</th>`);
     expect(html).toContain("一致");
     expect(html).toContain("尚無金鑰");
   });
