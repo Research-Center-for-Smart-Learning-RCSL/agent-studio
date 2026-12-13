@@ -20,7 +20,8 @@ describe.skipIf(!url)("what a class did with its agents, from Logs", () => {
 
   type Call = { url: string; method: string; headers: Headers; body: Record<string, unknown> | null };
   let calls: Call[];
-  let usageAnswer: () => Response | Promise<Response>;
+  let usageAnswer: (call: Call) => Response | Promise<Response>;
+  let agentsAnswer: () => Response | Promise<Response>;
 
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const usageCalls = () => calls.filter((c) => c.url.endsWith("/v1/accounts/usage"));
@@ -46,10 +47,12 @@ describe.skipIf(!url)("what a class did with its agents, from Logs", () => {
     logs.resetScopeAliasCache();
     calls = [];
     usageAnswer = () => json({ items: [] });
+    agentsAnswer = () => json([]);
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const target = String(input);
-      calls.push({ url: target, method: init?.method ?? "GET", headers: new Headers(init?.headers), body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
-      return target.endsWith("/v1/agents") ? json([]) : usageAnswer();
+      const call = { url: target, method: init?.method ?? "GET", headers: new Headers(init?.headers), body: typeof init?.body === "string" ? JSON.parse(init.body) : null };
+      calls.push(call);
+      return target.endsWith("/v1/agents") ? agentsAnswer() : usageAnswer(call);
     });
     await sql("truncate users, audit_events, organizations, agents restart identity cascade");
     await sql("insert into users (email, is_admin) values ('t1@example.com',false),('t2@example.com',false),('a@example.com',true)");
@@ -111,7 +114,8 @@ describe.skipIf(!url)("what a class did with its agents, from Logs", () => {
     const result = await lib.getClassUsage(t1, c);
     expect(result).toMatchObject({ status: "ok", noAgents: true });
     if (result?.status !== "ok") throw new Error("not ok");
-    expect(result.students.map((s) => [s.studentNo, s.state, s.conversations])).toEqual([["1", "ready", 0], ["2", "unbound", 0]]);
+    // With no agent there is nothing to count, so a bound student has no light to be given either.
+    expect(result.students.map((s) => [s.studentNo, s.state, s.conversations])).toEqual([["1", "noAgents", 0], ["2", "unbound", 0]]);
     expect(calls).toEqual([]);
   });
 
@@ -225,8 +229,9 @@ describe.skipIf(!url)("what a class did with its agents, from Logs", () => {
       () => json({ items: [item("sub-1", "a-p1", 5, 5)] }, 503),
       () => json({ items: [] }, 500),
       () => json({ detail: "x" }, 500),
-      () => json({ detail: "x" }, 401),
-      () => json({ detail: "x" }, 422),
+      () => json({ detail: "x" }, 502),
+      () => json({ detail: "x" }, 408),
+      () => json({ detail: "x" }, 429),
       () => json({ items: "x" }),
       () => json({ items: [{ account: "sub-1" }] }),
       () => json(null),
@@ -252,5 +257,133 @@ describe.skipIf(!url)("what a class did with its agents, from Logs", () => {
     await student(c, "1", await bindable("s1@example.com", "sub-1"));
     expect(await lib.getClassUsage(t1, c)).toEqual({ status: "tooLarge" });
     expect(usageCalls()).toEqual([]);
+  });
+  it("says Logs refused the request, which reloading will not change, for a status that blames the request", async () => {
+    const c = await make();
+    await giveClass(c, "a-p1");
+    await student(c, "1", await bindable("s1@example.com", "sub-1"));
+    for (const status of [400, 401, 403, 404, 413, 422]) {
+      usageAnswer = () => json({ detail: "x" }, status);
+      expect(await lib.getClassUsage(t1, c), `status ${status}`).toEqual({ status: "rejected" });
+    }
+  });
+
+  describe("the spellings Logs holds for a project", () => {
+    // Logs files the agent under other spellings than Studio's "Org One" / "Proj One", and matches a scope by exact names.
+    const LOGS_SPELLING = ["ORG-one", "PROJ-one"];
+    const logsAgentList = () => json([{ prompt_id: "a-p1", org: LOGS_SPELLING[0], project: LOGS_SPELLING[1] }]);
+    const likeLogs = (call: Call) => {
+      const inScope = scopeOf(call).some(([org, project]) => org === LOGS_SPELLING[0] && project === LOGS_SPELLING[1]);
+      return json({ items: inScope ? [item("sub-1", "a-p1", 9, 3)] : [] });
+    };
+    let c: string;
+    beforeEach(async () => {
+      c = await make();
+      await giveClass(c, "a-p1");
+      await student(c, "1", await bindable("s1@example.com", "sub-1"));
+      usageAnswer = likeLogs;
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("counts what Logs holds under another spelling when the agent list says so (the control for the next tests)", async () => {
+      agentsAnswer = logsAgentList;
+      const result = await lib.getClassUsage(t1, c);
+      if (result?.status !== "ok") throw new Error(JSON.stringify(result));
+      expect(result.students[0].byKind.text).toBe(9);
+    });
+
+    it("says Logs is unavailable, not that nobody used anything, when the agent list cannot be read", async () => {
+      for (const fail of [() => json({ detail: "x" }, 500), () => json({ not: "a list" }), () => new Response("no", { status: 200 }), () => { throw new Error("timed out"); }]) {
+        logs.resetScopeAliasCache();
+        agentsAnswer = fail;
+        expect(await lib.getClassUsage(t1, c)).toEqual({ status: "unavailable" });
+      }
+      // Without the spellings Logs would have answered 200 with nothing, which the page would show as red lights.
+      expect(usageCalls()).toEqual([]);
+    });
+
+    it("does not go on with older lists when refreshing them fails, and recovers after the failure is forgotten", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      agentsAnswer = logsAgentList;
+      expect((await lib.getClassUsage(t1, c))?.status).toBe("ok");
+      // The lists are kept for minutes; past that they are read again, and now Logs cannot say.
+      vi.setSystemTime(Date.now() + 6 * 60_000);
+      agentsAnswer = () => json({ detail: "x" }, 500);
+      expect(await lib.getClassUsage(t1, c)).toEqual({ status: "unavailable" });
+      // A failure is remembered for a short while, so Logs is not asked again at once, even if it has recovered.
+      agentsAnswer = logsAgentList;
+      const asked = calls.filter((x) => x.url.endsWith("/v1/agents")).length;
+      expect(await lib.getClassUsage(t1, c)).toEqual({ status: "unavailable" });
+      expect(calls.filter((x) => x.url.endsWith("/v1/agents")).length).toBe(asked);
+      vi.setSystemTime(Date.now() + 31_000);
+      expect((await lib.getClassUsage(t1, c))?.status).toBe("ok");
+    });
+  });
+
+  describe("a class larger than one request to Logs holds", () => {
+    // 2,050 bound students and 1,100 agents: three chunks of accounts by two of agents.
+    beforeEach(async () => {
+      await sql("insert into agents (id, project_id, name, published_version) select 'big-' || lpad(g::text, 4, '0'), 'p1', 'B' || g, 1 from generate_series(1, 1100) g");
+      await sql("insert into users (email, google_sub) select 'u' || g || '@example.com', 'sub-' || lpad(g::text, 4, '0') from generate_series(1, 2050) g");
+    });
+    const fill = async () => {
+      const c = await make();
+      await sql("insert into class_agents (class_id, agent_id) select $1, id from agents where id like 'big-%'", [c]);
+      await sql(
+        "insert into roster (class_id, student_no, name, invite_hash, bound_email, bound_sub) select $1, lpad(g::text, 5, '0'), 'S' || g, md5(g::text), 'u' || g || '@example.com', 'sub-' || lpad(g::text, 4, '0') from generate_series(1, 2050) g",
+        [c],
+      );
+      return c;
+    };
+
+    it("asks in requests of at most a thousand accounts and a thousand agents, each account and agent meeting once, and adds up the answers", async () => {
+      const c = await fill();
+      // One turn pair per request: the first account and first agent that the request holds.
+      usageAnswer = (call) => {
+        const body = call.body as { accounts: string[]; agents: string[] };
+        return json({ items: [item(body.accounts[0], body.agents[0], 1, 1)] });
+      };
+      const result = await lib.getClassUsage(t1, c);
+      expect(usageCalls()).toHaveLength(6);
+      for (const call of usageCalls()) {
+        const body = call.body as { accounts: string[]; agents: string[] };
+        expect(body.accounts.length).toBeLessThanOrEqual(1000);
+        expect(body.agents.length).toBeLessThanOrEqual(1000);
+      }
+      const pairs = new Set(usageCalls().flatMap((call) => { const b = call.body as { accounts: string[]; agents: string[] }; return b.accounts.flatMap((a) => b.agents.map((g) => `${a}|${g}`)); }));
+      expect(pairs.size).toBe(2050 * 1100);
+      if (result?.status !== "ok") throw new Error(JSON.stringify(result));
+      expect(result.students).toHaveLength(2050);
+      // Students 1, 1001 and 2001 each head a chunk of accounts and are asked about agents 1 and 1001: two turns each.
+      const byNo = new Map(result.students.map((s) => [s.studentNo, s]));
+      expect(byNo.get("00001")?.byKind.text).toBe(2);
+      expect(byNo.get("01001")?.byKind.text).toBe(2);
+      expect(byNo.get("02001")?.byKind.text).toBe(2);
+      expect(byNo.get("00002")?.byKind.text).toBe(0);
+    });
+
+    it("says the class is too large, and asks Logs nothing, when it would take more than sixteen requests", async () => {
+      // Five chunks of accounts by four of agents is twenty requests.
+      await sql("insert into agents (id, project_id, name, published_version) select 'more-' || lpad(g::text, 4, '0'), 'p1', 'M' || g, 1 from generate_series(1, 2000) g");
+      await sql("insert into users (email, google_sub) select 'v' || g || '@example.com', 'subv-' || lpad(g::text, 4, '0') from generate_series(1, 2000) g");
+      const c = await fill();
+      await sql("insert into class_agents (class_id, agent_id) select $1, id from agents where id like 'more-%'", [c]);
+      await sql(
+        "insert into roster (class_id, student_no, name, invite_hash, bound_email, bound_sub) select $1, 'v' || lpad(g::text, 5, '0'), 'V' || g, md5('v' || g::text), 'v' || g || '@example.com', 'subv-' || lpad(g::text, 4, '0') from generate_series(1, 2000) g",
+        [c],
+      );
+      expect(await lib.getClassUsage(t1, c)).toEqual({ status: "tooLarge" });
+      expect(usageCalls()).toEqual([]);
+    });
+
+    it("fails the whole page when any one request fails, since the others would be partial figures shown as whole", async () => {
+      const c = await fill();
+      let n = 0;
+      usageAnswer = () => (++n === 4 ? json({ detail: "x" }, 502) : json({ items: [] }));
+      expect(await lib.getClassUsage(t1, c)).toEqual({ status: "unavailable" });
+      n = 0;
+      usageAnswer = () => (++n === 2 ? json({ detail: "x" }, 422) : json({ items: [] }));
+      expect(await lib.getClassUsage(t1, c)).toEqual({ status: "rejected" });
+    });
   });
 });

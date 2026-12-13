@@ -1187,7 +1187,9 @@
     "完整原權限": "Full access as before",
     "已儲存。執行環境最多需要 1 分鐘才會跟上。": "Saved. The runtime can take up to a minute to follow.",
     "班級內權限": "Class access only",
-    "執行環境身分": "Runtime standing"
+    "執行環境身分": "Runtime standing",
+    "Logs 拒絕了這次查詢，重新整理也不會改變，請通知管理員。": "Logs refused this request, and reloading will not change that. Please tell an administrator.",
+    "未指派 agent": "No agent given"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2377,6 +2379,8 @@
     "完整原權限": "Pełny dostęp jak dotychczas",
     "已儲存。執行環境最多需要 1 分鐘才會跟上。": "Zapisano. Środowisko może potrzebować do minuty, aby to uwzględnić.",
     "班級內權限": "Tylko dostęp klasowy",
-    "執行環境身分": "Rola w środowisku"
+    "執行環境身分": "Rola w środowisku",
+    "Logs 拒絕了這次查詢，重新整理也不會改變，請通知管理員。": "Logs odrzucił to zapytanie, a odświeżenie strony tego nie zmieni. Powiadom administratora.",
+    "未指派 agent": "Brak przydzielonego agenta"
   }
 }

@@ -84,3 +84,9 @@ describe("the reporting period as Taipei time", () => {
     }
   });
 });
+
+describe("a student for whom no agent was given", () => {
+  it("has no light, as a light would come from nothing", () => {
+    expect(reportRows([student({ state: "noAgents", byKind: { text: 0, next_button: 0, touch: 0, attachment: 0 }, conversations: 0, lastUsed: null })], DEFAULTS)[0].light).toBeNull();
+  });
+});

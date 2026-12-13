@@ -10,7 +10,7 @@ import styles from "../classes.module.css";
 type Props = {
   classId: string;
   /** Why there are no figures, or "ok". */
-  status: "ok" | "unconfigured" | "unavailable" | "tooLarge";
+  status: "ok" | "unconfigured" | "unavailable" | "tooLarge" | "rejected";
   /** Nothing has been given to the class or to a student. */
   noAgents: boolean;
   rows: ReportRow[];
@@ -29,6 +29,9 @@ const LIGHT_ICON: Record<Light, React.ReactNode> = {
 const LIGHT_COLOR: Record<Light, string> = { red: "error", yellow: "warning", green: "success" };
 
 /** What the students of the class did with the agents they were given, from Logs. */
+// With no agent assigned the zeros are true, so the figures stay; only the light is withheld.
+const hasFigures = (state: ReportRow["state"]) => state === "ready" || state === "noAgents";
+
 export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
   const { t } = useI18n();
   const counts = lightCounts(rows);
@@ -48,7 +51,9 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
         ? t("暫時讀不到 Logs，請稍後重新整理。")
         : status === "tooLarge"
           ? t("這個班涉及的專案太多，無法查詢。")
-          : null;
+          : status === "rejected"
+            ? t("Logs 拒絕了這次查詢，重新整理也不會改變，請通知管理員。")
+            : null;
 
   return (
     <div className={styles.results}>
@@ -57,7 +62,7 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
       <dl className={styles.facts}>
         <div><dt>{t("統計期間")}</dt><dd>{period}</dd></div>
         <div><dt>{t("燈號門檻")}</dt><dd>{t("有效互動少於 {0} 為紅燈，少於 {1} 為黃燈", [redThreshold, yellowThreshold])}</dd></div>
-        {status === "ok" && (
+        {status === "ok" && !noAgents && (
           <div>
             <dt>{t("全班燈號")}</dt>
             <dd className={styles.lightSummary}>
@@ -85,17 +90,17 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
             columns={[
               { title: t("學號"), dataIndex: "studentNo", width: 90 },
               { title: t("姓名"), dataIndex: "name" },
-              { title: t("有效互動數"), dataIndex: "effective", align: "right", sorter: (a, b) => a.effective - b.effective, render: (value: number, row) => (row.state === "ready" ? value : "–") },
+              { title: t("有效互動數"), dataIndex: "effective", align: "right", sorter: (a, b) => a.effective - b.effective, render: (value: number, row) => (hasFigures(row.state) ? value : "–") },
               ...CLASS_INPUT_KINDS.map((kind) => ({
                 title: counted.has(kind) ? kindLabels[kind] : t("{0}（不計入）", [kindLabels[kind]]),
                 key: kind,
                 align: "right" as const,
                 className: counted.has(kind) ? undefined : styles.notCounted,
-                render: (_: unknown, row: ReportRow) => (row.state === "ready" ? row.byKind[kind] : "–"),
+                render: (_: unknown, row: ReportRow) => (hasFigures(row.state) ? row.byKind[kind] : "–"),
               })),
-              { title: t("對話數"), dataIndex: "conversations", align: "right", render: (value: number, row) => (row.state === "ready" ? value : "–") },
-              { title: t("平均輪次"), dataIndex: "averageTurns", align: "right", render: (value: number | null, row) => (row.state !== "ready" ? "–" : (value ?? t("無"))) },
-              { title: t("最後使用"), dataIndex: "lastUsed", render: (value: string | null, row) => (row.state !== "ready" ? "–" : (value ?? t("未使用"))) },
+              { title: t("對話數"), dataIndex: "conversations", align: "right", render: (value: number, row) => (hasFigures(row.state) ? value : "–") },
+              { title: t("平均輪次"), dataIndex: "averageTurns", align: "right", render: (value: number | null, row) => (!hasFigures(row.state) ? "–" : (value ?? t("無"))) },
+              { title: t("最後使用"), dataIndex: "lastUsed", render: (value: string | null, row) => (!hasFigures(row.state) ? "–" : (value ?? t("未使用"))) },
               {
                 title: t("燈號"),
                 dataIndex: "light",
@@ -105,6 +110,8 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
                     <Tag icon={LIGHT_ICON[light]} color={LIGHT_COLOR[light]}>{lightLabel[light]}</Tag>
                   ) : row.state === "unbound" ? (
                     <Tag icon={<MinusCircleOutlined />}>{t("未綁定")}</Tag>
+                  ) : row.state === "noAgents" ? (
+                    <Tag icon={<MinusCircleOutlined />}>{t("未指派 agent")}</Tag>
                   ) : (
                     <Tag icon={<MinusCircleOutlined />} title={t("這位學生的綁定沒有保存 Google 帳號 ID，請重置綁定後重新綁定。")}>{t("帳號未知")}</Tag>
                   ),
