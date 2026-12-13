@@ -19,6 +19,9 @@ export type Act = <T>(promise: Promise<ActionResult<T>>, ok?: string) => Promise
 
 export type KeysWorkspace = "review" | "projects";
 
+/** Opening the tab lands on the registry review only for an administrator with something awaiting; everyone else starts at the projects. */
+export const entryWorkspace = (isAdmin: boolean, awaiting: number): KeysWorkspace => (isAdmin && awaiting > 0 ? "review" : "projects");
+
 type Props = {
   workspace: KeysWorkspace;
   onWorkspace: (workspace: KeysWorkspace) => void;

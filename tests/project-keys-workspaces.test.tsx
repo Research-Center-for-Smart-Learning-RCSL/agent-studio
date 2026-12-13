@@ -7,7 +7,7 @@ vi.mock("../src/lib/i18n-client", () => ({
 }));
 vi.mock("../src/app/actions", () => ({}));
 
-const { ProjectKeysTab } = await import("../src/app/(app)/admin/project-keys-tab");
+const { ProjectKeysTab, entryWorkspace } = await import("../src/app/(app)/admin/project-keys-tab");
 
 const ready: DriftState = { drift: { pending: [], known: [] }, failed: false, reload: () => {} };
 function render(isAdmin: boolean, workspace: "projects" | "review", drift = ready) {
@@ -37,5 +37,21 @@ describe("project key workspaces", () => {
     expect(html).toContain("搜尋組織或專案");
     expect(html).not.toContain("登錄表待處理");
     expect(html).not.toContain("從登錄表匯入");
+  });
+
+  it("keeps the registry review mounted but hidden while the projects are shown, so a report and typed organization ids survive the switch", () => {
+    const hidden = render(true, "projects");
+    const wrapper = hidden.indexOf('<div hidden="">');
+    expect(wrapper).toBeGreaterThanOrEqual(0);
+    expect(hidden.indexOf("從登錄表匯入")).toBeGreaterThan(wrapper);
+    expect(hidden.indexOf("從登錄表匯入")).toBeLessThan(hidden.indexOf("搜尋組織或專案"));
+    expect(hidden).toContain("搜尋組織或專案");
+    expect(render(true, "review")).not.toContain("hidden=\"\"");
+  });
+
+  it("lands on the review only for an administrator with something awaiting", () => {
+    expect(entryWorkspace(true, 3)).toBe("review");
+    expect(entryWorkspace(true, 0)).toBe("projects");
+    expect(entryWorkspace(false, 3)).toBe("projects");
   });
 });

@@ -140,7 +140,7 @@
   /* Keep the badged tab stationary while focus moves to it on a narrow screen. */
   .page > :global(.ant-tabs) > :global(.ant-tabs-nav) :global(.ant-tabs-nav-list) {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--tab-columns, 3), minmax(0, 1fr));
     width: 100%;
     transform: none !important;
   }
