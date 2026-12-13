@@ -12,11 +12,13 @@ export type AccountAgents =
  * What the chat backend may let an account use. An account that is a student of a class that is not archived, and not
  * removed from it, may use only the agents of its classes plus the ones given to it by name, a union; every other
  * account is not restricted, and so is any administrator or member of an organization or project, even when they are
- * bound to a class (a teacher trying a link out).
+ * bound to a class (a teacher trying a link out), unless that person chose to appear as a student (users.appAccess
+ * `class`), in which case they are limited like one while they stay bound.
  *
  * The account is found by its email or its Google ID, either one. The two come from the same verified sign-in, and
  * Studio's ID has not been confirmed to equal the chat backend's (design risk 10), so requiring both would turn a
- * mismatch into a student nobody restricts. Agents that cannot be used right now (a draft, archived, or in a
+ * mismatch into a student nobody restricts. For the same reason one matched row that is staff and still `full` frees
+ * the account, even when another matched row is staff in `class` mode. Agents that cannot be used right now (a draft, archived, or in a
  * deactivated project) are left out, so a student whose agents are all unusable gets an empty list, not freedom.
  */
 export async function agentsForAccount(account: Account): Promise<AccountAgents> {
@@ -28,7 +30,13 @@ export async function agentsForAccount(account: Account): Promise<AccountAgents>
   const [staff] = await db
     .select({ email: users.email })
     .from(users)
-    .where(and(named(users.email, users.googleSub), or(eq(users.isAdmin, true), sql`exists (select 1 from memberships m where m.user_email = ${users.email})`)))
+    .where(
+      and(
+        named(users.email, users.googleSub),
+        or(eq(users.isAdmin, true), sql`exists (select 1 from memberships m where m.user_email = ${users.email})`),
+        eq(users.appAccess, "full"),
+      ),
+    )
     .limit(1);
   if (staff) return { restricted: false };
 

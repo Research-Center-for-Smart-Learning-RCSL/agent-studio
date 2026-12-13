@@ -1138,7 +1138,7 @@
     "確認綁定": "Confirm",
     "換一個帳號": "Use another account",
     "已完成，{0} 已綁定為「{1}」的 {2}。": "Done. {0} is bound as {2} of \"{1}\".",
-    "前往聊天網站": "Go to the chat site",
+    "前往執行環境": "Go to the runtime",
     "這個連結已經被另一個帳號綁定。如果那不是你，或是你要換帳號，請聯絡老師重置。": "This link is already bound to another account. If that is not you, or you want to change accounts, ask your teacher to reset it.",
     "{0} 已經綁定為這個班的另一位學生。請聯絡老師，或換一個帳號。": "{0} is already bound as another student of this class. Ask your teacher, or use another account.",
     "這個連結已經失效，或是不正確。請向老師索取新的連結。": "This link no longer works or is not correct. Ask your teacher for a new one.",
@@ -1179,7 +1179,15 @@
     "匯出時間": "Exported at",
     "未綁定或帳號未知的學生沒有數字，空白不是 0。": "Students who are not bound, or whose account is unknown, have no figures. A blank is not 0.",
     "目前讀不到 Logs，無法匯出": "Logs cannot be read right now, so nothing can be exported",
-    "計入的輸入": "Inputs counted"
+    "計入的輸入": "Inputs counted",
+    "你在執行環境上的身分": "Your standing in the runtime",
+    "只影響執行環境，你在 Studio 的權限不變。": "This only affects the runtime. Your access in Studio does not change.",
+    "在執行環境只能使用班級指派給你的 agent，和一般學生相同。": "In the runtime you can use only the agents given to you through the class, like any student.",
+    "在執行環境可以使用你原本有權使用的所有 agent。": "In the runtime you can use every agent you are already allowed to use.",
+    "完整原權限": "Full access as before",
+    "已儲存。執行環境最多需要 1 分鐘才會跟上。": "Saved. The runtime can take up to a minute to follow.",
+    "班級內權限": "Class access only",
+    "執行環境身分": "Runtime standing"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2320,7 +2328,7 @@
     "確認綁定": "Potwierdź",
     "換一個帳號": "Użyj innego konta",
     "已完成，{0} 已綁定為「{1}」的 {2}。": "Gotowe. Konto {0} jest powiązane jako {2} z „{1}”.",
-    "前往聊天網站": "Przejdź do czatu",
+    "前往執行環境": "Przejdź do środowiska",
     "這個連結已經被另一個帳號綁定。如果那不是你，或是你要換帳號，請聯絡老師重置。": "Ten link jest już powiązany z innym kontem. Jeśli to nie ty albo chcesz zmienić konto, poproś nauczyciela o reset.",
     "{0} 已經綁定為這個班的另一位學生。請聯絡老師，或換一個帳號。": "Konto {0} jest już powiązane z innym uczniem tej klasy. Zwróć się do nauczyciela albo użyj innego konta.",
     "這個連結已經失效，或是不正確。請向老師索取新的連結。": "Ten link już nie działa lub jest nieprawidłowy. Poproś nauczyciela o nowy.",
@@ -2361,6 +2369,14 @@
     "匯出時間": "Czas eksportu",
     "未綁定或帳號未知的學生沒有數字，空白不是 0。": "Uczniowie niepowiązani lub o nieznanym koncie nie mają liczb. Puste pole nie oznacza 0.",
     "目前讀不到 Logs，無法匯出": "Nie można teraz odczytać Logs, więc nie można nic wyeksportować",
-    "計入的輸入": "Liczone dane wejściowe"
+    "計入的輸入": "Liczone dane wejściowe",
+    "你在執行環境上的身分": "Twoja rola w środowisku",
+    "只影響執行環境，你在 Studio 的權限不變。": "Dotyczy to tylko środowiska. Twój dostęp w Studio się nie zmienia.",
+    "在執行環境只能使用班級指派給你的 agent，和一般學生相同。": "W środowisku możesz używać tylko agentów przydzielonych Ci przez klasę, tak jak każdy uczeń.",
+    "在執行環境可以使用你原本有權使用的所有 agent。": "W środowisku możesz używać wszystkich agentów, do których masz już dostęp.",
+    "完整原權限": "Pełny dostęp jak dotychczas",
+    "已儲存。執行環境最多需要 1 分鐘才會跟上。": "Zapisano. Środowisko może potrzebować do minuty, aby to uwzględnić.",
+    "班級內權限": "Tylko dostęp klasowy",
+    "執行環境身分": "Rola w środowisku"
   }
 }

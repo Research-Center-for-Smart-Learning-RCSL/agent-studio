@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "app_access" text DEFAULT 'full' NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_app_access_values" CHECK ("users"."app_access" in ('full', 'class'));

@@ -168,6 +168,97 @@ describe.skipIf(!url)("agents of an account", () => {
     expect(await ids({ email: "s1@example.com", sub: "sub-admin" })).toBe("free");
   });
 
+  describe("a person with Studio access who chooses to appear as a student", () => {
+    const chooseClass = (...emails: string[]) => sql("update users set app_access = 'class' where email = any($1)", [emails]);
+
+    // The member has signed in with Google, so the chat backend's ID finds the same account as the email does.
+    beforeEach(() => sql("update users set google_sub = 'sub-t1' where email = 't1@example.com'"));
+
+    it("is not restricted by default, which is what every account had before the choice existed", async () => {
+      const c = await make();
+      await student(c, "1", "t1@example.com");
+      await classGets(c, "a-1");
+      expect((await sql("select app_access from users where email = 't1@example.com'")).rows[0].app_access).toBe("full");
+      expect(await ids({ email: "t1@example.com" })).toBe("free");
+      expect(await ids({ sub: "sub-t1" })).toBe("free");
+    });
+
+    it("is limited to the class's agents and the ones given by name, whether a member or an administrator", async () => {
+      const c = await make();
+      const mine = await student(c, "1", "t1@example.com", "sub-t1");
+      await student(c, "2", "admin@example.com", "sub-admin");
+      await classGets(c, "a-1");
+      await studentGets(mine, "a-2");
+      await chooseClass("t1@example.com", "admin@example.com");
+      expect(await ids({ email: "t1@example.com" })).toEqual(["a-1", "a-2"]);
+      expect(await ids({ sub: "sub-t1" })).toEqual(["a-1", "a-2"]);
+      expect(await ids({ email: "admin@example.com" })).toEqual(["a-1"]);
+      expect(await ids({ sub: "sub-admin" })).toEqual(["a-1"]);
+    });
+
+    it("is free again as soon as the choice goes back to full", async () => {
+      const c = await make();
+      await student(c, "1", "t1@example.com");
+      await classGets(c, "a-1");
+      await chooseClass("t1@example.com");
+      expect(await ids({ email: "t1@example.com" })).toEqual(["a-1"]);
+      await sql("update users set app_access = 'full' where email = 't1@example.com'");
+      expect(await ids({ email: "t1@example.com" })).toBe("free");
+    });
+
+    it("is not restricted while not bound, since there is no class to be limited to", async () => {
+      await chooseClass("t1@example.com", "admin@example.com");
+      expect(await ids({ email: "t1@example.com" })).toBe("free");
+      expect(await ids({ email: "admin@example.com" })).toBe("free");
+    });
+
+    it("is not restricted once removed from the class or once the class is archived", async () => {
+      const c = await make();
+      const row = await student(c, "1", "t1@example.com");
+      await classGets(c, "a-1");
+      await chooseClass("t1@example.com");
+      expect(await ids({ email: "t1@example.com" })).toEqual(["a-1"]);
+      await sql("update roster set removed_at = now() where id = $1", [row]);
+      expect(await ids({ email: "t1@example.com" })).toBe("free");
+      await sql("update roster set removed_at = null where id = $1", [row]);
+      await sql("update classes set archived_at = now() where id = $1", [c]);
+      expect(await ids({ email: "t1@example.com" })).toBe("free");
+    });
+
+    it("stays restricted when a member in class mode loses every membership", async () => {
+      const c = await make();
+      await student(c, "1", "t1@example.com");
+      await classGets(c, "a-1");
+      await chooseClass("t1@example.com");
+      await sql("delete from memberships where user_email = 't1@example.com'");
+      expect(await ids({ email: "t1@example.com" })).toEqual(["a-1"]);
+    });
+
+    it("changes nothing for a student without Studio access, whatever value is stored on the account", async () => {
+      const c = await make();
+      await student(c, "1", "s1@example.com", "sub-s1");
+      await classGets(c, "a-1");
+      expect(await ids({ email: "s1@example.com" })).toEqual(["a-1"]);
+      await sql("update users set app_access = 'full' where email = 's1@example.com'");
+      expect(await ids({ email: "s1@example.com" })).toEqual(["a-1"]);
+      await chooseClass("s1@example.com");
+      expect(await ids({ email: "s1@example.com" })).toEqual(["a-1"]);
+    });
+
+    it("lets one matched staff row in full mode free the account, as with any other staff match", async () => {
+      const c = await make();
+      await student(c, "1", "t1@example.com", "sub-t1");
+      await classGets(c, "a-1");
+      await chooseClass("t1@example.com");
+      // The email belongs to a member who chose the class, the ID to an administrator who did not: one matched row is
+      // staff in full mode, so the account is free, the same rule as before the choice existed.
+      expect(await ids({ email: "t1@example.com", sub: "sub-admin" })).toBe("free");
+      // Both identifiers on the member who chose the class, or the other on someone who is no staff, stay limited.
+      expect(await ids({ email: "t1@example.com", sub: "sub-t1" })).toEqual(["a-1"]);
+      expect(await ids({ email: "t1@example.com", sub: "sub-s1" })).toEqual(["a-1"]);
+    });
+  });
+
   it("refuses to look up nobody, which would match every row", async () => {
     await expect(lib.agentsForAccount({})).rejects.toThrow(/needs an email or a Google ID/);
   });

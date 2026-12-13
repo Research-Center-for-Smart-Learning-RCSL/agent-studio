@@ -64,8 +64,14 @@ export const users = pgTable(
      * for development sign-ins. Unique, so one Google account never claims two Studio users.
      */
     googleSub: text("google_sub"),
+    /**
+     * How the person appears to the chat app when they have Studio access and are also a student of a class: `full`
+     * keeps their own rights there, `class` limits them to the class's agents like any student. Studio itself is not
+     * affected, and it means nothing to an account that is not both.
+     */
+    appAccess: text("app_access").notNull().default("full"),
   },
-  (t) => [uniqueIndex("users_google_sub_uq").on(t.googleSub)],
+  (t) => [uniqueIndex("users_google_sub_uq").on(t.googleSub), check("users_app_access_values", sql`${t.appAccess} in ('full', 'class')`)],
 );
 
 /** One row per sign-in: where it came from (address and, once looked up, place) so an administrator can spot an unfamiliar login. Rows older than loginRetentionDays are deleted on the next sign-in. */
