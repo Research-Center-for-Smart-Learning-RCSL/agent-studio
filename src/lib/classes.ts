@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { auditEvents, classes, classTeachers } from "@/db/schema";
-import { newClassCode } from "./class-code";
+import { drawClassCode } from "./class-code-draw";
 import type { ClassInputKind } from "./class-settings";
 
 export type ClassViewer = { email: string; isAdmin: boolean };
@@ -87,7 +87,7 @@ export async function createClass(creator: ClassViewer, name: string): Promise<{
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       return await db.transaction(async (tx) => {
-        const [row] = await tx.insert(classes).values({ name, createdBy: creator.email, classCode: newClassCode() }).returning({ id: classes.id, classCode: classes.classCode });
+        const [row] = await tx.insert(classes).values({ name, createdBy: creator.email, classCode: await drawClassCode(tx) }).returning({ id: classes.id, classCode: classes.classCode });
         await tx.insert(classTeachers).values({ classId: row.id, teacherEmail: creator.email });
         await tx.insert(auditEvents).values({ actor: creator.email, action: "class.create", targetType: "class", targetId: row.id, detail: { name } });
         return row;

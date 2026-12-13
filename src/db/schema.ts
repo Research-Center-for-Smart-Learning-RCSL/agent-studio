@@ -240,7 +240,7 @@ export const auditEvents = pgTable(
     detail: jsonb("detail").$type<Record<string, unknown>>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("audit_target_idx").on(t.targetType, t.targetId)],
+  (t) => [index("audit_target_idx").on(t.targetType, t.targetId), index("audit_action_created_idx").on(t.action, t.createdAt)],
 );
 
 /** Notices shown on the announcements page; administrators write them in the admin page, in as many languages as they like. */
@@ -366,6 +366,22 @@ export const roster = pgTable(
     uniqueIndex("roster_active_bound_email_uq").on(t.classId, t.boundEmail).where(sql`${t.removedAt} is null`),
     index("roster_bound_sub_idx").on(t.boundSub),
   ],
+);
+
+/**
+ * A class code that was replaced by a reset. It no longer lets a tablet in, but robot turns recorded under it still
+ * belong to the class, so reports read it. A code is unique across all classes so that it names one class.
+ */
+export const retiredClassCodes = pgTable(
+  "retired_class_codes",
+  {
+    code: text("code").primaryKey(),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    retiredAt: timestamp("retired_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("retired_class_codes_class_idx").on(t.classId)],
 );
 
 /** The agents a class may use. The project and organization follow from the agent. */

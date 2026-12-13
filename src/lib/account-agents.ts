@@ -4,9 +4,23 @@ import { db } from "@/db/client";
 import type { Account } from "./account-schema";
 import { agents, classAgents, classes, organizations, projects, roster, rosterAgents, users } from "@/db/schema";
 
+export type UsableAgent = { id: string; name: string; organization: string; project: string };
+
+/** The given agents that can be used right now: not archived, published, in an active project. Ordered by id. */
+export async function usableAgents(ids: string[]): Promise<UsableAgent[]> {
+  if (ids.length === 0) return [];
+  return db
+    .select({ id: agents.id, name: agents.name, organization: organizations.name, project: projects.name })
+    .from(agents)
+    .innerJoin(projects, eq(projects.id, agents.projectId))
+    .innerJoin(organizations, eq(organizations.id, projects.organizationId))
+    .where(and(inArray(agents.id, ids), isNull(agents.archivedAt), sql`${agents.publishedVersion} is not null`, eq(projects.active, true)))
+    .orderBy(asc(agents.id));
+}
+
 export type AccountAgents =
   | { restricted: false }
-  | { restricted: true; agents: { id: string; name: string; organization: string; project: string }[] };
+  | { restricted: true; agents: UsableAgent[] };
 
 /**
  * What the chat backend may let an account use. An account that is a student of a class that is not archived, and not
@@ -54,12 +68,6 @@ export async function agentsForAccount(account: Account): Promise<AccountAgents>
   const ids = [...new Set([...ofClasses, ...ofStudents].map((r) => r.id))];
   if (ids.length === 0) return { restricted: true, agents: [] };
 
-  const usable = await db
-    .select({ id: agents.id, name: agents.name, organization: organizations.name, project: projects.name })
-    .from(agents)
-    .innerJoin(projects, eq(projects.id, agents.projectId))
-    .innerJoin(organizations, eq(organizations.id, projects.organizationId))
-    .where(and(inArray(agents.id, ids), isNull(agents.archivedAt), sql`${agents.publishedVersion} is not null`, eq(projects.active, true)))
-    .orderBy(asc(agents.id));
+  const usable = await usableAgents(ids);
   return { restricted: true, agents: usable };
 }

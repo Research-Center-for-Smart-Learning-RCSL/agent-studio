@@ -1,8 +1,8 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, classes } from "@/db/schema";
-import { newClassCode } from "./class-code";
+import { auditEvents, classes, retiredClassCodes } from "@/db/schema";
+import { drawClassCode } from "./class-code-draw";
 import type { ClassSettingsInput } from "./class-settings-input";
 import { getClass, type ClassViewer } from "./classes";
 import { ForbiddenError } from "./forbidden";
@@ -66,8 +66,8 @@ function violatesClassCode(error: unknown): boolean {
 }
 
 /**
- * Draws a new class code. The old one stops working at once: a tablet that still has it gets a refusal and must be
- * given the new code. A code already in use is drawn again; it is rare, so a few tries are plenty.
+ * Draws a new class code. The old one stops letting a tablet in at once and must be given the new code, but it is kept
+ * (retired_class_codes) so robot turns recorded under it still belong to the class. A code already in use is drawn again; it is rare, so a few tries are plenty.
  */
 export async function resetClassCode(viewer: ClassViewer, classId: string): Promise<{ classCode: string }> {
   await reachable(viewer, classId);
@@ -76,7 +76,8 @@ export async function resetClassCode(viewer: ClassViewer, classId: string): Prom
       return await db.transaction(async (tx) => {
         const current = await lockClass(tx, classId);
         if (current.archivedAt) throw new ClassAdminError(ARCHIVED);
-        const classCode = newClassCode();
+        const classCode = await drawClassCode(tx);
+        await tx.insert(retiredClassCodes).values({ code: current.classCode, classId });
         await tx.update(classes).set({ classCode }).where(eq(classes.id, classId));
         await tx.insert(auditEvents).values({ actor: viewer.email, action: "class.reset_code", targetType: "class", targetId: classId, detail: {} });
         return { classCode };

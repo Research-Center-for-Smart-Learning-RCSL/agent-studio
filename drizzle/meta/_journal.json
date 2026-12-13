@@ -127,6 +127,13 @@
       "when": 1797123856757,
       "tag": "0017_users_app_access",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797130841105,
+      "tag": "0018_class_session_support",
+      "breakpoints": true
     }
   ]
 }
