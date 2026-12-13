@@ -2,11 +2,15 @@
 # Daily dump of the Studio database, kept for 14 days. See docs/backup.md.
 #   backup.sh          take a dump, verify it, remove old ones
 #   backup.sh status   exit 0 only if the last run succeeded and is recent
+# A failed run exits non-zero and hands the reason to NOTIFY_COMMAND; OFFSITE_COMMAND copies each good dump elsewhere.
+# Both are set in hooks.env next to the dumps, see backup-lib.sh. backup-check.sh is the check that does not depend on this run.
 set -euo pipefail
 umask 077
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Cron's PATH is short; the tests put stand-ins for docker and flock in front of it with BACKUP_PATH_PREFIX.
+PATH=${BACKUP_PATH_PREFIX:+$BACKUP_PATH_PREFIX:}/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-STUDIO_DIR=${STUDIO_DIR:-$(cd "$(dirname "$0")/.." && pwd)}
+HERE=$(cd "$(dirname "$0")" && pwd)
+STUDIO_DIR=${STUDIO_DIR:-$(dirname "$HERE")}
 DIR=${BACKUP_DIR:-$HOME/backups/studio-daily}
 RETAIN_DAYS=${RETAIN_DAYS:-14}
 MIN_KEEP=${MIN_KEEP:-3}
@@ -19,6 +23,8 @@ mkdir -p "$DIR"
 chmod 700 "$DIR"
 
 log() { echo "$(date '+%F %T') $*" >> "$DIR/backup.log"; echo "$*"; }
+. "$HERE/backup-lib.sh"
+load_hooks
 
 if [ "${1:-}" = status ]; then
   [ -f "$DIR/STATUS" ] || { echo "no backup has run yet"; exit 2; }
@@ -43,6 +49,7 @@ fail() {
   echo "FAIL $(date -Iseconds) $1" > "$DIR/STATUS"
   log "FAILED: $1"
   rm -f "$part" "$final.counts.partial"
+  notify backup-failed "Studio backup failed on $(hostname): $1"
   exit 1
 }
 trap 'fail "command failed at line $LINENO"' ERR
@@ -58,7 +65,7 @@ counts() {
 }
 
 before=$(counts)
-tables=$(printf '%s\n' "$before" | grep -c .)
+tables=$(printf '%s\n' "$before" | grep -c . || true)
 [ "$tables" -gt 0 ] || fail "the database has no tables"
 
 docker compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" | gzip > "$part"
@@ -75,6 +82,7 @@ mv "$final.counts.partial" "$final.counts"
 mv "$part" "$final"
 size=$(stat -c %s "$final")
 echo "ok $(date -Iseconds) $(basename "$final") ${size}B" > "$DIR/STATUS"
+echo "$(date -Iseconds) $(basename "$final")" > "$DIR/LAST_OK"
 log "ok: $(basename "$final") $size bytes, $tables tables"
 
 # The dump holds API keys encrypted with SECRETS_KEY, which is in .env and not in the dump: without it a restored
@@ -97,5 +105,22 @@ for f in $(ls -1t "$DIR"/agent-studio-daily-*.sql.gz); do
   fi
 done
 
+# A copy that lives only on this host does not survive losing the host. The dump is good either way, so a failed copy
+# is recorded apart from STATUS, reported, and makes the run exit non-zero without removing anything.
+offsite_failed=
+if [ -n "${OFFSITE_COMMAND:-}" ]; then
+  if BACKUP_DIR=$DIR BACKUP_FILE=$final BACKUP_COUNTS_FILE=$final.counts BACKUP_ENV_FILE=$DIR/env.latest     run_hook "off-host copy of $(basename "$final")" "${OFFSITE_TIMEOUT:-1800}" "$OFFSITE_COMMAND"; then
+    echo "ok $(date -Iseconds) $(basename "$final")" > "$DIR/OFFSITE"
+    log "off-host copy ok: $(basename "$final")"
+  else
+    rc=$?
+    echo "FAIL $(date -Iseconds) $(basename "$final") (status $rc)" > "$DIR/OFFSITE"
+    log "FAILED: off-host copy of $(basename "$final")"
+    notify offsite-failed "Studio backup was taken on $(hostname) but its off-host copy failed, see hooks.log"
+    offsite_failed=1
+  fi
+fi
+
 # The log is only for reading, so it does not grow without bound.
 tail -n 1000 "$DIR/backup.log" > "$DIR/backup.log.tmp" && mv "$DIR/backup.log.tmp" "$DIR/backup.log"
+[ -z "$offsite_failed" ] || exit 1
