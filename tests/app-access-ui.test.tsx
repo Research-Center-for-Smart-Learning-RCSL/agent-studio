@@ -46,7 +46,7 @@ describe("the header menu", () => {
     appAccessChoice.mockResolvedValue({ mode: "class" });
     const html = renderToStaticMarkup(await AppAccessMenu({ email: "t1@example.com" }));
     expect(appAccessChoice).toHaveBeenCalledWith("t1@example.com");
-    expect(html).toContain("聊天網站身分");
+    expect(html).toContain("執行環境身分");
     expect(html).toMatch(/value="class"[^>]*checked|checked[^>]*value="class"/);
   });
 
@@ -60,14 +60,14 @@ describe("the join page", () => {
   const open = async () => renderToStaticMarkup(await JoinPage({ params: Promise.resolve({ code: "ABCDEFGHJK" }) } as never));
   const bound = { state: "bound", className: "Section A", studentName: "Student 1" };
 
-  it("offers the choice to a bound person who has one, above the way on to the chat site", async () => {
+  it("offers the choice to a bound person who has one, above the way on to the runtime", async () => {
     auth.mockResolvedValue({ user: { email: "T1@Example.com" } });
     lookupInvite.mockResolvedValue(bound);
     appAccessChoice.mockResolvedValue({ mode: "full" });
     const html = await open();
     expect(appAccessChoice).toHaveBeenCalledWith("t1@example.com");
-    expect(html).toContain("你在聊天網站上的身分");
-    expect(html.indexOf("你在聊天網站上的身分")).toBeLessThan(html.indexOf("前往聊天網站"));
+    expect(html).toContain("你在執行環境上的身分");
+    expect(html.indexOf("你在執行環境上的身分")).toBeLessThan(html.indexOf("前往執行環境"));
   });
 
   it("offers nothing to a student with no Studio access", async () => {
@@ -75,8 +75,8 @@ describe("the join page", () => {
     lookupInvite.mockResolvedValue(bound);
     appAccessChoice.mockResolvedValue(null);
     const html = await open();
-    expect(html).not.toContain("你在聊天網站上的身分");
-    expect(html).toContain("前往聊天網站");
+    expect(html).not.toContain("你在執行環境上的身分");
+    expect(html).toContain("前往執行環境");
   });
 
   it("does not look for a choice before the binding is done, or when signed out", async () => {
@@ -84,10 +84,10 @@ describe("the join page", () => {
     for (const state of [{ state: "ready", className: "A", studentName: "B" }, { state: "taken" }, { state: "duplicate" }, { state: "invalid" }]) {
       lookupInvite.mockResolvedValue(state);
       appAccessChoice.mockResolvedValue({ mode: "full" });
-      expect(await open()).not.toContain("你在聊天網站上的身分");
+      expect(await open()).not.toContain("你在執行環境上的身分");
     }
     auth.mockResolvedValue(null);
-    expect(await open()).not.toContain("你在聊天網站上的身分");
+    expect(await open()).not.toContain("你在執行環境上的身分");
     expect(appAccessChoice).not.toHaveBeenCalled();
   });
 });

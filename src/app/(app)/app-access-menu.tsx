@@ -9,7 +9,7 @@ export async function AppAccessMenu({ email }: { email: string }) {
   const t = await getTranslator();
   return (
     <details className="studio-app-access">
-      <summary className="studio-button">{t("聊天網站身分")}</summary>
+      <summary className="studio-button">{t("執行環境身分")}</summary>
       <div className="studio-app-access-panel">
         <AppAccessControl mode={choice.mode} />
       </div>

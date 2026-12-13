@@ -59,7 +59,7 @@ export default async function JoinPage(props: PageProps<"/join/[code]">) {
           <>
             <p role="status">{t("已完成，{0} 已綁定為「{1}」的 {2}。", [email, invite.className, invite.studentName])}</p>
             {appAccess && <AppAccessControl mode={appAccess.mode} />}
-            <a className="studio-button login-primary" href={env.chatAppUrl}>{t("前往聊天網站")}</a>
+            <a className="studio-button login-primary" href={env.chatAppUrl}>{t("前往執行環境")}</a>
           </>
         )}
         {email && invite?.state === "taken" && (
