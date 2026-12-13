@@ -3,21 +3,51 @@
 # Hook commands (where to send an alert, where to copy a dump) can hold an address or a password, so they live in the
 # backup directory and not in the repository. The file is code that runs as this user, so it is read only when it is
 # ours and nobody else can write it.
+# A file that cannot be used must never stop the backup or its check, so a child shell runs it first (syntax, an exit,
+# a hang) and it is sourced here only when that child came to the end. Why it was not used is left in HOOKS_PROBLEM,
+# which backup-check.sh reports: a channel that silently does not exist is worse than one that is known to be down.
+HOOKS_PROBLEM=
 load_hooks() {
-  local f=${BACKUP_HOOKS:-$DIR/hooks.env}
+  local f=${BACKUP_HOOKS:-$DIR/hooks.env} flags=$- reached_end
+  HOOKS_PROBLEM=
   [ -f "$f" ] || return 0
   if [ "$(stat -c %u "$f")" != "$(id -u)" ] || [ $(( 0$(stat -c %a "$f") & 022 )) -ne 0 ]; then
-    log "ignoring $f: it must belong to $(id -un) and not be writable by others"
+    HOOKS_PROBLEM="$f is ignored: it must belong to $(id -un) and not be writable by others (chmod 600)"
+  elif ! bash -n "$f" 2>/dev/null; then
+    HOOKS_PROBLEM="$f has a syntax error and was not used"
+  else
+    reached_end=$(timeout -k 2 "${HOOKS_LOAD_TIMEOUT:-10}" bash -c 'set +eu; . "$1" >/dev/null 2>&1 </dev/null; echo end' _ "$f" 2>/dev/null) || true
+    [ "$reached_end" = end ] || HOOKS_PROBLEM="$f did not run to its end (an exit, a hang or a crash) and was not used"
+  fi
+  if [ -n "$HOOKS_PROBLEM" ]; then
+    log "$HOOKS_PROBLEM"
     return 0
   fi
-  . "$f"
+  set +eu
+  . "$f" >/dev/null 2>&1 </dev/null
+  case $flags in *e*) set -e ;; *) set +e ;; esac
+  case $flags in *u*) set -u ;; *) set +u ;; esac
+  return 0
+}
+
+# stamp_epoch <time>: the epoch seconds of an ISO 8601 time with an offset, as `date -Iseconds` and JavaScript write it.
+# Prints nothing and fails for anything else; `date -d ""` would otherwise mean midnight today.
+stamp_epoch() {
+  [[ $1 =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})$ ]] || return 1
+  date -d "$1" +%s 2>/dev/null
 }
 
 # run_hook <label> <seconds> <command>: the output goes to hooks.log, the status comes back, the caller never aborts.
+# The command does not get the lock of the backup (fd 9): a copy that leaves a process behind would otherwise keep every
+# later backup out. A log that cannot be opened must not stop the hook, so it is tried first. A command that ignores
+# the request to stop is killed HOOK_KILL_AFTER seconds after its time is up.
 run_hook() {
-  local label=$1 secs=$2 cmd=$3 rc=0
-  { echo "--- $(date '+%F %T') $label"; timeout "$secs" sh -c "$cmd"; } >> "$DIR/hooks.log" 2>&1 || rc=$?
-  tail -n 500 "$DIR/hooks.log" > "$DIR/hooks.log.tmp" && mv "$DIR/hooks.log.tmp" "$DIR/hooks.log"
+  local label=$1 secs=$2 cmd=$3 rc=0 out=/dev/null
+  { : >> "$DIR/hooks.log"; } 2>/dev/null && out=$DIR/hooks.log
+  { echo "--- $(date '+%F %T') $label"; timeout -k "${HOOK_KILL_AFTER:-5}" "$secs" sh -c "$cmd" 9>&-; } >> "$out" 2>&1 || rc=$?
+  if [ "$out" != /dev/null ]; then
+    { tail -n 500 "$out" > "$out.tmp" && mv "$out.tmp" "$out"; } 2>/dev/null || true
+  fi
   return "$rc"
 }
 
