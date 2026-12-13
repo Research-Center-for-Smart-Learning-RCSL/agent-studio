@@ -61,7 +61,8 @@ describe.skipIf(!usable)("the backup scripts", { timeout: SLOW }, () => {
     const r = spawnSync("bash", [`scripts/${script}`, ...args], {
       cwd: repo,
       encoding: "utf8",
-      env: { PATH: process.env.PATH ?? "", HOME: posix(root), BACKUP_DIR: posix(dir), STUDIO_DIR: posix(join(root, "studio")), BACKUP_PATH_PREFIX: posix(bin), ...env },
+      // Next's types make NODE_ENV a required key of ProcessEnv, so the type check of the production build fails without it.
+      env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", HOME: posix(root), BACKUP_DIR: posix(dir), STUDIO_DIR: posix(join(root, "studio")), BACKUP_PATH_PREFIX: posix(bin), ...env },
     });
     return { status: r.status, out: `${r.stdout}${r.stderr}` };
   };
