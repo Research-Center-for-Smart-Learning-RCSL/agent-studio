@@ -24,6 +24,7 @@ describe.skipIf(!url)("roster", () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
+    process.env.SECRETS_KEY = Buffer.alloc(32, 7).toString("base64");
     const { Pool } = await import("pg");
     pool = new Pool({ connectionString: url });
     sql = (text, params) => pool.query(text, params);
@@ -43,13 +44,162 @@ describe.skipIf(!url)("roster", () => {
     await end();
   });
 
-  it("adds students, each with its own invite hash and no readable invite code", async () => {
+  it("adds students, each with its own invite hash and no readable invite code in the database", async () => {
     const counts = await lib.applyRoster(teacher, classId, rows("2\tBob\n1\tAlice"));
     expect(counts).toMatchObject({ add: 2, rename: 0 });
     expect(await names()).toEqual(["1:Alice", "2:Bob"]);
     const hashes = (await sql("select invite_hash from roster where class_id = $1", [classId])).rows.map((r) => r.invite_hash as string);
     expect(new Set(hashes).size).toBe(2);
     for (const hash of hashes) expect(hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("gives each new student a link the teacher can see again, which opens that student only and is not stored", async () => {
+    await lib.applyRoster(teacher, classId, rows("1\tAlice\n2\tBob"));
+    const first = await lib.listRoster(teacher, classId);
+    expect(first.map((s) => s.inviteCode)).toEqual([expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), expect.stringMatching(/^[A-Za-z0-9_-]{22}$/)]);
+    expect(first[0].inviteCode).not.toBe(first[1].inviteCode);
+    // The same link on every reading, and not in any column.
+    expect((await lib.listRoster(teacher, classId)).map((s) => s.inviteCode)).toEqual(first.map((s) => s.inviteCode));
+    expect(JSON.stringify((await sql("select * from roster")).rows)).not.toContain(first[0].inviteCode!);
+    const { hashInviteCode } = await import("../src/lib/invite-code");
+    expect((await sql("select invite_hash from roster where student_no = '1'")).rows[0].invite_hash).toBe(hashInviteCode(first[0].inviteCode!));
+  });
+
+  it("shows no link for a row whose link was made before codes could be worked out, or under another server key", async () => {
+    await lib.applyRoster(teacher, classId, rows("1\tAlice\n2\tBob"));
+    await sql("update roster set invite_generation = 0 where student_no = '1'");
+    const old = (await lib.listRoster(teacher, classId)).find((s) => s.studentNo === "2")!.inviteCode;
+    expect(old).not.toBeNull();
+    process.env.SECRETS_KEY = Buffer.alloc(32, 9).toString("base64");
+    try {
+      expect((await lib.listRoster(teacher, classId)).map((s) => s.inviteCode)).toEqual([null, null]);
+    } finally {
+      process.env.SECRETS_KEY = Buffer.alloc(32, 7).toString("base64");
+    }
+  });
+
+  it("shows no link for a student who is bound", async () => {
+    await lib.applyRoster(teacher, classId, rows("1\tAlice"));
+    await sql("update roster set bound_email = 's@example.com' where student_no = '1'");
+    expect((await lib.listRoster(teacher, classId))[0]).toMatchObject({ bound: true, inviteCode: null });
+  });
+
+  describe("an email given in advance", () => {
+    const student = async (no: string) => (await lib.listRoster(teacher, classId)).find((s) => s.studentNo === no)!;
+    const bound = async (no: string) => (await sql("select bound_email, bound_sub, pending_email from roster where student_no = $1", [no])).rows[0];
+
+    it("is kept as waiting when the account does not exist yet, lower-cased, and shown to the teacher", async () => {
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Alice", email: "  New.Student@Example.COM " });
+      expect(await student("1")).toMatchObject({ bound: false, pendingEmail: "new.student@example.com" });
+      expect(await bound("1")).toMatchObject({ bound_email: null });
+    });
+
+    it("binds at once, with the Google id, when the account already exists", async () => {
+      await sql("update users set google_sub = 'sub-s' where email = 's@example.com'");
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Alice", email: "s@example.com" });
+      expect(await bound("1")).toEqual({ bound_email: "s@example.com", bound_sub: "sub-s", pending_email: null });
+      expect(await student("1")).toMatchObject({ bound: true, pendingEmail: null, inviteCode: null });
+    });
+
+    it("binds at the first sign-in of that account, writing an audit event with the row and no account", async () => {
+      const join = await import("../src/lib/class-join");
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Alice", email: "later@example.com" });
+      await sql("insert into users (email, google_sub) values ('later@example.com', 'sub-later')");
+      expect(await join.claimPendingBindings("later@example.com")).toBe(1);
+      expect(await bound("1")).toEqual({ bound_email: "later@example.com", bound_sub: "sub-later", pending_email: null });
+      const events = (await sql("select actor, detail from audit_events where action = 'roster.bind'")).rows;
+      expect(events).toEqual([{ actor: null, detail: { rosterId: expect.any(String), via: "email" } }]);
+      expect(JSON.stringify(events)).not.toContain("later@example.com");
+      expect(await join.claimPendingBindings("later@example.com")).toBe(0);
+    });
+
+    it("does not bind a student of an archived class, or an account that already holds another student of the class", async () => {
+      const join = await import("../src/lib/class-join");
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Alice", email: "s@example.com" });
+      await sql("update roster set bound_email = null, pending_email = 's@example.com'");
+      await lib.addStudent(teacher, classId, { studentNo: "2", name: "Bob" });
+      await sql("update roster set bound_email = 's@example.com' where student_no = '2'");
+      expect(await join.claimPendingBindings("s@example.com")).toBe(0);
+      expect((await bound("1")).bound_email).toBeNull();
+      await sql("update roster set bound_email = null where student_no = '2'");
+      await sql("update classes set archived_at = now() where id = $1", [classId]);
+      expect(await join.claimPendingBindings("s@example.com")).toBe(0);
+    });
+
+    it("refuses a bad address, one already used in the class and an archived class, adding nobody", async () => {
+      await expect(lib.addStudent(teacher, classId, { studentNo: "1", name: "A", email: "not an email" })).rejects.toThrow("電子郵件的格式不正確");
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "A", email: "x@example.com" });
+      await expect(lib.addStudent(teacher, classId, { studentNo: "2", name: "B", email: "X@example.com" })).rejects.toThrow("班上已有學生使用這個電子郵件");
+      expect(await names()).toEqual(["1:A"]);
+    });
+
+    it("lets the same address wait in two different classes", async () => {
+      const second = (await classes.createClass(teacher, "D")).id;
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "A", email: "x@example.com" });
+      await lib.addStudent(teacher, second, { studentNo: "1", name: "A", email: "x@example.com" });
+    });
+  });
+
+  describe("editing a student", () => {
+    const only = async () => (await lib.listRoster(teacher, classId))[0];
+
+    it("changes the number, the name and the waiting email together, and keeps the link", async () => {
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Alice" });
+      const before = await only();
+      await lib.updateStudent(teacher, classId, before.id, { studentNo: "７", name: " Alicia ", email: "Fresh@Example.com" });
+      expect(await only()).toMatchObject({ id: before.id, studentNo: "7", name: "Alicia", pendingEmail: "fresh@example.com", inviteCode: before.inviteCode });
+    });
+
+    it("clears the waiting email when it is emptied", async () => {
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Alice", email: "waiting@example.com" });
+      const row = await only();
+      await lib.updateStudent(teacher, classId, row.id, { studentNo: "1", name: "Alice", email: "" });
+      expect((await only()).pendingEmail).toBeNull();
+    });
+
+    it("refuses a number another student has, an invalid field and a student of another class, changing nothing", async () => {
+      await lib.applyRoster(teacher, classId, rows("1\tAlice\n2\tBob"));
+      const [a, b] = await lib.listRoster(teacher, classId);
+      await expect(lib.updateStudent(teacher, classId, a.id, { studentNo: "2", name: "Alice", email: "" })).rejects.toThrow("這個班級已有這個學號");
+      await expect(lib.updateStudent(teacher, classId, a.id, { studentNo: "1", name: "", email: "" })).rejects.toThrow("姓名是空的");
+      await expect(lib.updateStudent(teacher, classId, a.id, { studentNo: "1", name: "Alice", email: "nope" })).rejects.toThrow("電子郵件的格式不正確");
+      await lib.updateStudent(teacher, classId, b.id, { studentNo: "2", name: "Bob", email: "x@example.com" });
+      await expect(lib.updateStudent(teacher, classId, a.id, { studentNo: "1", name: "Alice", email: "x@example.com" })).rejects.toThrow("班上已有學生使用這個電子郵件");
+      const other = (await classes.createClass(teacher, "E")).id;
+      await expect(lib.updateStudent(teacher, other, a.id, { studentNo: "1", name: "Alice", email: "" })).rejects.toThrow("找不到這位學生");
+      expect(await names()).toEqual(["1:Alice", "2:Bob"]);
+    });
+
+    it("keeps a number free for another student once it has been changed away from", async () => {
+      await lib.applyRoster(teacher, classId, rows("1\tAlice"));
+      const a = await only();
+      await lib.updateStudent(teacher, classId, a.id, { studentNo: "5", name: "Alice", email: "" });
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Bob" });
+      expect(await names()).toEqual(["1:Bob", "5:Alice"]);
+    });
+
+    it("does not give or change the email of a student who is bound, but still changes the name", async () => {
+      await lib.applyRoster(teacher, classId, rows("1\tAlice"));
+      const a = await only();
+      await sql("update roster set bound_email = 's@example.com' where id = $1", [a.id]);
+      await expect(lib.updateStudent(teacher, classId, a.id, { studentNo: "1", name: "Alice", email: "other@example.com" })).rejects.toThrow("這位學生已經綁定帳號");
+      await lib.updateStudent(teacher, classId, a.id, { studentNo: "1", name: "Alicia", email: "" });
+      expect(await sql("select name, bound_email from roster where id = $1", [a.id])).toMatchObject({ rows: [{ name: "Alicia", bound_email: "s@example.com" }] });
+    });
+
+    it("refuses an archived class, a stranger, and writes an audit event without values or nothing when nothing changed", async () => {
+      await lib.applyRoster(teacher, classId, rows("1\t王小明"));
+      const a = await only();
+      await lib.updateStudent(teacher, classId, a.id, { studentNo: "1", name: "王小明", email: "" });
+      expect((await sql("select 1 from audit_events where action = 'roster.update'")).rows).toHaveLength(0);
+      await lib.updateStudent(teacher, classId, a.id, { studentNo: "2", name: "王大明", email: "v@example.com" });
+      const events = (await sql("select detail from audit_events where action = 'roster.update'")).rows;
+      expect(events).toEqual([{ detail: { rosterId: a.id, changed: ["studentNo", "name", "email"] } }]);
+      expect(JSON.stringify(events)).not.toMatch(/王|v@example/);
+      await expect(lib.updateStudent(other, classId, a.id, { studentNo: "2", name: "X", email: "" })).rejects.toThrow();
+      await sql("update classes set archived_at = now() where id = $1", [classId]);
+      await expect(lib.updateStudent(teacher, classId, a.id, { studentNo: "9", name: "X", email: "" })).rejects.toThrow("班級已封存");
+    });
   });
 
   it("lists numeric student numbers in numeric order", async () => {

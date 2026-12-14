@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hashInviteCode, INVITE_CODE_PATTERN, newInviteCode, unissuedInviteHash } from "../src/lib/invite-code";
+import { deriveInviteCode, hashInviteCode, INVITE_CODE_PATTERN, newInviteCode, unissuedInviteHash } from "../src/lib/invite-code";
 import { inviteCsv } from "../src/lib/roster-csv";
 
 describe("invite codes", () => {
@@ -37,5 +37,24 @@ describe("inviteCsv", () => {
 
   it("is only the header for no links", () => {
     expect(inviteCsv([], "https://s")).toBe("﻿學號,姓名,邀請連結\r\n");
+  });
+
+  describe("a code worked out from the row", () => {
+    const key = Buffer.alloc(32, 3).toString("base64");
+    const id = "5f0c3e1a-7d3b-4f1e-9a52-0c1d2e3f4a5b";
+
+    it("matches the pattern, is the same every time, and differs by row, generation and key", () => {
+      const code = deriveInviteCode(key, id, 1);
+      expect(code).toMatch(INVITE_CODE_PATTERN);
+      expect(deriveInviteCode(key, id, 1)).toBe(code);
+      expect(deriveInviteCode(key, id, 2)).not.toBe(code);
+      expect(deriveInviteCode(key, "5f0c3e1a-7d3b-4f1e-9a52-0c1d2e3f4a5c", 1)).not.toBe(code);
+      expect(deriveInviteCode(Buffer.alloc(32, 4).toString("base64"), id, 1)).not.toBe(code);
+    });
+
+    it("does not repeat across many rows", () => {
+      const codes = new Set(Array.from({ length: 2000 }, (_, i) => deriveInviteCode(key, `row-${i}`, 1)));
+      expect(codes.size).toBe(2000);
+    });
   });
 });

@@ -127,6 +127,13 @@
       "when": 1797123856757,
       "tag": "0017_users_app_access",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797242163501,
+      "tag": "0018_roster_pending_email_invite_generation",
+      "breakpoints": true
     }
   ]
 }

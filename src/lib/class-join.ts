@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { auditEvents, classes, roster, users } from "@/db/schema";
 import { hashInviteCode, INVITE_CODE_PATTERN } from "./invite-code";
@@ -66,7 +66,7 @@ export async function bindInvite(email: string, code: string): Promise<InviteSta
       const [account] = await tx.select({ sub: users.googleSub }).from(users).where(eq(users.email, email));
       const updated = await tx
         .update(roster)
-        .set({ boundEmail: email, boundSub: account?.sub ?? null, boundAt: new Date() })
+        .set({ boundEmail: email, boundSub: account?.sub ?? null, boundAt: new Date(), pendingEmail: null })
         // The link is checked again: a teacher may have replaced it since this student's page was read.
         .where(and(eq(roster.id, rosterId), eq(roster.inviteHash, hashInviteCode(code)), isNull(roster.boundEmail), isNull(roster.removedAt)))
         .returning({ id: roster.id });
@@ -80,4 +80,28 @@ export async function bindInvite(email: string, code: string): Promise<InviteSta
   }
   // Whatever happened, say what is true now: bound by this account, taken by another, or no longer valid.
   return lookupInvite(email, code);
+}
+
+/**
+ * Binds the account to every student whose teacher gave this email in advance, so such a student needs no link. It runs
+ * when the account signs in, and when a teacher adds the email of an account that already exists. Only a student of
+ * an active class who has no account yet is claimed, and never when this account already holds another student of the
+ * same class; that student stays waiting. Several students cannot wait for one email in a class (a unique index).
+ * Returns how many were bound. The audit event has the roster row and no account, as for a link.
+ */
+export async function claimPendingBindings(email: string): Promise<number> {
+  return db.transaction(async (tx) => {
+    const claimed = await tx.execute<{ id: string; class_id: string }>(sql`
+      update roster r
+      set bound_email = u.email, bound_sub = u.google_sub, bound_at = now(), pending_email = null
+      from users u, classes c
+      where u.email = ${email} and c.id = r.class_id and c.archived_at is null
+        and r.pending_email = u.email and r.bound_email is null and r.removed_at is null
+        and not exists (select 1 from roster o where o.class_id = r.class_id and o.bound_email = u.email and o.removed_at is null)
+      returning r.id, r.class_id`);
+    for (const row of claimed.rows) {
+      await tx.insert(auditEvents).values({ actor: null, action: "roster.bind", targetType: "class", targetId: row.class_id, detail: { rosterId: row.id, via: "email" } });
+    }
+    return claimed.rows.length;
+  });
 }

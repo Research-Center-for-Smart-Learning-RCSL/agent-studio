@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { App, Button, Popconfirm, Select, Space, Table, Tag } from "antd";
+import { App, Button, Popconfirm, Table, Tag } from "antd";
 import { useI18n } from "@/lib/i18n-client";
 import { useAct } from "../use-act";
 import { assignAgentAction, unassignAgentAction } from "./agent-actions";
-import { groupAgents, type AgentRow } from "./agent-groups";
+import { AgentPicker } from "./agent-picker";
+import type { AgentRow } from "./agent-groups";
 import styles from "../classes.module.css";
 
 export type AssignedRow = AgentRow & { problem: "archived" | "unpublished" | "projectInactive" | null };
@@ -52,21 +53,10 @@ function Content({ classId, archived, assigned, assignable }: Props) {
       <h2 className={styles.sectionTitle}>{t("班級使用的 Agent")}</h2>
       <p className={styles.hint}>{t("只能選你所在專案中已發布的 Agent。指派之後，即使你之後離開該專案，班級仍然可以使用。")}</p>
       <p className={styles.hint}>{t("這裡指派的是全班都能用的 Agent。要讓不同學生用不同的 Agent，請到「名單」分頁勾選學生後指派；學生能用的是全班的加上自己的。")}</p>
-      <Space.Compact className={styles.addTeacher}>
-        <Select
-          showSearch
-          allowClear
-          value={choice}
-          disabled={archived}
-          options={groupAgents(assignable)}
-          placeholder={assignable.length ? t("選擇要加入的 Agent") : t("沒有可以加入的 Agent")}
-          aria-label={t("選擇要加入的 Agent")}
-          optionFilterProp="label"
-          style={{ flex: 1, minWidth: 0 }}
-          onChange={(value) => setChoice(value)}
-        />
+      <div className={styles.addAgent}>
+        <AgentPicker agents={assignable} value={choice} onChange={setChoice} disabled={archived} />
         <Button type="primary" loading={busy} disabled={archived || !choice} onClick={add}>{t("加入")}</Button>
-      </Space.Compact>
+      </div>
       <Table<AssignedRow>
         rowKey="id"
         size="middle"
