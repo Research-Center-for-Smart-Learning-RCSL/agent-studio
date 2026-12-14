@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import dictionary from "../src/lib/i18n-dictionary.json";
-import { countPlan, MAX_IMPORT_ROWS, normalizeStudentNo, parseRosterText, planRoster, PROBLEMS } from "../src/lib/roster-import";
+import { countPlan, MAX_IMPORT_ROWS, normalizeStudentNo, parseEmail, parseRosterText, planRoster, PROBLEMS } from "../src/lib/roster-import";
 
 const none = new Map<string, string>();
 
@@ -150,5 +150,23 @@ describe("control characters", () => {
   it("are refused in a name, so the database never gets a NUL", () => {
     expect(planRoster([{ line: 1, studentNo: "1", name: "Bad\u0000Name" }], none)[0]).toMatchObject({ action: "error", reason: PROBLEMS.badName });
     expect(planRoster([{ line: 1, studentNo: "1", name: "Bad\u0007" }], none)[0].action).toBe("error");
+  });
+});
+
+describe("the email a teacher gives for a student", () => {
+  it("is trimmed and lower-cased, and empty means none", () => {
+    expect(parseEmail("  Student@Example.COM ")).toEqual({ email: "student@example.com" });
+    expect(parseEmail("   ")).toEqual({ email: null });
+    expect(parseEmail("")).toEqual({ email: null });
+  });
+
+  it("reads a full-width address the way the accounts are kept", () => {
+    expect(parseEmail("ａ＠ｅｘａｍｐｌｅ．ｃｏｍ")).toEqual({ email: "a@example.com" });
+  });
+
+  it("refuses what is not shaped like an address, or has invisible or oversized parts", () => {
+    for (const bad of ["student", "a@b", "a b@example.com", "@example.com", "a@@example.com", "a​@example.com", `${"x".repeat(250)}@example.com`]) {
+      expect(parseEmail(bad), bad).toEqual({ email: null, problem: PROBLEMS.badEmail });
+    }
   });
 });

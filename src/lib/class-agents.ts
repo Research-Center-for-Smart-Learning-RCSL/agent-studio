@@ -11,6 +11,8 @@ export type AgentChoice = {
   name: string;
   projectName: string;
   organizationName: string;
+  projectId: string;
+  organizationId: string;
 };
 
 /** Why an assigned agent cannot be used by the class right now; null when it can. */
@@ -36,6 +38,8 @@ export const choiceColumns = {
   name: agents.name,
   projectName: projects.name,
   organizationName: organizations.name,
+  projectId: projects.id,
+  organizationId: organizations.id,
 };
 
 export function problemOf(row: { archivedAt: Date | null; publishedVersion: number | null; projectActive: boolean }): AgentProblem {

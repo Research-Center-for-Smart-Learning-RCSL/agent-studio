@@ -1,18 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState, type Key } from "react";
-import type { SelectProps } from "antd";
+import { useMemo, useRef, useState, useSyncExternalStore, type Key } from "react";
 import { Alert, App, Button, Dropdown, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, FileExcelOutlined, FileTextOutlined, LinkOutlined, MinusCircleOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
+import { CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, CopyOutlined, DownloadOutlined, FileExcelOutlined, FileTextOutlined, MinusCircleOutlined, PlusOutlined, ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import type { PlanCounts, PlannedRow } from "@/lib/roster-import";
-import type { IssuedInvite } from "@/lib/class-invites";
 import { inviteCsv, rosterCsv } from "@/lib/roster-csv";
 import type { RosterStudent } from "@/lib/roster";
-import { useAct } from "../use-act";
+import { useAct, useRefresh } from "../use-act";
 import { assignStudentAgentsAction, unassignStudentAgentsAction } from "./agent-actions";
-import { groupAgents, type AgentRow } from "./agent-groups";
-import { addStudentAction, importRosterAction, issueInvitesAction, previewRosterAction, removeStudentAction, resetBindingsAction } from "./roster-actions";
+import { AgentPicker } from "./agent-picker";
+import type { AgentRow } from "./agent-groups";
+import { addStudentAction, importRosterAction, issueInvitesAction, previewRosterAction, removeStudentAction, resetBindingsAction, updateStudentAction } from "./roster-actions";
 import styles from "../classes.module.css";
 
 export type StudentAgentRow = { rosterId: string; agentId: string; name: string; problem: "archived" | "unpublished" | "projectInactive" | null };
@@ -119,17 +118,19 @@ function PasteModal({ classId, onClose }: { classId: string; onClose: () => void
   );
 }
 
+type AddValues = { studentNo: string; name: string; email?: string };
+
 function AddModal({ classId, onClose }: { classId: string; onClose: () => void }) {
   const { t } = useI18n();
   const act = useAct();
-  const [form] = Form.useForm<{ studentNo: string; name: string }>();
+  const [form] = Form.useForm<AddValues>();
   const [busy, setBusy] = useState(false);
-  const submit = async (values: { studentNo: string; name: string }) => {
+  const submit = async (values: AddValues) => {
     // Enter in a field submits the form again even while the button is loading.
     if (busy) return;
     setBusy(true);
     try {
-      const result = await act(addStudentAction(classId, values.studentNo, values.name), { ok: t("已新增學生") });
+      const result = await act(addStudentAction(classId, values.studentNo, values.name, values.email ?? ""), { ok: t("已新增學生") });
       if (result.ok) onClose();
     } finally {
       setBusy(false);
@@ -143,6 +144,9 @@ function AddModal({ classId, onClose }: { classId: string; onClose: () => void }
         </Form.Item>
         <Form.Item name="name" label={t("姓名")} rules={[{ required: true, whitespace: true, message: t("姓名是空的") }]}>
           <Input maxLength={80} />
+        </Form.Item>
+        <Form.Item name="email" label={t("學生的 Google 帳號（選填）")} extra={t("知道學生要用哪個帳號時可以先填，學生第一次用這個帳號登入就會自動綁定，不必使用連結。")} rules={[{ type: "email", message: t("電子郵件的格式不正確") }]}>
+          <Input maxLength={254} autoComplete="off" spellCheck={false} inputMode="email" />
         </Form.Item>
       </Form>
     </Modal>
@@ -165,7 +169,7 @@ function AgentModal({ mode, classId, studentIds, studentAgents, assignable, onCl
     entry.count++;
     held.set(row.agentId, entry);
   }
-  const options: SelectProps["options"] = mode === "assign" ? groupAgents(assignable) : [...held].map(([value, { name, count }]) => ({ value, label: t("{0}（{1} 位）", [name, count]) }));
+  const heldOptions = [...held].map(([value, { name, count }]) => ({ value, label: t("{0}（{1} 位）", [name, count]) }));
 
   const confirm = async () => {
     if (busy || !choice) return;
@@ -202,16 +206,20 @@ function AgentModal({ mode, classId, studentIds, studentAgents, assignable, onCl
           ? t("只能選你所在專案中已發布的 Agent。學生能用的是全班的 Agent 加上這裡指派給他的。")
           : t("只會取消這裡指派給所選學生的 Agent，不影響全班共用的 Agent。")}
       </p>
-      <Select
-        showSearch
-        value={choice}
-        options={options}
-        placeholder={options.length ? t("選擇 Agent") : mode === "assign" ? t("沒有可以加入的 Agent") : t("所選學生都沒有個別指派的 Agent")}
-        aria-label={t("選擇 Agent")}
-        optionFilterProp="label"
-        style={{ width: "100%" }}
-        onChange={(value) => setChoice(value)}
-      />
+      {mode === "assign" ? (
+        <AgentPicker agents={assignable} value={choice} onChange={setChoice} />
+      ) : (
+        <Select
+          showSearch
+          value={choice}
+          options={heldOptions}
+          placeholder={heldOptions.length ? t("選擇 Agent") : t("所選學生都沒有個別指派的 Agent")}
+          aria-label={t("選擇 Agent")}
+          optionFilterProp="label"
+          style={{ width: "100%" }}
+          onChange={(value) => setChoice(value)}
+        />
+      )}
     </Modal>
   );
 }
@@ -233,56 +241,44 @@ function RemoveButton({ classId, student, disabled }: { classId: string; student
   );
 }
 
-type InviteMode = "all" | "selected" | "reset";
+type InviteMode = "renew" | "reset";
 
-// The codes exist only in what the server returns, so the file is made at once and kept until the dialog closes.
+// The links are shown beside each student once they exist, so this only asks before one is replaced or an account is unbound.
 function InviteModal({ mode, classId, studentIds, onClose }: { mode: InviteMode; classId: string; studentIds: string[]; onClose: () => void }) {
   const { t } = useI18n();
   const act = useAct();
+  const { message } = App.useApp();
   const [busy, setBusy] = useState(false);
-  // State is read stale by a second click in the same tick; a second request would replace the codes of the first.
+  // State is read stale by a second click in the same tick; a second request would replace the links of the first.
   const sending = useRef(false);
-  const [result, setResult] = useState<{ invites: IssuedInvite[]; skipped: number } | null>(null);
 
-  const save = (invites: IssuedInvite[]) => download(t("邀請連結") + ".csv", inviteCsv(invites, window.location.origin));
   const confirm = async () => {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
     try {
-      const response = await act(mode === "reset" ? resetBindingsAction(classId, studentIds) : issueInvitesAction(classId, mode === "all" ? "all" : studentIds));
-      if (!response.ok || !response.data) return;
-      setResult(response.data);
-      if (response.data.invites.length > 0) save(response.data.invites);
+      if (mode === "reset") {
+        const response = await act(resetBindingsAction(classId, studentIds));
+        if (!response.ok || !response.data) return;
+        message.success(response.data.reset > 0 ? t("已重置 {0} 位學生的綁定，新的連結在名單裡", [response.data.reset]) : t("選取的學生都還沒有綁定帳號，沒有需要重置的。"));
+      } else {
+        const response = await act(issueInvitesAction(classId, studentIds));
+        if (!response.ok || !response.data) return;
+        message.success(response.data.issued > 0 ? t("已重新產生 {0} 位學生的連結", [response.data.issued]) : t("選取的學生都已經綁定了，沒有需要連結的。"));
+      }
+      onClose();
     } finally {
       sending.current = false;
       setBusy(false);
     }
   };
 
-  if (result) {
-    return (
-      // The codes exist only in this window; a click beside it must not throw them away.
-      <Modal open title={t("邀請連結")} maskClosable={false} onCancel={onClose} footer={<Button type="primary" onClick={onClose}>{t("關閉")}</Button>} destroyOnHidden>
-        {result.invites.length > 0 ? (
-          <>
-            <p>{t("已產生 {0} 位學生的邀請連結，並下載了 CSV 檔（學號、姓名、連結）。", [result.invites.length])}</p>
-            <p>{t("連結只在這一次產生時看得到，關閉後無法再取得；遺失時請重新產生。")}</p>
-            <Button icon={<DownloadOutlined />} onClick={() => save(result.invites)}>{t("再下載一次")}</Button>
-          </>
-        ) : (
-          <p>{mode === "reset" ? t("選取的學生都還沒有綁定帳號，沒有需要重置的。") : t("沒有學生需要邀請連結，大家都已經綁定了。")}</p>
-        )}
-        {result.skipped > 0 && <p className={styles.hint}>{mode === "reset" ? t("另有 {0} 位學生尚未綁定，已略過。", [result.skipped]) : t("另有 {0} 位學生已綁定帳號，已略過。", [result.skipped])}</p>}
-      </Modal>
-    );
-  }
   return (
     <Modal
       open
-      title={mode === "reset" ? t("重置 {0} 位學生的綁定", [studentIds.length]) : mode === "selected" ? t("為 {0} 位學生產生邀請連結", [studentIds.length]) : t("產生全班的邀請連結")}
-      okText={mode === "reset" ? t("重置並產生新連結") : t("產生並下載")}
-      okButtonProps={{ danger: mode === "reset" }}
+      title={mode === "reset" ? t("重置 {0} 位學生的綁定", [studentIds.length]) : t("重新產生 {0} 位學生的連結", [studentIds.length])}
+      okText={mode === "reset" ? t("重置並產生新連結") : t("重新產生")}
+      okButtonProps={{ danger: true }}
       cancelText={t("取消")}
       confirmLoading={busy}
       onOk={confirm}
@@ -292,9 +288,8 @@ function InviteModal({ mode, classId, studentIds, onClose }: { mode: InviteMode;
       {mode === "reset" ? (
         <p>{t("已綁定的學生會被解除綁定，原來的帳號不能再使用這位學生的身分，原來的連結也會失效。系統會產生新的連結，請再發給這位學生。尚未綁定的學生不受影響。")}</p>
       ) : (
-        <p>{mode === "all" ? t("為還沒有綁定帳號的學生產生邀請連結。") : t("為選取的學生中還沒有綁定帳號的人產生邀請連結。")}{t("這些學生之前發出的連結會失效，已經綁定的學生不受影響。")}</p>
+        <p>{t("為選取的學生中還沒有綁定帳號的人換一個新的連結。之前發給他們的連結會失效，已經綁定的學生不受影響。")}</p>
       )}
-      <p>{t("每位學生有自己專屬的連結，第一個用它登入的 Google 帳號會被綁定。請用 CSV 檔分別發給學生，系統不寄信。")}</p>
     </Modal>
   );
 }
@@ -309,12 +304,73 @@ function download(filename: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
-// Everything that shows a message is a child of <App>, which is why RosterPanel itself uses no useAct.
-export function RosterPanel({ classId, students, studentAgents, assignable, archived = false }: Props) {
+// The link of one student with the buttons to copy it and to replace it. Only a student who has not bound an account has one.
+function InviteLink({ classId, student, origin, archived }: { classId: string; student: RosterStudent; origin: string; archived: boolean }) {
   const { t } = useI18n();
+  const act = useAct();
+  const { message } = App.useApp();
+  const { pending, refresh } = useRefresh();
+  const [working, setWorking] = useState(false);
+  // Busy until the new data is on screen, so the old (now dead) link cannot be copied in the meantime.
+  const busy = working || pending;
+  if (student.bound) return <span className={styles.meta}>-</span>;
+  const make = async (ok: string, missingOnly: boolean) => {
+    if (busy) return;
+    setWorking(true);
+    try {
+      const result = await act(issueInvitesAction(classId, [student.id], missingOnly), { ok, refresh: false });
+      if (result.ok) refresh();
+    } finally {
+      setWorking(false);
+    }
+  };
+  if (!student.inviteCode) {
+    // Only a missing link is made: from a page that is out of date, this must not replace one that was already sent.
+    return <Button size="small" loading={busy} disabled={archived} onClick={() => make(t("已產生連結"), true)}>{t("產生連結")}</Button>;
+  }
+  const link = `${origin}/join/${student.inviteCode}`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      message.success(t("已複製連結"));
+    } catch {
+      message.error(t("無法複製，請手動選取連結"));
+    }
+  };
+  return (
+    <Space.Compact className={styles.linkCell}>
+      <Input readOnly value={link} aria-label={t("學生 {0} 的邀請連結", [student.name])} onFocus={(event) => event.target.select()} />
+      <Tooltip title={t("複製連結")}>
+        <Button icon={<CopyOutlined />} disabled={busy} aria-label={t("複製學生 {0} 的連結", [student.name])} onClick={copy} />
+      </Tooltip>
+      <Popconfirm title={t("重新產生 {0} 的連結？", [student.name])} description={t("之前發給他的連結會失效。")} okText={t("重新產生")} cancelText={t("取消")} onConfirm={() => make(t("已重新產生連結"), false)}>
+        <Tooltip title={t("重新產生連結")}>
+          <Button icon={<ReloadOutlined />} loading={busy} disabled={archived} aria-label={t("重新產生學生 {0} 的連結", [student.name])} />
+        </Tooltip>
+      </Popconfirm>
+    </Space.Compact>
+  );
+}
+
+type Edit = { id: string; studentNo: string; name: string; email: string };
+
+function RosterContent({ classId, students, studentAgents, assignable, archived }: Required<Props>) {
+  const { t } = useI18n();
+  const act = useAct();
   const [dialog, setDialog] = useState<"paste" | "add" | "assign" | "unassign" | InviteMode | null>(null);
   const [selected, setSelected] = useState<Key[]>([]);
+  // One row is edited at a time, in place; opening another row drops what was typed in the first.
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const { pending, refresh } = useRefresh();
+  const [savingNow, setSavingNow] = useState(false);
+  const [fillingNow, setFillingNow] = useState(false);
+  const saving = savingNow || pending;
+  const filling = fillingNow || pending;
+  // The links carry this site's address, which the server does not know; read once the page is in the browser.
+  const origin = useSyncExternalStore(() => () => {}, () => window.location.origin, () => "");
   const bound = students.filter((s) => s.bound).length;
+  const withLink = students.filter((s) => !s.bound && s.inviteCode);
+  const withoutLink = students.filter((s) => !s.bound && !s.inviteCode);
   // A student removed since the selection was made is no longer chosen, so a change never names someone who is gone.
   const studentIds = useMemo(() => {
     const present = new Set(students.map((s) => s.id));
@@ -326,100 +382,201 @@ export function RosterPanel({ classId, students, studentAgents, assignable, arch
     return byStudent;
   }, [studentAgents]);
   const problemLabel = (problem: NonNullable<StudentAgentRow["problem"]>) => ({ archived: t("已封存"), unpublished: t("尚未發布"), projectInactive: t("專案已停用") })[problem];
+
+  const save = async () => {
+    if (!edit || saving) return;
+    setSavingNow(true);
+    try {
+      // A student who has bound an account since the row was opened has no email field any more; the stale text is not sent.
+      const bound = students.find((s) => s.id === edit.id)?.bound ?? false;
+      const result = await act(updateStudentAction(classId, edit.id, { studentNo: edit.studentNo, name: edit.name, email: bound ? "" : edit.email }), { ok: t("已儲存"), refresh: false });
+      // The row stays open until the saved values are on screen, so it does not flash back to the old ones.
+      if (result.ok) refresh(() => setEdit(null));
+    } finally {
+      setSavingNow(false);
+    }
+  };
+  const fillMissing = async () => {
+    if (filling) return;
+    setFillingNow(true);
+    try {
+      const result = await act(issueInvitesAction(classId, "all", true), { ok: t("已產生連結"), refresh: false });
+      if (result.ok) refresh();
+    } finally {
+      setFillingNow(false);
+    }
+  };
+  const editing = (student: RosterStudent) => (edit?.id === student.id ? edit : null);
+  const keys = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape") setEdit(null);
+  };
+
   return (
-    <App component={false}>
-      <section className={styles.roster} aria-labelledby="roster-title">
-        <header className={styles.header}>
-          <h2 id="roster-title" className={styles.sectionTitle}>{t("名單")}</h2>
-          <Space wrap>
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: [
-                  { key: "template", icon: <FileTextOutlined />, label: t("取得試算表範本") },
-                  // Nothing to download from an empty list.
-                  ...(students.length ? [{ key: "current", icon: <DownloadOutlined />, label: t("下載當前名單") }] : []),
-                  { key: "import", icon: <UploadOutlined />, label: t("從試算表匯入"), disabled: archived },
-                ],
-                onClick: ({ key }) => {
-                  if (key === "template") download(t("名單範本") + ".csv", rosterCsv());
-                  else if (key === "current") download(t("班級名單") + ".csv", rosterCsv(students));
-                  else setDialog("paste");
-                },
-              }}
-            >
-              <Tooltip title={t("試算表")}>
-                <Button icon={<FileExcelOutlined />} aria-label={t("試算表")} aria-haspopup="menu" />
-              </Tooltip>
-            </Dropdown>
-            <Button icon={<LinkOutlined />} disabled={archived || students.length === bound} onClick={() => setDialog("all")}>{t("邀請連結")}</Button>
-            <Button icon={<PlusOutlined />} disabled={archived} onClick={() => setDialog("add")}>{t("新增學生")}</Button>
-          </Space>
-        </header>
-        {studentIds.length > 0 && (
-          <div className={styles.selectionBar} role="status">
-            <span>{t("已選 {0} 位", [studentIds.length])}</span>
-            <Button disabled={archived} onClick={() => setDialog("assign")}>{t("指派 Agent")}</Button>
-            <Button disabled={archived} onClick={() => setDialog("unassign")}>{t("取消指派 Agent")}</Button>
-            <Button disabled={archived} onClick={() => setDialog("selected")}>{t("產生邀請連結")}</Button>
-            <Button disabled={archived} danger onClick={() => setDialog("reset")}>{t("重置綁定")}</Button>
-            <Button type="link" onClick={() => setSelected([])}>{t("清除選取")}</Button>
-          </div>
-        )}
-        <Table
-          size="middle"
-          rowKey="id"
-          rowSelection={
-            archived
-              ? undefined
-              : {
-                  selectedRowKeys: studentIds,
-                  onChange: setSelected,
-                  // "All" is every student of the list, not only the page that is showing.
-                  selections: [Table.SELECTION_ALL, Table.SELECTION_NONE],
-                  getCheckboxProps: (student) => ({ "aria-label": t("選取學生 {0}", [student.name]) }),
-                }
-          }
-          pagination={students.length > 50 ? { pageSize: 50, hideOnSinglePage: true } : false}
-          dataSource={students}
-          locale={{ emptyText: t("名單還是空的。可以從試算表匯入，或一位一位新增。") }}
-          scroll={{ x: "max-content" }}
-          columns={[
-            { title: t("學號"), dataIndex: "studentNo", width: 160 },
-            { title: t("姓名"), dataIndex: "name" },
-            {
-              title: t("綁定狀態"),
-              dataIndex: "bound",
-              width: 140,
-              render: (isBound: boolean) =>
-                isBound ? <Tag icon={<CheckCircleOutlined />} color="success">{t("已綁定")}</Tag> : <Tag icon={<MinusCircleOutlined />}>{t("未綁定")}</Tag>,
+    <section className={styles.roster} aria-labelledby="roster-title">
+      <header className={styles.header}>
+        <h2 id="roster-title" className={styles.sectionTitle}>{t("名單")}</h2>
+        <Space wrap>
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                { key: "template", icon: <FileTextOutlined />, label: t("取得試算表範本") },
+                // Nothing to download from an empty list.
+                ...(students.length ? [{ key: "current", icon: <DownloadOutlined />, label: t("下載當前名單") }] : []),
+                // The links are on the page; this is the same list as a file to send out, made only when asked for.
+                ...(withLink.length ? [{ key: "links", icon: <DownloadOutlined />, label: t("下載邀請連結") }] : []),
+                { key: "import", icon: <UploadOutlined />, label: t("從試算表匯入"), disabled: archived },
+              ],
+              onClick: ({ key }) => {
+                if (key === "template") download(t("名單範本") + ".csv", rosterCsv());
+                else if (key === "current") download(t("班級名單") + ".csv", rosterCsv(students));
+                else if (key === "links") download(t("邀請連結") + ".csv", inviteCsv(withLink.map((s) => ({ studentNo: s.studentNo, name: s.name, code: s.inviteCode! })), origin));
+                else setDialog("paste");
+              },
+            }}
+          >
+            <Tooltip title={t("試算表")}>
+              <Button icon={<FileExcelOutlined />} aria-label={t("試算表")} aria-haspopup="menu" />
+            </Tooltip>
+          </Dropdown>
+          {withoutLink.length > 0 && !archived && (
+            <Popconfirm title={t("為 {0} 位學生產生連結？", [withoutLink.length])} description={t("如果之前已經發過連結給他們，舊的連結會失效。")} okText={t("產生連結")} cancelText={t("取消")} onConfirm={fillMissing}>
+              <Button loading={filling}>{t("為 {0} 位學生產生連結", [withoutLink.length])}</Button>
+            </Popconfirm>
+          )}
+          <Button icon={<PlusOutlined />} disabled={archived} onClick={() => setDialog("add")}>{t("新增學生")}</Button>
+        </Space>
+      </header>
+      {studentIds.length > 0 && (
+        <div className={styles.selectionBar} role="status">
+          <span>{t("已選 {0} 位", [studentIds.length])}</span>
+          <Button disabled={archived} onClick={() => setDialog("assign")}>{t("指派 Agent")}</Button>
+          <Button disabled={archived} onClick={() => setDialog("unassign")}>{t("取消指派 Agent")}</Button>
+          <Button disabled={archived} onClick={() => setDialog("renew")}>{t("重新產生連結")}</Button>
+          <Button disabled={archived} danger onClick={() => setDialog("reset")}>{t("重置綁定")}</Button>
+          <Button type="link" onClick={() => setSelected([])}>{t("清除選取")}</Button>
+        </div>
+      )}
+      <Table
+        size="middle"
+        rowKey="id"
+        rowSelection={
+          archived
+            ? undefined
+            : {
+                selectedRowKeys: studentIds,
+                onChange: setSelected,
+                // "All" is every student of the list, not only the page that is showing.
+                selections: [Table.SELECTION_ALL, Table.SELECTION_NONE],
+                getCheckboxProps: (student) => ({ "aria-label": t("選取學生 {0}", [student.name]) }),
+              }
+        }
+        pagination={students.length > 50 ? { pageSize: 50, hideOnSinglePage: true } : false}
+        dataSource={students}
+        locale={{ emptyText: t("名單還是空的。可以從試算表匯入，或一位一位新增。") }}
+        scroll={{ x: "max-content" }}
+        columns={[
+          {
+            title: t("學號"),
+            dataIndex: "studentNo",
+            width: 160,
+            render: (value: string, student) => {
+              const row = editing(student);
+              return row ? <Input aria-label={t("學號")} value={row.studentNo} maxLength={32} autoFocus onChange={(event) => setEdit({ ...row, studentNo: event.target.value })} onPressEnter={save} onKeyDown={keys} /> : value;
             },
-            {
-              title: t("個別指派的 Agent"),
-              render: (_, student) => {
-                const own = agentsOf.get(student.id) ?? [];
-                if (own.length === 0) return <span className={styles.meta}>-</span>;
+          },
+          {
+            title: t("姓名"),
+            dataIndex: "name",
+            render: (value: string, student) => {
+              const row = editing(student);
+              return row ? <Input aria-label={t("姓名")} value={row.name} maxLength={80} onChange={(event) => setEdit({ ...row, name: event.target.value })} onPressEnter={save} onKeyDown={keys} /> : value;
+            },
+          },
+          {
+            title: t("綁定狀態"),
+            width: 240,
+            render: (_, student) => {
+              const row = editing(student);
+              if (student.bound) return <Tag icon={<CheckCircleOutlined />} color="success">{t("已綁定")}</Tag>;
+              if (row) {
                 return (
-                  <Space size={[4, 4]} wrap>
-                    {own.map((a) => (
-                      <Tag key={a.agentId} color={a.problem ? "warning" : undefined} title={a.problem ? problemLabel(a.problem) : undefined}>{a.name}</Tag>
-                    ))}
+                  <Input
+                    aria-label={t("學生的 Google 帳號（選填）")}
+                    placeholder={t("學生的 Google 帳號（選填）")}
+                    value={row.email}
+                    maxLength={254}
+                    autoComplete="off"
+                    spellCheck={false}
+                    inputMode="email"
+                    onChange={(event) => setEdit({ ...row, email: event.target.value })}
+                    onPressEnter={save}
+                    onKeyDown={keys}
+                  />
+                );
+              }
+              if (student.pendingEmail) {
+                return (
+                  <Space orientation="vertical" size={2}>
+                    <Tag icon={<ClockCircleOutlined />} color="processing">{t("待綁定")}</Tag>
+                    <span className={styles.meta}>{student.pendingEmail}</span>
                   </Space>
                 );
-              },
+              }
+              return <Tag icon={<MinusCircleOutlined />}>{t("未綁定")}</Tag>;
             },
-            { title: <span className={styles.srOnly}>{t("移除")}</span>, width: 100, render: (_, student) => <RemoveButton classId={classId} student={student} disabled={archived} /> },
-          ]}
-        />
-        <p className={styles.hint}>{t("{0} 位學生，已綁定 {1} 位", [students.length, bound])}</p>
-        <p className={styles.hint}>{t("勾選學生後可以指派個別的 Agent、產生邀請連結或重置綁定；全班共用的 Agent 在「Agent 指派」分頁。")}</p>
-        {dialog === "paste" && <PasteModal classId={classId} onClose={() => setDialog(null)} />}
-        {dialog === "add" && <AddModal classId={classId} onClose={() => setDialog(null)} />}
-        {(dialog === "all" || dialog === "selected" || dialog === "reset") && <InviteModal mode={dialog} classId={classId} studentIds={studentIds} onClose={() => setDialog(null)} />}
-        {(dialog === "assign" || dialog === "unassign") && (
-          <AgentModal mode={dialog} classId={classId} studentIds={studentIds} studentAgents={studentAgents} assignable={assignable} onClose={() => setDialog(null)} />
-        )}
-      </section>
+          },
+          { title: t("邀請連結"), width: 340, render: (_, student) => <InviteLink classId={classId} student={student} origin={origin} archived={archived} /> },
+          {
+            title: t("個別指派的 Agent"),
+            render: (_, student) => {
+              const own = agentsOf.get(student.id) ?? [];
+              if (own.length === 0) return <span className={styles.meta}>-</span>;
+              return (
+                <Space size={[4, 4]} wrap>
+                  {own.map((a) => (
+                    <Tag key={a.agentId} color={a.problem ? "warning" : undefined} title={a.problem ? problemLabel(a.problem) : undefined}>{a.name}</Tag>
+                  ))}
+                </Space>
+              );
+            },
+          },
+          {
+            title: <span className={styles.srOnly}>{t("操作")}</span>,
+            width: 160,
+            render: (_, student) =>
+              editing(student) ? (
+                <Space size={4}>
+                  <Button type="link" loading={saving} onClick={save}>{t("儲存")}</Button>
+                  <Button type="link" disabled={saving} onClick={() => setEdit(null)}>{t("取消")}</Button>
+                </Space>
+              ) : (
+                <Space size={0}>
+                  <Button type="link" disabled={archived} aria-label={t("編輯學生 {0}", [student.name])} onClick={() => setEdit({ id: student.id, studentNo: student.studentNo, name: student.name, email: student.pendingEmail ?? "" })}>{t("編輯")}</Button>
+                  <RemoveButton classId={classId} student={student} disabled={archived} />
+                </Space>
+              ),
+          },
+        ]}
+      />
+      <p className={styles.hint}>{t("{0} 位學生，已綁定 {1} 位", [students.length, bound])}</p>
+      <p className={styles.hint}>{t("每位學生有自己專屬的連結，第一個用它登入的 Google 帳號會被綁定；若事先填了學生的帳號，學生登入時會自動綁定。系統不寄信，請把連結發給學生。")}</p>
+      <p className={styles.hint}>{t("勾選學生後可以指派個別的 Agent、重新產生連結或重置綁定；全班共用的 Agent 在「Agent 指派」分頁。")}</p>
+      {dialog === "paste" && <PasteModal classId={classId} onClose={() => setDialog(null)} />}
+      {dialog === "add" && <AddModal classId={classId} onClose={() => setDialog(null)} />}
+      {(dialog === "renew" || dialog === "reset") && <InviteModal mode={dialog} classId={classId} studentIds={studentIds} onClose={() => setDialog(null)} />}
+      {(dialog === "assign" || dialog === "unassign") && (
+        <AgentModal mode={dialog} classId={classId} studentIds={studentIds} studentAgents={studentAgents} assignable={assignable} onClose={() => setDialog(null)} />
+      )}
+    </section>
+  );
+}
+
+// Everything that shows a message is a child of <App>, which is why RosterPanel itself uses no useAct.
+export function RosterPanel({ classId, students, studentAgents, assignable, archived = false }: Props) {
+  return (
+    <App component={false}>
+      <RosterContent classId={classId} students={students} studentAgents={studentAgents} assignable={assignable} archived={archived} />
     </App>
   );
 }

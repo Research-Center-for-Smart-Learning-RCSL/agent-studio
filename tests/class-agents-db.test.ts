@@ -80,7 +80,7 @@ describe.skipIf(!url)("class agents", () => {
       await lib.assignAgent(t1, id, "a-p1");
       expect(await ids(t1, id)).toEqual([]);
       const c2 = await make(t2);
-      expect(await lib.listAssignableAgents(t2, c2)).toEqual([{ id: "a-p2", name: "Charlie", projectName: "Proj Two", organizationName: "Org Two" }]);
+      expect(await lib.listAssignableAgents(t2, c2)).toEqual([{ id: "a-p2", name: "Charlie", projectName: "Proj Two", organizationName: "Org Two", projectId: "p2", organizationId: "o2" }]);
     });
 
     it("lists in organization, project, then agent name order", async () => {
@@ -93,7 +93,7 @@ describe.skipIf(!url)("class agents", () => {
     it("adds an agent and records which one, and the class lists it as usable", async () => {
       const id = await make();
       expect(await lib.assignAgent(t1, id, "a-p1")).toEqual({ added: true });
-      expect(await lib.listAssignedAgents(t1, id)).toEqual([{ id: "a-p1", name: "Alpha", projectName: "Proj One", organizationName: "Org One", problem: null }]);
+      expect(await lib.listAssignedAgents(t1, id)).toEqual([{ id: "a-p1", name: "Alpha", projectName: "Proj One", organizationName: "Org One", projectId: "p1", organizationId: "o1", problem: null }]);
       expect(await audit("class.agent_add")).toEqual([{ actor: "t1@example.com", detail: { agent: "a-p1" } }]);
     });
 

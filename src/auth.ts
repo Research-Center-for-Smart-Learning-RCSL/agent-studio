@@ -6,8 +6,10 @@ import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { env } from "@/lib/env";
 import { recordLogin } from "@/lib/login-events";
+import { claimPendingBindings } from "@/lib/class-join";
 import { recordGoogleSub } from "@/lib/google-account";
 import { googleSubOf } from "@/lib/google-sub";
+import { logEvent, shortMessage } from "@/lib/request-log";
 
 // Local development only: sign in as any email without Google.
 const devLogin =
@@ -49,6 +51,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
       await recordLogin(email);
       await recordGoogleSub(email, googleSubOf(profile));
+      // Signing in must never fail because of a class; a student left waiting is bound at the next sign-in.
+      await claimPendingBindings(email).catch((error) => logEvent("claim_pending_failed", { message: shortMessage(error) }));
       return true;
     },
     async jwt({ token, profile, user }) {

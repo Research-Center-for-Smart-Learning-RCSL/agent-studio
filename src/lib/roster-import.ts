@@ -16,6 +16,10 @@ export const PROBLEMS = {
   badName: "姓名含有不能使用的字元",
   repeated: "這個學號在貼上的內容中重複",
   exists: "這個班級已有這個學號",
+  badEmail: "電子郵件的格式不正確",
+  emailTaken: "班上已有學生使用這個電子郵件",
+  alreadyBound: "這位學生已經綁定帳號，要換帳號請先重置綁定",
+  notFound: "找不到這位學生",
 } as const;
 
 export type Problem = (typeof PROBLEMS)[keyof typeof PROBLEMS];
@@ -137,7 +141,7 @@ export function parseRosterText(text: string): { rows: ParsedRow[]; tooMany: boo
   return { rows, tooMany };
 }
 
-function problemOf(row: ParsedRow): Problem | null {
+export function studentProblem(row: ParsedRow): Problem | null {
   if (!row.studentNo) return PROBLEMS.noStudentNo;
   if (row.studentNo.length > MAX_STUDENT_NO) return PROBLEMS.studentNoTooLong;
   // Format characters (zero-width spaces and the like) are invisible, so two numbers that look equal would differ.
@@ -159,7 +163,7 @@ export function planRoster(rows: ParsedRow[], existing: ReadonlyMap<string, stri
   const seen = new Set<string>();
   return rows.map((raw): PlannedRow => {
     const row = { ...raw, studentNo: normalizeStudentNo(raw.studentNo) };
-    const problem = problemOf(row);
+    const problem = studentProblem(row);
     if (problem) return { ...row, action: "error", reason: problem };
     if (seen.has(row.studentNo)) return { ...row, action: "error", reason: PROBLEMS.repeated };
     seen.add(row.studentNo);
@@ -176,4 +180,17 @@ export function countPlan(plan: readonly PlannedRow[]): PlanCounts {
   const counts: PlanCounts = { add: 0, rename: 0, same: 0, error: 0 };
   for (const row of plan) counts[row.action]++;
   return counts;
+}
+
+const MAX_EMAIL = 254;
+
+/**
+ * The address a teacher typed for a student, as the accounts are keyed: lower case and trimmed. Empty means none. Only the
+ * shape is checked; whether it is a real Google account is learned when the student signs in.
+ */
+export function parseEmail(value: string): { email: string | null; problem?: Problem } {
+  const email = value.normalize("NFKC").trim().toLowerCase();
+  if (!email) return { email: null };
+  if (email.length > MAX_EMAIL || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /[\p{Cc}\p{Cf}]/u.test(email)) return { email: null, problem: PROBLEMS.badEmail };
+  return { email };
 }

@@ -350,12 +350,16 @@ export const roster = pgTable(
       .references(() => classes.id, { onDelete: "cascade" }),
     studentNo: text("student_no").notNull(),
     name: text("name").notNull(),
-    /** SHA-256 of the personal invite code; the code itself is shown once, when it is issued or reset. */
+    /** SHA-256 of the personal invite code; the code is not stored but derived again from the row and `inviteGeneration` (see invite-code.ts). */
     inviteHash: text("invite_hash").notNull(),
     boundEmail: text("bound_email").references(() => users.email, { onDelete: "set null" }),
     /** The Google account ID (see users.googleSub) at binding time, which is what the chat backend and Logs know the student by. */
     boundSub: text("bound_sub"),
     boundAt: timestamp("bound_at", { withTimezone: true }),
+    /** An email the teacher expects this student to sign in with; the first sign-in with it binds the row (see claimPendingBindings). */
+    pendingEmail: text("pending_email"),
+    /** How many links this row has had. The code is derived from the row and this number, so a teacher can see the link again without it being stored; 0 means none has been made. */
+    inviteGeneration: integer("invite_generation").notNull().default(0),
     removedAt: timestamp("removed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -364,6 +368,7 @@ export const roster = pgTable(
     // A removed row frees its student number and its account, so the same person can be added again.
     uniqueIndex("roster_active_student_no_uq").on(t.classId, t.studentNo).where(sql`${t.removedAt} is null`),
     uniqueIndex("roster_active_bound_email_uq").on(t.classId, t.boundEmail).where(sql`${t.removedAt} is null`),
+    uniqueIndex("roster_active_pending_email_uq").on(t.classId, t.pendingEmail).where(sql`${t.removedAt} is null and ${t.pendingEmail} is not null`),
     index("roster_bound_sub_idx").on(t.boundSub),
   ],
 );

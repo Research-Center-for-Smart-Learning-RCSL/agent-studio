@@ -85,6 +85,10 @@ a.card:hover { border-color: var(--studio-accent); }
 .teacherRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--studio-border); }
 .teacherName { min-width: 0; overflow-wrap: anywhere; }
 .addTeacher { width: 100%; max-width: 480px; }
+.linkCell { min-width: 17rem; }
+.picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 8px; width: 100%; min-width: 0; }
+.addAgent { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; max-width: 720px; }
+.addAgent > .picker { flex: 1 1 24rem; }
 
 @media (max-width: 860px) {
   .pair { grid-template-columns: 1fr; }
