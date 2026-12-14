@@ -113,6 +113,27 @@ describe.skipIf(!url)("roster", () => {
       expect(await join.claimPendingBindings("later@example.com")).toBe(0);
     });
 
+    it("waits for the first sign-in when the account exists but has never signed in, so no row is bound without a Google id", async () => {
+      const join = await import("../src/lib/class-join");
+      await sql("update users set google_sub = null where email = 's@example.com'");
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Alice", email: "s@example.com" });
+      expect(await bound("1")).toEqual({ bound_email: null, bound_sub: null, pending_email: "s@example.com" });
+      await sql("update users set google_sub = 'sub-first' where email = 's@example.com'");
+      expect(await join.claimPendingBindings("s@example.com")).toBe(1);
+      expect(await bound("1")).toEqual({ bound_email: "s@example.com", bound_sub: "sub-first", pending_email: null });
+    });
+
+    it("stops another student waiting for an account once a link binds that account", async () => {
+      const join = await import("../src/lib/class-join");
+      await lib.addStudent(teacher, classId, { studentNo: "1", name: "Y", email: "later@example.com" });
+      await lib.addStudent(teacher, classId, { studentNo: "2", name: "Z" });
+      await sql("insert into users (email, google_sub) values ('later@example.com', null)");
+      const z = (await lib.listRoster(teacher, classId)).find((s) => s.studentNo === "2")!;
+      await join.bindInvite("later@example.com", z.inviteCode!);
+      expect((await bound("1")).pending_email).toBeNull();
+      expect((await bound("2")).bound_email).toBe("later@example.com");
+    });
+
     it("does not bind a student of an archived class, or an account that already holds another student of the class", async () => {
       const join = await import("../src/lib/class-join");
       await lib.addStudent(teacher, classId, { studentNo: "1", name: "Alice", email: "s@example.com" });

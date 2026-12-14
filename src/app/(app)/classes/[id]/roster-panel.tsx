@@ -7,7 +7,7 @@ import { useI18n } from "@/lib/i18n-client";
 import type { PlanCounts, PlannedRow } from "@/lib/roster-import";
 import { inviteCsv, rosterCsv } from "@/lib/roster-csv";
 import type { RosterStudent } from "@/lib/roster";
-import { useAct } from "../use-act";
+import { useAct, useRefresh } from "../use-act";
 import { assignStudentAgentsAction, unassignStudentAgentsAction } from "./agent-actions";
 import { AgentPicker } from "./agent-picker";
 import type { AgentRow } from "./agent-groups";
@@ -309,19 +309,24 @@ function InviteLink({ classId, student, origin, archived }: { classId: string; s
   const { t } = useI18n();
   const act = useAct();
   const { message } = App.useApp();
-  const [busy, setBusy] = useState(false);
+  const { pending, refresh } = useRefresh();
+  const [working, setWorking] = useState(false);
+  // Busy until the new data is on screen, so the old (now dead) link cannot be copied in the meantime.
+  const busy = working || pending;
   if (student.bound) return <span className={styles.meta}>-</span>;
-  const make = async (ok: string) => {
+  const make = async (ok: string, missingOnly: boolean) => {
     if (busy) return;
-    setBusy(true);
+    setWorking(true);
     try {
-      await act(issueInvitesAction(classId, [student.id]), { ok });
+      const result = await act(issueInvitesAction(classId, [student.id], missingOnly), { ok, refresh: false });
+      if (result.ok) refresh();
     } finally {
-      setBusy(false);
+      setWorking(false);
     }
   };
   if (!student.inviteCode) {
-    return <Button size="small" loading={busy} disabled={archived} onClick={() => make(t("已產生連結"))}>{t("產生連結")}</Button>;
+    // Only a missing link is made: from a page that is out of date, this must not replace one that was already sent.
+    return <Button size="small" loading={busy} disabled={archived} onClick={() => make(t("已產生連結"), true)}>{t("產生連結")}</Button>;
   }
   const link = `${origin}/join/${student.inviteCode}`;
   const copy = async () => {
@@ -336,9 +341,9 @@ function InviteLink({ classId, student, origin, archived }: { classId: string; s
     <Space.Compact className={styles.linkCell}>
       <Input readOnly value={link} aria-label={t("學生 {0} 的邀請連結", [student.name])} onFocus={(event) => event.target.select()} />
       <Tooltip title={t("複製連結")}>
-        <Button icon={<CopyOutlined />} aria-label={t("複製學生 {0} 的連結", [student.name])} onClick={copy} />
+        <Button icon={<CopyOutlined />} disabled={busy} aria-label={t("複製學生 {0} 的連結", [student.name])} onClick={copy} />
       </Tooltip>
-      <Popconfirm title={t("重新產生 {0} 的連結？", [student.name])} description={t("之前發給他的連結會失效。")} okText={t("重新產生")} cancelText={t("取消")} onConfirm={() => make(t("已重新產生連結"))}>
+      <Popconfirm title={t("重新產生 {0} 的連結？", [student.name])} description={t("之前發給他的連結會失效。")} okText={t("重新產生")} cancelText={t("取消")} onConfirm={() => make(t("已重新產生連結"), false)}>
         <Tooltip title={t("重新產生連結")}>
           <Button icon={<ReloadOutlined />} loading={busy} disabled={archived} aria-label={t("重新產生學生 {0} 的連結", [student.name])} />
         </Tooltip>
@@ -356,8 +361,11 @@ function RosterContent({ classId, students, studentAgents, assignable, archived 
   const [selected, setSelected] = useState<Key[]>([]);
   // One row is edited at a time, in place; opening another row drops what was typed in the first.
   const [edit, setEdit] = useState<Edit | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [filling, setFilling] = useState(false);
+  const { pending, refresh } = useRefresh();
+  const [savingNow, setSavingNow] = useState(false);
+  const [fillingNow, setFillingNow] = useState(false);
+  const saving = savingNow || pending;
+  const filling = fillingNow || pending;
   // The links carry this site's address, which the server does not know; read once the page is in the browser.
   const origin = useSyncExternalStore(() => () => {}, () => window.location.origin, () => "");
   const bound = students.filter((s) => s.bound).length;
@@ -377,21 +385,25 @@ function RosterContent({ classId, students, studentAgents, assignable, archived 
 
   const save = async () => {
     if (!edit || saving) return;
-    setSaving(true);
+    setSavingNow(true);
     try {
-      const result = await act(updateStudentAction(classId, edit.id, { studentNo: edit.studentNo, name: edit.name, email: edit.email }), { ok: t("已儲存") });
-      if (result.ok) setEdit(null);
+      // A student who has bound an account since the row was opened has no email field any more; the stale text is not sent.
+      const bound = students.find((s) => s.id === edit.id)?.bound ?? false;
+      const result = await act(updateStudentAction(classId, edit.id, { studentNo: edit.studentNo, name: edit.name, email: bound ? "" : edit.email }), { ok: t("已儲存"), refresh: false });
+      // The row stays open until the saved values are on screen, so it does not flash back to the old ones.
+      if (result.ok) refresh(() => setEdit(null));
     } finally {
-      setSaving(false);
+      setSavingNow(false);
     }
   };
   const fillMissing = async () => {
     if (filling) return;
-    setFilling(true);
+    setFillingNow(true);
     try {
-      await act(issueInvitesAction(classId, "all", true), { ok: t("已產生連結") });
+      const result = await act(issueInvitesAction(classId, "all", true), { ok: t("已產生連結"), refresh: false });
+      if (result.ok) refresh();
     } finally {
-      setFilling(false);
+      setFillingNow(false);
     }
   };
   const editing = (student: RosterStudent) => (edit?.id === student.id ? edit : null);

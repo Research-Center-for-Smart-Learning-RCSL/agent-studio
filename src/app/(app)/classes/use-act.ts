@@ -1,5 +1,6 @@
 "use client";
 
+import { useTransition } from "react";
 import { App } from "antd";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n-client";
@@ -21,4 +22,20 @@ export function useAct() {
     }
     return result;
   };
+}
+
+/**
+ * Refreshes the page and says when the new data has arrived. router.refresh() returns at once, so a screen that
+ * changes its own state right after it shows the old data for a moment; `settle` runs in the same transition, so its
+ * state change and the new data are shown together, and `pending` stays true until then.
+ */
+export function useRefresh() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const refresh = (settle?: () => void) =>
+    start(() => {
+      router.refresh();
+      settle?.();
+    });
+  return { pending, refresh };
 }

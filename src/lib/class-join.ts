@@ -71,6 +71,8 @@ export async function bindInvite(email: string, code: string): Promise<InviteSta
         .where(and(eq(roster.id, rosterId), eq(roster.inviteHash, hashInviteCode(code)), isNull(roster.boundEmail), isNull(roster.removedAt)))
         .returning({ id: roster.id });
       if (updated.length === 0) return;
+      // Another student of this class waiting for the same account can never be claimed now, so it stops waiting.
+      await tx.update(roster).set({ pendingEmail: null }).where(and(eq(roster.classId, classId), eq(roster.pendingEmail, email), isNull(roster.removedAt)));
       await tx.insert(auditEvents).values({ actor: null, action: "roster.bind", targetType: "class", targetId: classId, detail: { rosterId } });
     });
   } catch (error) {
@@ -86,16 +88,24 @@ export async function bindInvite(email: string, code: string): Promise<InviteSta
  * Binds the account to every student whose teacher gave this email in advance, so such a student needs no link. It runs
  * when the account signs in, and when a teacher adds the email of an account that already exists. Only a student of
  * an active class who has no account yet is claimed, and never when this account already holds another student of the
- * same class; that student stays waiting. Several students cannot wait for one email in a class (a unique index).
+ * same class; that student stays waiting. An account that has never signed in has no Google ID yet (an administrator
+ * can add one by email), and a row bound without it would never count in the usage results, so it waits for the sign-in. Several students cannot wait for one email in a class (a unique index).
  * Returns how many were bound. The audit event has the roster row and no account, as for a link.
  */
 export async function claimPendingBindings(email: string): Promise<number> {
   return db.transaction(async (tx) => {
+    // The class rows are locked in a fixed order, as every roster change locks its class, so an archive cannot slip in
+    // between the check and the write and two such statements cannot wait on each other.
+    await tx.execute(sql`
+      select c.id from classes c
+      where c.archived_at is null
+        and c.id in (select r.class_id from roster r where r.pending_email = ${email} and r.bound_email is null and r.removed_at is null)
+      order by c.id for update`);
     const claimed = await tx.execute<{ id: string; class_id: string }>(sql`
       update roster r
       set bound_email = u.email, bound_sub = u.google_sub, bound_at = now(), pending_email = null
       from users u, classes c
-      where u.email = ${email} and c.id = r.class_id and c.archived_at is null
+      where u.email = ${email} and u.google_sub is not null and c.id = r.class_id and c.archived_at is null
         and r.pending_email = u.email and r.bound_email is null and r.removed_at is null
         and not exists (select 1 from roster o where o.class_id = r.class_id and o.bound_email = u.email and o.removed_at is null)
       returning r.id, r.class_id`);

@@ -19,16 +19,18 @@ function Content({ classId, archived, assigned, assignable }: Props) {
   const { message } = App.useApp();
   const [choice, setChoice] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // An agent that stopped being offered since it was picked (another teacher, a refresh) is not added from a stale choice.
+  const offered = assignable.some((agent) => agent.id === choice) ? choice : undefined;
 
   const problemLabel = (problem: NonNullable<AssignedRow["problem"]>) =>
     ({ archived: t("已封存"), unpublished: t("尚未發布"), projectInactive: t("專案已停用") })[problem];
 
   const add = async () => {
     // Enter on the select can fire again while the button is loading.
-    if (busy || !choice) return;
+    if (busy || !offered) return;
     setBusy(true);
     try {
-      const result = await act(assignAgentAction(classId, choice));
+      const result = await act(assignAgentAction(classId, offered));
       if (!result.ok) return;
       message.success(result.data?.added ? t("已指派 Agent") : t("這個 Agent 已經指派給班級"));
       setChoice(undefined);
@@ -55,7 +57,7 @@ function Content({ classId, archived, assigned, assignable }: Props) {
       <p className={styles.hint}>{t("這裡指派的是全班都能用的 Agent。要讓不同學生用不同的 Agent，請到「名單」分頁勾選學生後指派；學生能用的是全班的加上自己的。")}</p>
       <div className={styles.addAgent}>
         <AgentPicker agents={assignable} value={choice} onChange={setChoice} disabled={archived} />
-        <Button type="primary" loading={busy} disabled={archived || !choice} onClick={add}>{t("加入")}</Button>
+        <Button type="primary" loading={busy} disabled={archived || !offered} onClick={add}>{t("加入")}</Button>
       </div>
       <Table<AssignedRow>
         rowKey="id"
