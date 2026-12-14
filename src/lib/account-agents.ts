@@ -20,7 +20,7 @@ export async function usableAgents(ids: string[]): Promise<UsableAgent[]> {
 
 export type AccountAgents =
   | { restricted: false }
-  | { restricted: true; agents: UsableAgent[] };
+  | { restricted: true; agents: (UsableAgent & { group: string })[] };
 
 /**
  * What the chat backend may let an account use. An account that is a student of a class that is not archived, and not
@@ -34,6 +34,9 @@ export type AccountAgents =
  * mismatch into a student nobody restricts. For the same reason one matched row that is staff and still `full` frees
  * the account, even when another matched row is staff in `class` mode. Agents that cannot be used right now (a draft, archived, or in a
  * deactivated project) are left out, so a student whose agents are all unusable gets an empty list, not freedom.
+ *
+ * Each agent carries the `group` the chat app shows it under: the name of a class that gave it (the first by name when
+ * several did, so an agent is listed once), or an empty string when only the teacher gave it to the student by name.
  */
 export async function agentsForAccount(account: Account): Promise<AccountAgents> {
   // With neither, both conditions below would drop their account test and match every row.
@@ -55,19 +58,25 @@ export async function agentsForAccount(account: Account): Promise<AccountAgents>
   if (staff) return { restricted: false };
 
   const bound = await db
-    .select({ id: roster.id, classId: roster.classId })
+    .select({ id: roster.id, classId: roster.classId, className: classes.name })
     .from(roster)
     .innerJoin(classes, eq(classes.id, roster.classId))
     .where(and(named(roster.boundEmail, roster.boundSub), isNull(roster.removedAt), isNull(classes.archivedAt)));
   if (bound.length === 0) return { restricted: false };
 
   const [ofClasses, ofStudents] = await Promise.all([
-    db.select({ id: classAgents.agentId }).from(classAgents).where(inArray(classAgents.classId, bound.map((b) => b.classId))),
+    db.select({ id: classAgents.agentId, classId: classAgents.classId }).from(classAgents).where(inArray(classAgents.classId, bound.map((b) => b.classId))),
     db.select({ id: rosterAgents.agentId }).from(rosterAgents).where(inArray(rosterAgents.rosterId, bound.map((b) => b.id))),
   ]);
   const ids = [...new Set([...ofClasses, ...ofStudents].map((r) => r.id))];
   if (ids.length === 0) return { restricted: true, agents: [] };
 
   const usable = await usableAgents(ids);
-  return { restricted: true, agents: usable };
+  const classNames = new Map(bound.map((b) => [b.classId, b.className]));
+  const groupOf = (agentId: string) =>
+    ofClasses
+      .filter((row) => row.id === agentId)
+      .map((row) => classNames.get(row.classId) ?? "")
+      .sort((a, b) => a.localeCompare(b) || (a < b ? -1 : a > b ? 1 : 0))[0] ?? "";
+  return { restricted: true, agents: usable.map((agent) => ({ ...agent, group: groupOf(agent.id) })) };
 }

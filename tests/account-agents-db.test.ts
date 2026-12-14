@@ -72,7 +72,34 @@ describe.skipIf(!url)("agents of an account", () => {
     const c = await make();
     await student(c, "1", "s1@example.com");
     await classGets(c, "a-1");
-    expect(await lib.agentsForAccount({ email: "s1@example.com" })).toEqual({ restricted: true, agents: [{ id: "a-1", name: "Alpha", organization: "Org One", project: "Proj One" }] });
+    expect(await lib.agentsForAccount({ email: "s1@example.com" })).toEqual({ restricted: true, agents: [{ id: "a-1", name: "Alpha", organization: "Org One", project: "Proj One", group: "Section A" }] });
+  });
+
+  describe("the group an agent is shown under", () => {
+    const groups = async (account: import("../src/lib/account-schema").Account) => {
+      const result = await lib.agentsForAccount(account);
+      return result.restricted ? Object.fromEntries(result.agents.map((a) => [a.id, a.group])) : "free";
+    };
+
+    it("is the class that gave the agent, the first by name when two did, and empty for one given by name only", async () => {
+      const b = (await classes.createClass(teacher, "Section B")).id;
+      const a = await make();
+      const [inA, inB] = [await student(a, "1", "s1@example.com"), await student(b, "7", "s1@example.com")];
+      await classGets(b, "a-1");
+      await classGets(a, "a-1");
+      await classGets(b, "a-2");
+      await studentGets(inA, "a-3");
+      await studentGets(inB, "a-3");
+      expect(await groups({ email: "s1@example.com" })).toEqual({ "a-1": "Section A", "a-2": "Section B", "a-3": "" });
+    });
+
+    it("names a class given to the student by name only when the class also holds the agent", async () => {
+      const a = await make();
+      const mine = await student(a, "1", "s1@example.com");
+      await classGets(a, "a-1");
+      await studentGets(mine, "a-1");
+      expect(await groups({ email: "s1@example.com" })).toEqual({ "a-1": "Section A" });
+    });
   });
 
   it("counts an agent held twice once", async () => {
