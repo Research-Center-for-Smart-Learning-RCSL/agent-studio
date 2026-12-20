@@ -215,8 +215,8 @@ describe("class page", () => {
     const html = await open();
     const at = (label: string) => html.indexOf(`>${label}<`);
     expect(at("Agent 指派")).toBeGreaterThan(-1);
-    expect(at("Agent 指派")).toBeLessThan(at("成果"));
-    expect(at("成果")).toBeLessThan(at("班級設定"));
+    expect(at("Agent 指派")).toBeLessThan(at("互動統計"));
+    expect(at("互動統計")).toBeLessThan(at("班級設定"));
     expect(html).toContain(`href="/classes/${row.id}?tab=results"`);
   });
 

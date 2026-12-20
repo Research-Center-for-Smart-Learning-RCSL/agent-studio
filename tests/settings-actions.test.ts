@@ -82,7 +82,7 @@ describe("class settings actions", () => {
   });
 
   it("refuses settings the form would refuse, with the message alone, and calls nothing", async () => {
-    expect(await saveSettingsAction(id, { ...input, redThreshold: 9, yellowThreshold: 4 })).toEqual({ ok: false, error: "黃燈門檻不能小於紅燈門檻" });
+    expect(await saveSettingsAction(id, { ...input, redThreshold: 9, yellowThreshold: 4 })).toEqual({ ok: false, error: "達標次數不能小於持續觀察起點" });
     expect(await saveSettingsAction(id, { ...input, countedInputs: [] })).toEqual({ ok: false, error: "至少要選一種輸入類型" });
     expect(await saveSettingsAction(id, { ...input, statsFrom: "2026-02-30" })).toEqual({ ok: false, error: "日期格式不正確" });
     expect((await saveSettingsAction(id, null)).ok).toBe(false);

@@ -21,13 +21,13 @@ const read = (i: ClassReportInput, t = zh) => readXlsx(xlsx(classReportSheets(i,
 
 describe("the results workbook", () => {
   it("has the table and a sheet that says what it covers", () => {
-    expect(read(input([student()])).map((s) => s.name)).toEqual(["成果", "說明"]);
+    expect(read(input([student()])).map((s) => s.name)).toEqual(["互動統計", "說明"]);
   });
 
   it("lists each student with the figures the tab shows", () => {
     const rows = grid(read(input([student()]))[0]);
-    expect(rows[0]).toEqual(["學號", "姓名", "綁定狀態", "有效互動數", "打字或說話", "Next 按鈕", "摸機器人", "附件", "對話數", "平均輪次", "最後使用", "燈號"]);
-    expect(rows[1]).toEqual(["41200001", "王小明", "已綁定", 7, 4, 2, 1, 0, 2, 3.5, "2026-12-02", "綠燈"]);
+    expect(rows[0]).toEqual(["學號", "姓名", "綁定狀態", "有效互動數", "打字或說話", "Next 按鈕", "摸機器人", "附件", "對話數", "平均輪次", "最後使用", "互動狀態"]);
+    expect(rows[1]).toEqual(["41200001", "王小明", "已綁定", 7, 4, 2, 1, 0, 2, 3.5, "2026-12-02", "已達標"]);
   });
 
   it("keeps a student number as text, so leading zeros are not lost", () => {
@@ -40,7 +40,7 @@ describe("the results workbook", () => {
     expect(rows[1]).toEqual(["2", "未綁", "未綁定", null, null, null, null, null, null, null, null, null]);
     expect(rows[2]).toEqual(["3", "無帳號", "帳號未知", null, null, null, null, null, null, null, null, null]);
     // A student who was looked up and did nothing really has zeros, and a red light.
-    expect(rows[3]).toEqual(["4", "真零", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "紅燈"]);
+    expect(rows[3]).toEqual(["4", "真零", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "需要關注"]);
   });
 
   it("totals only the kinds the class counts and says which are not counted in the headings", () => {
@@ -68,7 +68,7 @@ describe("the results workbook", () => {
     const about = grid(read(input([student()]))[1]);
     expect(about).toContainEqual(["班級", "Section A"]);
     expect(about).toContainEqual(["統計期間", "2026-09-14 至 2027-01-15"]);
-    expect(about).toContainEqual(["燈號門檻", "有效互動少於 3 為紅燈，少於 6 為黃燈"]);
+    expect(about).toContainEqual(["互動警示門檻", "需要關注 0–2 次 · 持續觀察 3–5 次 · 已達標 6 次以上"]);
     expect(about).toContainEqual(["計入的輸入", "打字或說話, Next 按鈕, 摸機器人, 附件"]);
     expect(about).toContainEqual(["匯出時間", "2026-12-13 09:05"]);
     expect(JSON.stringify(about)).toContain("機器人上的互動尚未計入");
@@ -90,7 +90,7 @@ describe("the results workbook", () => {
   it("is in the person's language", () => {
     const [table, about] = read(input([student()]), en);
     expect(grid(table)[0][0]).toBe(en("學號"));
-    expect(grid(table)[1][11]).toBe(en("綠燈"));
+    expect(grid(table)[1][11]).toBe(en("已達標"));
     expect(grid(about)[0][0]).toBe(en("班級"));
     expect(en("學號")).not.toBe("學號");
   });
@@ -104,9 +104,9 @@ describe("the time and the name of the file", () => {
   });
 
   it("names the file by the class, made safe, and the day", () => {
-    expect(reportFileName("通識英文 A 班", "2026-12-13 09:05", zh)).toBe("通識英文 A 班_成果_2026-12-13.xlsx");
+    expect(reportFileName("通識英文 A 班", "2026-12-13 09:05", zh)).toBe("通識英文 A 班_互動統計_2026-12-13.xlsx");
     expect(reportFileName('a/b\\c:d*e?"f<g>h|i', "2026-12-13 09:05", zh)).not.toMatch(/[\\/:*?"<>|]/);
-    expect(reportFileName("...", "2026-12-13 09:05", zh)).toBe("班級_成果_2026-12-13.xlsx");
-    expect(reportFileName("Class.xlsx", "2026-12-13 09:05", en)).toBe(`Class_${en("成果")}_2026-12-13.xlsx`);
+    expect(reportFileName("...", "2026-12-13 09:05", zh)).toBe("班級_互動統計_2026-12-13.xlsx");
+    expect(reportFileName("Class.xlsx", "2026-12-13 09:05", en)).toBe(`Class_${en("互動統計")}_2026-12-13.xlsx`);
   });
 });

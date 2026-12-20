@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, Space } from "antd";
-import { ExclamationCircleOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, Space, Tag } from "antd";
+import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
-import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
+import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
+import { MAX_THRESHOLD } from "@/lib/class-settings-input";
+import { lightRanges, type Light } from "@/lib/class-report";
+import { rangeText, statusLabels } from "@/lib/class-status-text";
 import { useAct } from "../use-act";
 import { useRouter } from "next/navigation";
 import { addTeacherAction, archiveClassAction, removeTeacherAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
@@ -25,27 +28,64 @@ type Props = { classId: string; classCode: string; archived: boolean; settings: 
 
 type FormValues = Omit<SettingsValues, "statsFrom" | "statsTo"> & { statsFrom: string; statsTo: string };
 
-function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "archived" | "settings">) {
+const LIGHT_ICON: Record<Light, React.ReactNode> = {
+  red: <CloseCircleOutlined />,
+  yellow: <ExclamationCircleOutlined />,
+  green: <CheckCircleOutlined />,
+};
+const LIGHT_COLOR: Record<Light, string> = { red: "error", yellow: "warning", green: "success" };
+
+/** Whole numbers from 0 to MAX_THRESHOLD, the second not below the first: what the server accepts. */
+const validPair = (red: unknown, yellow: unknown): [number, number] | null =>
+  Number.isInteger(red) && Number.isInteger(yellow) && (red as number) >= 0 && (yellow as number) >= (red as number) && (yellow as number) <= MAX_THRESHOLD
+    ? [red as number, yellow as number]
+    : null;
+
+/** What each status will cover with the thresholds as typed, before they are saved. */
+function RangesPreview({ red, yellow }: { red: unknown; yellow: unknown }) {
+  const { t } = useI18n();
+  const pair = validPair(red, yellow);
+  if (!pair) return <p className={styles.hint} role="status">{t("請先輸入有效的門檻，才能看到各狀態的範圍。")}</p>;
+  const ranges = lightRanges(pair[0], pair[1]);
+  const labels = statusLabels(t);
+  return (
+    <div role="status" aria-live="polite">
+      <ul className={styles.ranges} aria-label={t("各狀態的互動次數範圍")}>
+        {(["red", "yellow", "green"] as const).map((light) => (
+          <li key={light} className={ranges[light] ? styles.range : `${styles.range} ${styles.rangeOff}`}>
+            <Tag icon={LIGHT_ICON[light]} color={ranges[light] ? LIGHT_COLOR[light] : undefined}>{labels[light]}</Tag>
+            <span>{rangeText(ranges[light], t)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "classId" | "classCode" | "archived" | "settings">) {
   const { t } = useI18n();
   const act = useAct();
   const { message } = App.useApp();
   const [form] = Form.useForm<FormValues>();
   const [busy, setBusy] = useState(false);
-  const red = Form.useWatch("redThreshold", form) ?? settings.redThreshold;
-  const yellow = Form.useWatch("yellowThreshold", form) ?? settings.yellowThreshold;
+  // Undefined until the form is mounted; null once a field is cleared, which must not fall back to the saved value.
+  const watchedRed = Form.useWatch("redThreshold", form);
+  const watchedYellow = Form.useWatch("yellowThreshold", form);
+  const red = watchedRed === undefined ? settings.redThreshold : watchedRed;
+  const yellow = watchedYellow === undefined ? settings.yellowThreshold : watchedYellow;
 
   // Without these labels the stored kinds would be shown as their keys.
   const kindLabels: Record<ClassInputKind, string> = {
-    text: t("打字或說話"),
+    text: t("打字、說話、掃描 NFC 或 QR code、點選平板上的選項"),
     next_button: t("按下綠色的 Next 按鈕"),
     touch: t("摸機器人的身體部位（網頁上點畫面中的機器人，或摸實體機器人）"),
     attachment: t("傳送圖片或檔案"),
   };
-  const environments: { key: ClassInputEnvironment; title: string; empty: string }[] = [
-    { key: "both", title: t("網頁與機器人都有"), empty: "" },
-    { key: "web", title: t("只有網頁"), empty: "" },
-    { key: "robot", title: t("只有機器人"), empty: t("目前沒有只在機器人上才有的輸入。") },
-  ];
+  const environmentTags: Record<ClassInputEnvironment, string[]> = {
+    both: [t("網頁"), t("機器人")],
+    web: [t("網頁")],
+    robot: [t("機器人")],
+  };
 
   const submit = async (values: FormValues) => {
     // Enter in a field submits the form again even while the button is loading.
@@ -68,69 +108,79 @@ function BasicsForm({ classId, archived, settings }: Pick<Props, "classId" | "ar
       onFinish={submit}
       initialValues={{ ...settings, statsFrom: settings.statsFrom ?? "", statsTo: settings.statsTo ?? "" }}
     >
-      <Form.Item name="name" label={t("班級名稱")} rules={[{ required: true, whitespace: true, message: t("請輸入班級名稱") }, { max: 80, message: t("班級名稱最多 80 個字") }]}>
-        <Input maxLength={80} />
-      </Form.Item>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>
-          {t("燈號門檻")}
-          <Popover
-            trigger={["hover", "focus"]}
-            placement="rightTop"
-            content={<p className={styles.popover}>{t("每位學生在統計期間內的「有效互動數」決定燈號：少於紅燈門檻是紅燈，少於黃燈門檻是黃燈，其餘是綠燈。有效互動是成功回覆、且學生輸入不為空的一個回合，並且只計入下方勾選的輸入類型。紅燈門檻設為 0 時不會出現紅燈。")}</p>}
-          >
-            {/* A button, so the explanation opens from the keyboard (focus) and on a touch screen (a tap is a hover there) as well as on hover. Not "click" too: that closes what the hover just opened. */}
-            <Button type="text" size="small" className={styles.infoButton} icon={<ExclamationCircleOutlined />} aria-label={t("說明：燈號門檻")} />
-          </Popover>
-        </legend>
-        <div className={styles.pair}>
-          <Form.Item name="redThreshold" label={t("紅燈門檻")} rules={[{ required: true, type: "number", min: 0, max: 1000, message: t("門檻必須是 0 到 1000 的整數") }]}>
-            <InputNumber min={0} max={1000} precision={0} style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item name="yellowThreshold" label={t("黃燈門檻")} dependencies={["redThreshold"]} rules={[
-            { required: true, type: "number", min: 0, max: 1000, message: t("門檻必須是 0 到 1000 的整數") },
-            ({ getFieldValue }) => ({ validator: (_, value) => (value === undefined || value === null || value >= getFieldValue("redThreshold") ? Promise.resolve() : Promise.reject(new Error(t("黃燈門檻不能小於紅燈門檻")))) }),
-          ]}>
-            <InputNumber min={0} max={1000} precision={0} style={{ width: "100%" }} />
-          </Form.Item>
-        </div>
-        <p className={styles.hint}>{t("有效互動數少於 {0} 次為紅燈，少於 {1} 次為黃燈，其餘為綠燈。", [red, yellow])}</p>
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{t("統計期間")}</legend>
-        <div className={styles.pair}>
-          <Form.Item name="statsFrom" label={t("開始日期")}>
-            <Input type="date" />
-          </Form.Item>
-          <Form.Item name="statsTo" label={t("結束日期")} dependencies={["statsFrom"]} rules={[
-            ({ getFieldValue }) => ({ validator: (_, value) => (!value || !getFieldValue("statsFrom") || getFieldValue("statsFrom") <= value ? Promise.resolve() : Promise.reject(new Error(t("開始日期不能晚於結束日期")))) }),
-          ]}>
-            <Input type="date" />
-          </Form.Item>
-        </div>
-        <p className={styles.hint}>{t("兩天都計入；留空表示不限。")}</p>
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{t("計入有效互動的輸入")}</legend>
-        <p className={styles.hint}>{t("這裡的「環境」是指學生和 Agent 對話所用的執行環境：網頁（用瀏覽器開啟 agent.rcsl.online），或實體機器人。不同環境能用的輸入方式不一樣，所以依環境分開列出；勾選的輸入才會計入有效互動。")}</p>
-        <Form.Item name="countedInputs" rules={[{ required: true, type: "array", min: 1, message: t("至少要選一種輸入類型") }]}>
-          <Checkbox.Group className={styles.environments}>
-            {environments.map(({ key, title, empty }) => {
-              const kinds = CLASS_INPUT_KINDS.filter((kind) => CLASS_INPUT_ENVIRONMENTS[kind] === key);
-              return (
-                <div key={key} role="group" aria-label={title} className={styles.environment}>
-                  <h4 className={styles.environmentTitle}>{title}</h4>
-                  {kinds.length === 0 ? <p className={styles.hint}>{empty}</p> : <div className={styles.checks}>{kinds.map((kind) => <Checkbox key={kind} value={kind}>{kindLabels[kind]}</Checkbox>)}</div>}
-                </div>
-              );
-            })}
-          </Checkbox.Group>
+      <section className={styles.block} aria-labelledby="basics-title">
+        <h3 id="basics-title" className={styles.blockTitle}>{t("基本資料")}</h3>
+        <Form.Item name="name" label={t("班級名稱")} rules={[{ required: true, whitespace: true, message: t("請輸入班級名稱") }, { max: 80, message: t("班級名稱最多 80 個字") }]}>
+          <Input maxLength={80} />
         </Form.Item>
-        <p className={styles.hint}>{t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。")}</p>
-      </fieldset>
+        <ClassCodeBlock classId={classId} classCode={classCode} archived={archived} />
+      </section>
+
+      <section id="interaction-settings" className={`${styles.block} ${styles.anchored}`} aria-labelledby="interaction-title">
+        <h3 id="interaction-title" className={styles.blockTitle}>{t("互動統計設定")}</h3>
+
+        <fieldset className={styles.group}>
+          <legend className={styles.legend}>{t("統計期間")}</legend>
+          <div className={styles.pair}>
+            <Form.Item name="statsFrom" label={t("開始日期")}>
+              <Input type="date" />
+            </Form.Item>
+            <Form.Item name="statsTo" label={t("結束日期")} dependencies={["statsFrom"]} rules={[
+              ({ getFieldValue }) => ({ validator: (_, value) => (!value || !getFieldValue("statsFrom") || getFieldValue("statsFrom") <= value ? Promise.resolve() : Promise.reject(new Error(t("開始日期不能晚於結束日期")))) }),
+            ]}>
+              <Input type="date" />
+            </Form.Item>
+          </div>
+          <p className={styles.hint}>{t("以台北時間計，兩天都計入；留空表示不限。")}</p>
+        </fieldset>
+
+        <fieldset className={styles.group}>
+          <legend className={styles.legend}>{t("哪些輸入算一次互動")}</legend>
+          <p className={styles.hint}>{t("一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。")}</p>
+          <Form.Item name="countedInputs" rules={[{ required: true, type: "array", min: 1, message: t("至少要選一種輸入類型") }]}>
+            <Checkbox.Group className={styles.kinds}>
+              {CLASS_INPUT_KINDS.map((kind) => (
+                <Checkbox key={kind} value={kind}>
+                  {kindLabels[kind]}{" "}
+                  {environmentTags[CLASS_INPUT_ENVIRONMENTS[kind]].map((tag) => <Tag key={tag} className={styles.envTag}>{tag}</Tag>)}
+                </Checkbox>
+              ))}
+            </Checkbox.Group>
+          </Form.Item>
+          <p className={styles.hint}>{t("目前的統計只包含網頁上的互動，機器人上的互動尚未計入。")}</p>
+          <p className={styles.hint}>{t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。")}</p>
+        </fieldset>
+
+        <fieldset className={styles.group}>
+          <legend className={styles.legend}>
+            {t("互動警示門檻")}
+            <Popover
+              trigger={["hover", "focus"]}
+              placement="rightTop"
+              content={<p className={styles.popover}>{t("每位學生在統計期間內、上方勾選的輸入算出的互動次數，決定他的互動狀態。門檻只決定頁面和匯出檔裡顯示的狀態，不會發送任何通知；互動次數代表參與程度，不代表學習成效。")}</p>}
+            >
+              {/* A button, so the explanation opens from the keyboard (focus) and on a touch screen (a tap is a hover there) as well as on hover. Not "click" too: that closes what the hover just opened. */}
+              <Button type="text" size="small" className={styles.infoButton} icon={<ExclamationCircleOutlined />} aria-label={t("說明：互動警示門檻")} />
+            </Popover>
+          </legend>
+          <RangesPreview red={red} yellow={yellow} />
+          <div className={styles.pair}>
+            <Form.Item name="redThreshold" label={t("持續觀察起點")} extra={t("少於這個次數是「需要關注」；設為 0 就不會出現。")} rules={[{ required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") }]}>
+              <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
+            </Form.Item>
+            <Form.Item name="yellowThreshold" label={t("達標次數")} extra={t("達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。")} dependencies={["redThreshold"]} rules={[
+              { required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") },
+              ({ getFieldValue }) => ({ validator: (_, value) => (value === undefined || value === null || value >= getFieldValue("redThreshold") ? Promise.resolve() : Promise.reject(new Error(t("達標次數不能小於持續觀察起點")))) }),
+            ]}>
+              <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
+            </Form.Item>
+          </div>
+          {validPair(red, yellow)?.[1] === 0 && <Alert type="warning" showIcon title={t("達標次數是 0：每位可以統計的學生都會顯示「已達標」，沒有互動的學生也一樣。")} />}
+          <Button onClick={() => form.setFieldsValue({ redThreshold: DEFAULT_RED_THRESHOLD, yellowThreshold: DEFAULT_YELLOW_THRESHOLD })}>
+            {t("恢復預設值（{0} 與 {1} 次）", [DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD])}
+          </Button>
+        </fieldset>
+      </section>
 
       <Button type="primary" htmlType="submit" loading={busy} disabled={archived}>{t("儲存設定")}</Button>
     </Form>
@@ -142,8 +192,8 @@ function ClassCodeBlock({ classId, classCode, archived }: Pick<Props, "classId" 
   const act = useAct();
   const [busy, setBusy] = useState(false);
   return (
-    <section className={styles.block} aria-labelledby="code-title">
-      <h3 id="code-title" className={styles.blockTitle}>{t("班級代碼")}</h3>
+    <div className={styles.subBlock} role="group" aria-labelledby="code-title">
+      <h4 id="code-title" className={styles.subTitle}>{t("班級代碼")}</h4>
       <p className={styles.hint}>{t("平板與機器人輸入這個代碼進入班級模式。重置後舊代碼立刻失效，使用舊代碼的裝置需要輸入新代碼。")}</p>
       <Space wrap>
         <span className={styles.bigCode}>{classCode}</span>
@@ -164,7 +214,7 @@ function ClassCodeBlock({ classId, classCode, archived }: Pick<Props, "classId" 
           <Button loading={busy} disabled={archived}>{t("重置代碼")}</Button>
         </Popconfirm>
       </Space>
-    </section>
+    </div>
   );
 }
 
@@ -280,8 +330,7 @@ export function SettingsPanel({ classId, classCode, archived, settings, me, teac
   return (
     <App component={false}>
       <div className={styles.settings}>
-        <BasicsForm classId={classId} archived={archived} settings={settings} />
-        <ClassCodeBlock classId={classId} classCode={classCode} archived={archived} />
+        <BasicsForm classId={classId} classCode={classCode} archived={archived} settings={settings} />
         <TeachersBlock classId={classId} archived={archived} me={me} teachers={teachers} />
         <ArchiveBlock classId={classId} archived={archived} />
       </div>

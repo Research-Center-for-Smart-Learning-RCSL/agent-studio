@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { Alert, Table, Tag } from "antd";
 import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, MinusCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
 import { lightCounts, type Light, type ReportRow } from "@/lib/class-report";
+import { rangesSummary, statusLabels } from "@/lib/class-status-text";
 import { ResultsDownloadButton } from "./results-download-button";
 import styles from "../classes.module.css";
 
@@ -36,7 +38,7 @@ const hasFigures = (state: ReportRow["state"]) => state === "ready" || state ===
 export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
   const { t } = useI18n();
   const counts = lightCounts(rows);
-  const lightLabel: Record<Light, string> = { red: t("紅燈"), yellow: t("黃燈"), green: t("綠燈") };
+  const lightLabel = statusLabels(t);
   const kindLabels: Record<ClassInputKind, string> = {
     text: t("打字或說話"),
     next_button: t("Next 按鈕"),
@@ -62,10 +64,16 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
       {status === "ok" && noAgents && <Alert type="info" showIcon title={t("這個班還沒有指派 agent，沒有用量可看。")} description={t("可以在「Agent 指派」分頁指派給全班，或在名單上指派給個別學生。")} />}
       <dl className={styles.facts}>
         <div><dt>{t("統計期間")}</dt><dd>{period}</dd></div>
-        <div><dt>{t("燈號門檻")}</dt><dd>{t("有效互動少於 {0} 為紅燈，少於 {1} 為黃燈", [redThreshold, yellowThreshold])}</dd></div>
+        <div>
+          <dt>{t("互動警示門檻")}</dt>
+          <dd>
+            {rangesSummary(redThreshold, yellowThreshold, t)}{" "}
+            <Link href={`/classes/${classId}?tab=settings#interaction-settings`}>{t("統計設定")}</Link>
+          </dd>
+        </div>
         {status === "ok" && !noAgents && (
           <div>
-            <dt>{t("全班燈號")}</dt>
+            <dt>{t("全班互動概況")}</dt>
             <dd className={styles.lightSummary}>
               {(["red", "yellow", "green"] as const).map((light) => (
                 <Tag key={light} icon={LIGHT_ICON[light]} color={LIGHT_COLOR[light]}>{t("{0} {1} 位", [lightLabel[light], counts[light]])}</Tag>
@@ -102,7 +110,7 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
               { title: t("平均輪次"), dataIndex: "averageTurns", align: "right", render: (value: number | null, row) => (!hasFigures(row.state) ? "–" : (value ?? t("無"))) },
               { title: t("最後使用"), dataIndex: "lastUsed", render: (value: string | null, row) => (!hasFigures(row.state) ? "–" : (value ?? t("未使用"))) },
               {
-                title: t("燈號"),
+                title: t("互動狀態"),
                 dataIndex: "light",
                 sorter: (a, b) => (a.light ? a.effective : -1) - (b.light ? b.effective : -1),
                 render: (light: Light | null, row) =>

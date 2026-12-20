@@ -7,7 +7,7 @@ export const SETTINGS_PROBLEMS = {
   nameTooLong: "班級名稱最多 80 個字",
   badName: "班級名稱含有不能使用的字元",
   badThreshold: "門檻必須是 0 到 1000 的整數",
-  yellowBelowRed: "黃燈門檻不能小於紅燈門檻",
+  yellowBelowRed: "達標次數不能小於持續觀察起點",
   badDate: "日期格式不正確",
   periodReversed: "開始日期不能晚於結束日期",
   noInputKind: "至少要選一種輸入類型",

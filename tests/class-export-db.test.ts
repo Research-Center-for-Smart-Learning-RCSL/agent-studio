@@ -105,9 +105,9 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     expect(rows[0].slice(0, 4)).toEqual(["學號", "姓名", "綁定狀態", "有效互動數"]);
     // Next presses are not counted by this class, so Ann's valid interactions are her 5 typed turns.
     // 5 valid interactions is below the yellow threshold of 6; the 1 Next press is shown but not added.
-    expect(rows[1]).toEqual(["1", "Ann", "已綁定", 5, 5, 1, 0, 0, 2, 2.5, "2026-12-02", "黃燈"]);
-    expect(rows[2]).toEqual(["2", "Bob", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "紅燈"]);
-    expect(result.fileName).toBe("Section A_成果_2026-12-13.xlsx");
+    expect(rows[1]).toEqual(["1", "Ann", "已綁定", 5, 5, 1, 0, 0, 2, 2.5, "2026-12-02", "持續觀察"]);
+    expect(rows[2]).toEqual(["2", "Bob", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "需要關注"]);
+    expect(result.fileName).toBe("Section A_互動統計_2026-12-13.xlsx");
     expect(grid(sheets[1])).toContainEqual(["匯出時間", "2026-12-13 09:05"]);
   });
 
