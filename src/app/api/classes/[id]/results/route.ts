@@ -26,7 +26,7 @@ export function OPTIONS() {
   return new Response(null, { status: 204, headers: allowedMethods });
 }
 
-/** The class's results as an .xlsx file. A person who does not teach the class gets the same 404 as for a class that does not exist. */
+/** The class's results as an .xlsx file, on every agent or on the one `?agent=` names. A person who does not teach the class gets the same 404 as for a class that does not exist. */
 export async function GET(request: Request, context: ResultsRoute) {
   // Before anything is read or written: this route records the download and asks Logs, so another site must not start it.
   if (isCrossSite(request)) return failure("不允許從其他網站下載", 403);
@@ -34,8 +34,10 @@ export async function GET(request: Request, context: ResultsRoute) {
   if (!user) return failure("請先登入", 401);
   if (!canOpenClasses(user)) return failure("找不到", 404);
   const { id } = await context.params;
-  const result = await exportClassResults(user, id, await getTranslator());
+  const agent = new URL(request.url).searchParams.get("agent");
+  const result = await exportClassResults(user, id, await getTranslator(), agent || null);
   if (result.status === "notFound") return failure("找不到", 404);
+  if (result.status === "badAgent") return failure("這個班級沒有這個 Agent", 400);
   if (result.status === "unavailable") return failure("目前讀不到 Logs，無法匯出", 503);
   return new Response(result.bytes as BodyInit, {
     headers: {

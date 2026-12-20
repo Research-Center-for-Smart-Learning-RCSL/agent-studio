@@ -57,10 +57,21 @@ a.card:hover { border-color: var(--studio-accent); }
 .tab { text-decoration: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; color: var(--studio-muted); font-weight: 600; border-bottom: 2px solid transparent; white-space: nowrap; }
 .tab[aria-current="page"] { color: var(--studio-ink); border-bottom-color: var(--studio-accent); }
 
-.results { display: grid; gap: 16px; margin-top: 8px; }
+/* One column that may shrink below the table's width, so a wide table scrolls in its own box instead of widening the page. */
+.results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 8px; }
 .lightSummary { display: flex; flex-wrap: wrap; gap: 4px; }
 .notCounted { color: var(--studio-muted); }
 .note { margin: 0; color: var(--studio-muted); font-size: 13px; }
+.scope { display: grid; gap: 4px; max-width: 480px; }
+.scopeLabel { color: var(--studio-muted); font-size: 13px; }
+.scopeSelect { width: 100%; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.search { width: 240px; max-width: 100%; }
+.statusFilter { width: 260px; max-width: 100%; }
+.agentThresholds { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.agentThreshold { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--studio-border); border-radius: 8px; }
+.agentThresholdHead > span { overflow-wrap: anywhere; }
+.agentThresholdHead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
 
 .archivedNote { margin: 0; padding: 10px 14px; color: #614700; background: #fff8e1; border: 1px solid #f1d98a; border-radius: 8px; }
 .archived { margin-top: 8px; }

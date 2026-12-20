@@ -21,6 +21,7 @@ describe("fetching the results file", () => {
     expect(await reason(401)).toEqual({ ok: false, reason: "signedOut" });
     expect(await reason(403)).toEqual({ ok: false, reason: "blocked" });
     expect(await reason(404)).toEqual({ ok: false, reason: "notFound" });
+    expect(await reason(400)).toEqual({ ok: false, reason: "badAgent" });
     expect(await reason(503)).toEqual({ ok: false, reason: "away" });
     expect(await reason(500)).toEqual({ ok: false, reason: "failed" });
     expect(await reason(302)).toEqual({ ok: false, reason: "failed" });

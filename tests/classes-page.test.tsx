@@ -11,13 +11,13 @@ vi.mock("../src/app/(app)/classes/[id]/roster-panel", () => ({
   ),
 }));
 vi.mock("../src/app/(app)/classes/[id]/settings-panel", () => ({
-  SettingsPanel: ({ classId, classCode, archived, settings, me, teachers }: { classId: string; classCode: string; archived: boolean; settings: { redThreshold: number; name: string }; me: string; teachers: { email: string }[] }) => (
-    <div data-settings={classId} data-code={classCode} data-archived={String(archived)} data-me={me} data-teachers={teachers.map((t) => t.email).join(",")}>{settings.name}/{settings.redThreshold}</div>
+  SettingsPanel: ({ classId, classCode, archived, settings, agents, me, teachers }: { classId: string; classCode: string; archived: boolean; settings: { redThreshold: number; name: string }; agents: { id: string; thresholds: unknown }[]; me: string; teachers: { email: string }[] }) => (
+    <div data-settings={classId} data-agent-thresholds={JSON.stringify(agents.map((a) => [a.id, a.thresholds]))} data-code={classCode} data-archived={String(archived)} data-me={me} data-teachers={teachers.map((t) => t.email).join(",")}>{settings.name}/{settings.redThreshold}</div>
   ),
 }));
 vi.mock("../src/app/(app)/classes/[id]/results-panel", () => ({
-  ResultsPanel: ({ classId, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: { classId: string; status: string; noAgents: boolean; rows: { rosterId: string; effective: number; light: string | null }[]; redThreshold: number; yellowThreshold: number; statsFrom: string | null; statsTo: string | null; countedInputs: string[] }) => (
-    <div data-class={classId} data-results={`${status}/${noAgents}/${redThreshold}/${yellowThreshold}/${statsFrom}/${statsTo}/${countedInputs.join("+")}`} data-rows={rows.map((r) => `${r.rosterId}:${r.effective}:${r.light}`).join(",")} />
+  ResultsPanel: ({ classId, agents, agentId, unknownAgent, ownThresholds, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: { classId: string; agents: { id: string }[]; agentId: string | null; unknownAgent: boolean; ownThresholds: boolean; status: string; noAgents: boolean; rows: { rosterId: string; effective: number; light: string | null }[]; redThreshold: number; yellowThreshold: number; statsFrom: string | null; statsTo: string | null; countedInputs: string[] }) => (
+    <div data-class={classId} data-scope={`${agents.map((a) => a.id).join("+")}/${agentId}/${unknownAgent}/${ownThresholds}`} data-results={`${status}/${noAgents}/${redThreshold}/${yellowThreshold}/${statsFrom}/${statsTo}/${countedInputs.join("+")}`} data-rows={rows.map((r) => `${r.rosterId}:${r.effective}:${r.light}`).join(",")} />
   ),
 }));
 const getClassUsage = vi.fn();
@@ -37,6 +37,8 @@ vi.mock("../src/lib/class-agents", () => ({
   listAssignedAgents: (...args: unknown[]) => listAssignedAgents(...args),
   listAssignableAgents: (...args: unknown[]) => listAssignableAgents(...args),
 }));
+const listStatsAgents = vi.fn();
+vi.mock("../src/lib/class-stats-agents", () => ({ listStatsAgents: (...args: unknown[]) => listStatsAgents(...args) }));
 const listTeachers = vi.fn();
 vi.mock("../src/lib/class-teachers", () => ({ listTeachers: (...args: unknown[]) => listTeachers(...args) }));
 const listClasses = vi.fn();
@@ -64,6 +66,7 @@ beforeEach(() => {
   listAssignableAgents.mockReset().mockResolvedValue([{ id: "agt_2" }, { id: "agt_3" }]);
   listTeachers.mockReset().mockResolvedValue([{ email: "t@example.test", name: "T", addedAt: new Date() }, { email: "u@example.test", name: null, addedAt: new Date() }]);
   getClassUsage.mockReset().mockResolvedValue({ status: "ok", noAgents: false, students: [] });
+  listStatsAgents.mockReset().mockResolvedValue([]);
   listRoster.mockReset().mockResolvedValue([{ id: "s1", studentNo: "1", name: "A", bound: false }]);
 });
 
@@ -171,7 +174,42 @@ describe("class page", () => {
     }
   });
 
-  const student = (rosterId: string, state: string, text: number, nextButton = 0) => ({ rosterId, studentNo: rosterId, name: rosterId, state, byKind: { text, next_button: nextButton, touch: 0, attachment: 0 }, conversations: 1, lastUsed: null });
+  const student = (rosterId: string, state: string, text: number, nextButton = 0, byAgent: Record<string, number> = {}) => ({
+    rosterId, studentNo: rosterId, name: rosterId, state, byKind: { text, next_button: nextButton, touch: 0, attachment: 0 }, conversations: 1, lastUsed: null,
+    byAgent: Object.fromEntries(Object.entries(byAgent).map(([id, n]) => [id, { byKind: { text: n, next_button: 0, touch: 0, attachment: 0 }, conversations: 1, lastUsed: null }])),
+  });
+  const statsAgent = (id: string, thresholds: { redThreshold: number; yellowThreshold: number } | null = null) => ({ id, name: id, projectName: "P", classWide: true, students: 0, thresholds });
+
+  it("narrows the results to the agent the address names, with that agent's own thresholds", async () => {
+    listStatsAgents.mockResolvedValue([statsAgent("agt_1", { redThreshold: 1, yellowThreshold: 4 }), statsAgent("agt_2")]);
+    getClassUsage.mockResolvedValue({ status: "ok", noAgents: false, students: [student("a", "ready", 10, 0, { agt_1: 3, agt_2: 7 }), student("b", "ready", 2, 0, { agt_2: 2 })] });
+    const own = await open(row.id, { tab: "results", agent: "agt_1" });
+    expect(listStatsAgents).toHaveBeenCalledWith(signedIn, row.id);
+    expect(own).toContain('data-scope="agt_1+agt_2/agt_1/false/true"');
+    expect(own).toContain('data-results="ok/false/1/4/');
+    expect(own).toContain('data-rows="a:3:yellow,b:0:null"');
+    const inherited = await open(row.id, { tab: "results", agent: "agt_2" });
+    expect(inherited).toContain('data-scope="agt_1+agt_2/agt_2/false/false"');
+    expect(inherited).toContain('data-results="ok/false/3/6/');
+    expect(inherited).toContain('data-rows="a:7:green,b:2:red"');
+  });
+
+  it("shows the overview, and says so, for an agent the class's statistics do not cover", async () => {
+    listStatsAgents.mockResolvedValue([statsAgent("agt_1")]);
+    getClassUsage.mockResolvedValue({ status: "ok", noAgents: false, students: [student("a", "ready", 10, 0, { agt_1: 10 })] });
+    const html = await open(row.id, { tab: "results", agent: "agt_other" });
+    expect(html).toContain('data-scope="agt_1/null/true/false"');
+    expect(html).toContain('data-rows="a:10:green"');
+    expect(await open(row.id, { tab: "results", agent: "" })).toContain('data-scope="agt_1/null/false/false"');
+  });
+
+  it("gives the settings tab the agents with their own thresholds, and reads them on no other tab but the results", async () => {
+    listStatsAgents.mockResolvedValue([statsAgent("agt_1", { redThreshold: 1, yellowThreshold: 4 }), statsAgent("agt_2")]);
+    expect(await open(row.id, { tab: "settings" })).toContain(`data-agent-thresholds="${JSON.stringify([["agt_1", { redThreshold: 1, yellowThreshold: 4 }], ["agt_2", null]]).replace(/"/g, "&quot;")}"`);
+    listStatsAgents.mockClear();
+    for (const tab of [undefined, "agents"]) await open(row.id, tab ? { tab } : {});
+    expect(listStatsAgents).not.toHaveBeenCalled();
+  });
 
   it("shows the results of this class on the results tab, worked out with its own thresholds and counted inputs, and reads nothing else for it", async () => {
     getClass.mockResolvedValue({ ...row, redThreshold: 2, yellowThreshold: 9, statsFrom: "2026-09-01", statsTo: null, countedInputs: ["text", "touch"] });

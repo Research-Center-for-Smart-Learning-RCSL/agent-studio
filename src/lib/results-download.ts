@@ -1,6 +1,6 @@
 export type ResultsDownload =
   | { ok: true; blob: Blob; fileName: string }
-  | { ok: false; reason: "signedOut" | "blocked" | "notFound" | "away" | "failed" };
+  | { ok: false; reason: "signedOut" | "blocked" | "notFound" | "badAgent" | "away" | "failed" };
 
 const XLSX_TYPE = "spreadsheetml.sheet";
 
@@ -30,6 +30,7 @@ export async function fetchResults(url: string, fetcher: typeof fetch = fetch): 
   if (response.status === 401) return { ok: false, reason: "signedOut" };
   if (response.status === 403) return { ok: false, reason: "blocked" };
   if (response.status === 404) return { ok: false, reason: "notFound" };
+  if (response.status === 400) return { ok: false, reason: "badAgent" };
   if (response.status === 503) return { ok: false, reason: "away" };
   if (!response.ok || !(response.headers.get("content-type") ?? "").includes(XLSX_TYPE)) return { ok: false, reason: "failed" };
   try {

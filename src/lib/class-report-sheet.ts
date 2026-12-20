@@ -13,6 +13,11 @@ export type ClassReportInput = {
   redThreshold: number;
   yellowThreshold: number;
   countedInputs: readonly ClassInputKind[];
+  /**
+   * The one agent the rows are about, or null for every agent. The thresholds above are then that agent's; `own` says
+   * whether the class set them for it.
+   */
+  agent: { name: string; projectName: string; own: boolean } | null;
   rows: readonly ReportRow[];
   /** Nothing has been given to the class or to a student, so every figure is a true zero for want of anything to use. */
   noAgents: boolean;
@@ -29,7 +34,8 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
   const lightLabel = statusLabels(t);
   const kindLabel: Record<ClassInputKind, string> = { text: t("文字輸入（含掃描、平板選項）"), next_button: t("Next 按鈕"), touch: t("摸機器人"), attachment: t("附件") };
   const counted = new Set<ClassInputKind>(input.countedInputs);
-  const stateLabel = { ready: t("已綁定"), unbound: t("未綁定"), noAccount: t("帳號未知"), noAgents: t("未指派 agent") };
+  const stateLabel = { ready: t("已綁定"), unbound: t("未綁定"), noAccount: t("帳號未知"), noAgents: t("未指派 agent"), notAssigned: t("未指派此 agent") };
+  const overall = input.agent === null;
 
   const heading: XlsxCell[] = [
     t("學號"),
@@ -41,6 +47,8 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
     t("平均輪次"),
     t("最後使用"),
     t("互動狀態"),
+    // Two number columns rather than "2/3", which a spreadsheet may read as a date and cannot sort.
+    ...(overall ? [t("達標 Agent 數"), t("指派 Agent 數")] : []),
   ];
   const body = input.rows.map((row): XlsxCell[] => {
     const known = row.state === "ready" || row.state === "noAgents";
@@ -54,26 +62,32 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
       known ? row.averageTurns : null,
       known ? row.lastUsed : null,
       row.light ? lightLabel[row.light] : null,
+      ...(overall ? [row.targets?.met ?? null, row.targets?.of ?? null] : []),
     ];
   });
 
   const period = input.statsFrom || input.statsTo ? t("{0} 至 {1}", [input.statsFrom ?? t("最早"), input.statsTo ?? t("今天")]) : t("不限期間");
   const countedText = CLASS_INPUT_KINDS.filter((kind) => counted.has(kind)).map((kind) => kindLabel[kind]).join(", ") || t("無");
+  const thresholds = rangesSummary(input.redThreshold, input.yellowThreshold, t);
   const about: XlsxCell[][] = [
     [t("班級"), input.className],
+    [t("檢視範圍"), input.agent ? t("{0}（{1}）", [input.agent.name, input.agent.projectName]) : t("全部 Agent")],
     [t("統計期間"), period],
-    [t("互動警示門檻"), rangesSummary(input.redThreshold, input.yellowThreshold, t)],
+    [t("互動警示門檻"), input.agent ? `${thresholds} ${input.agent.own ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}` : thresholds],
     [t("計入的輸入"), countedText],
     [t("匯出時間"), input.exportedAt],
     [null, null],
     [t("說明"), t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")],
     [null, t("未綁定或帳號未知的學生沒有數字，空白不是 0。")],
+    ...(overall
+      ? [[null, t("互動狀態看所有 agent 加起來的次數。達標 Agent 數是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。")] as XlsxCell[]]
+      : [[null, t("只計這個 agent 的互動。沒有被指派這個 agent 的學生沒有數字。")] as XlsxCell[]]),
     [null, t("門檻只決定這份報表和頁面上顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")],
   ];
   if (input.noAgents) about.push([null, t("這個班還沒有指派 agent，沒有用量可看。")]);
 
   return [
-    { name: t("互動統計"), rows: [heading, ...body], widths: [12, 16, 12, 12, 14, 12, 12, 10, 10, 10, 14, 10], headingRows: 1 },
+    { name: t("互動統計"), rows: [heading, ...body], widths: [12, 16, 12, 12, 14, 12, 12, 10, 10, 10, 14, 10, ...(overall ? [12, 12] : [])], headingRows: 1 },
     { name: t("說明"), rows: about, widths: [16, 80] },
   ];
 }
@@ -85,8 +99,9 @@ export function taipeiMinute(at: Date): string {
   return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
 }
 
-/** The file's name: the class, what it is, and the day, made safe for a file system. */
-export function reportFileName(className: string, exportedAt: string, t: Translate): string {
+/** The file's name: the class, what it is, the agent when it is about one, and the day, made safe for a file system. */
+export function reportFileName(className: string, exportedAt: string, t: Translate, agentName: string | null = null): string {
   const base = titleAsName(className, "xlsx") || t("班級");
-  return `${base}_${t("互動統計")}_${exportedAt.slice(0, 10)}.xlsx`;
+  const agent = agentName === null ? "" : `_${titleAsName(agentName, "xlsx") || "agent"}`;
+  return `${base}_${t("互動統計")}${agent}_${exportedAt.slice(0, 10)}.xlsx`;
 }

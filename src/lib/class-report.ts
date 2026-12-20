@@ -26,15 +26,13 @@ export function lightRanges(red: number, yellow: number): Record<Light, LightRan
 
 /**
  * Logs can look up a row with a known Google account and an assigned agent. A row with no agent has zero
- * interactions and no light. Unbound rows and rows with an unknown account have no figures or light.
+ * interactions and no light. Unbound rows and rows with an unknown account have no figures or light. `notAssigned` is
+ * only in a report on one agent: the student can be looked up but was not given that agent, so there is nothing to count.
  */
-export type StudentState = "unbound" | "noAccount" | "noAgents" | "ready";
+export type StudentState = "unbound" | "noAccount" | "noAgents" | "notAssigned" | "ready";
 
-export type StudentCounts = {
-  rosterId: string;
-  studentNo: string;
-  name: string;
-  state: StudentState;
+/** What a student did, with every agent they may use or with one of them. */
+export type Figures = {
   /** Valid turns by the kind of input the student gave. */
   byKind: Record<ClassInputKind, number>;
   conversations: number;
@@ -42,25 +40,88 @@ export type StudentCounts = {
   lastUsed: string | null;
 };
 
-export type ReportRow = StudentCounts & {
+export type StudentCounts = Figures & {
+  rosterId: string;
+  studentNo: string;
+  name: string;
+  state: StudentState;
+  /**
+   * The same figures for each agent the student may use, the class's and their own, zeros included. Only a student who
+   * can be looked up has any; the keys are then exactly the agents the totals cover.
+   */
+  byAgent: Record<string, Figures>;
+};
+
+/** A row as the tab and the file show it. The per-agent figures stay on the server: `targets` already says what they mean. */
+export type ReportRow = Omit<StudentCounts, "byAgent"> & {
   /** The valid interactions the class counts: the kinds the teacher left ticked, added up. */
   effective: number;
   /** Valid interactions per conversation, one decimal; null when there is no conversation. */
   averageTurns: number | null;
   /** Null for a student who cannot be looked up, since no light would be true. */
   light: Light | null;
+  /**
+   * In the report on every agent: how many of the student's agents reached their target (each agent's own
+   * thresholds), out of how many they have. Null in a report on one agent and for a student with no light.
+   */
+  targets: { met: number; of: number } | null;
 };
 
-export type ReportSettings = { countedInputs: readonly ClassInputKind[]; redThreshold: number; yellowThreshold: number };
+export type Thresholds = { redThreshold: number; yellowThreshold: number };
 
-export function reportRows(students: readonly StudentCounts[], settings: ReportSettings): ReportRow[] {
-  return students.map((student) => {
-    const effective = CLASS_INPUT_KINDS.filter((kind) => settings.countedInputs.includes(kind)).reduce((sum, kind) => sum + student.byKind[kind], 0);
+export type ReportSettings = Thresholds & {
+  countedInputs: readonly ClassInputKind[];
+  /** A class's own thresholds for some of its agents; an agent not here uses the class's. */
+  agentThresholds?: ReadonlyMap<string, Thresholds>;
+};
+
+/** The class's own thresholds by agent, as the report takes them, from a list that has them or null for each agent. */
+export function agentThresholdMap(agents: readonly { id: string; thresholds: Thresholds | null }[]): Map<string, Thresholds> {
+  return new Map(agents.flatMap((agent) => (agent.thresholds ? [[agent.id, agent.thresholds] as const] : [])));
+}
+
+/** The thresholds a report on this agent uses: the class's own for it, or the class's. */
+export function thresholdsFor(settings: ReportSettings, agentId: string): Thresholds {
+  return settings.agentThresholds?.get(agentId) ?? { redThreshold: settings.redThreshold, yellowThreshold: settings.yellowThreshold };
+}
+
+const countedOf = (figures: Figures, counted: readonly ClassInputKind[]) =>
+  CLASS_INPUT_KINDS.filter((kind) => counted.includes(kind)).reduce((sum, kind) => sum + figures.byKind[kind], 0);
+
+const noFigures = (): Figures => ({ byKind: Object.fromEntries(CLASS_INPUT_KINDS.map((kind) => [kind, 0])) as Record<ClassInputKind, number>, conversations: 0, lastUsed: null });
+
+/**
+ * The report's rows: on every agent the student may use (`agentId` null), or on one. On every agent the light compares
+ * the total with the class's thresholds; on one agent it compares that agent's figures with its own thresholds, and a
+ * student who was not given that agent has neither figures nor light.
+ */
+export function reportRows(students: readonly StudentCounts[], settings: ReportSettings, agentId: string | null = null): ReportRow[] {
+  return students.map(({ byAgent, ...student }) => {
+    let row: Omit<StudentCounts, "byAgent"> = student;
+    let thresholds: Thresholds = settings;
+    if (agentId !== null) {
+      // An own property only: an id such as "constructor" must not find the prototype.
+      const figures = Object.hasOwn(byAgent, agentId) ? byAgent[agentId] : undefined;
+      const assigned = student.state === "ready" && figures !== undefined;
+      row = assigned
+        ? { ...student, ...figures }
+        : { ...student, ...noFigures(), state: student.state === "ready" || student.state === "noAgents" ? "notAssigned" : student.state };
+      thresholds = thresholdsFor(settings, agentId);
+    }
+    const effective = countedOf(row, settings.countedInputs);
+    const light = row.state === "ready" ? lightOf(effective, thresholds.redThreshold, thresholds.yellowThreshold) : null;
+    let targets: ReportRow["targets"] = null;
+    if (agentId === null && light !== null) {
+      const agents = Object.entries(byAgent);
+      const met = agents.filter(([id, figures]) => countedOf(figures, settings.countedInputs) >= thresholdsFor(settings, id).yellowThreshold).length;
+      targets = { met, of: agents.length };
+    }
     return {
-      ...student,
+      ...row,
       effective,
-      averageTurns: student.conversations > 0 ? Math.round((effective / student.conversations) * 10) / 10 : null,
-      light: student.state === "ready" ? lightOf(effective, settings.redThreshold, settings.yellowThreshold) : null,
+      averageTurns: row.conversations > 0 ? Math.round((effective / row.conversations) * 10) / 10 : null,
+      light,
+      targets,
     };
   });
 }

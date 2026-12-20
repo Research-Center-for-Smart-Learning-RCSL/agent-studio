@@ -1,9 +1,10 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, classes } from "@/db/schema";
+import { auditEvents, classAgentThresholds, classes } from "@/db/schema";
 import { newClassCode } from "./class-code";
-import type { ClassSettingsInput } from "./class-settings-input";
+import { SETTINGS_PROBLEMS, type ClassSettingsInput } from "./class-settings-input";
+import { statsAgentIds } from "./class-stats-scope";
 import { getClass, type ClassViewer } from "./classes";
 import { ForbiddenError } from "./forbidden";
 
@@ -28,8 +29,15 @@ export async function lockClass(tx: Tx, classId: string) {
   return row;
 }
 
+const sameThresholds = (a: readonly { agentId: string; redThreshold: number; yellowThreshold: number }[], b: typeof a) => {
+  const key = (rows: typeof a) => JSON.stringify([...rows].sort((x, y) => (x.agentId < y.agentId ? -1 : 1)).map((r) => [r.agentId, r.redThreshold, r.yellowThreshold]));
+  return key(a) === key(b);
+};
+
 /**
- * Changes the name, the thresholds, the reporting period and the input kinds that count. An archived class refuses it.
+ * Changes the name, the thresholds, the reporting period, the input kinds that count and, when given, the class's own
+ * thresholds for its agents. Those replace the stored ones as a whole, so the ones of an agent the class no longer has
+ * go with the next save; an agent the class does not have refuses the change. An archived class refuses it.
  * Returns the names of the fields that changed; nothing is written, and no audit event, when none did.
  */
 export async function updateClassSettings(viewer: ClassViewer, classId: string, input: ClassSettingsInput): Promise<{ changed: string[] }> {
@@ -37,6 +45,15 @@ export async function updateClassSettings(viewer: ClassViewer, classId: string, 
   return db.transaction(async (tx) => {
     const current = await lockClass(tx, classId);
     if (current.archivedAt) throw new ClassAdminError(ARCHIVED);
+    const wanted = input.agentThresholds;
+    let thresholdsDiffer = false;
+    if (wanted) {
+      const inClass = await statsAgentIds(tx, classId);
+      if (wanted.some((entry) => !inClass.has(entry.agentId))) throw new ClassAdminError(SETTINGS_PROBLEMS.agentOutOfClass);
+      // Rows of an agent the class no longer covers are pruned when it leaves; any left from before that are not the teacher's change.
+      const stored = (await tx.select().from(classAgentThresholds).where(eq(classAgentThresholds.classId, classId))).filter((row) => inClass.has(row.agentId));
+      thresholdsDiffer = !sameThresholds(stored, wanted);
+    }
     const changed = (
       [
         ["name", current.name !== input.name],
@@ -45,6 +62,7 @@ export async function updateClassSettings(viewer: ClassViewer, classId: string, 
         ["statsFrom", current.statsFrom !== input.statsFrom],
         ["statsTo", current.statsTo !== input.statsTo],
         ["countedInputs", JSON.stringify(current.countedInputs) !== JSON.stringify(input.countedInputs)],
+        ["agentThresholds", thresholdsDiffer],
       ] as const
     )
       .filter(([, differs]) => differs)
@@ -54,6 +72,10 @@ export async function updateClassSettings(viewer: ClassViewer, classId: string, 
       .update(classes)
       .set({ name: input.name, redThreshold: input.redThreshold, yellowThreshold: input.yellowThreshold, statsFrom: input.statsFrom, statsTo: input.statsTo, countedInputs: input.countedInputs })
       .where(eq(classes.id, classId));
+    if (wanted && thresholdsDiffer) {
+      await tx.delete(classAgentThresholds).where(eq(classAgentThresholds.classId, classId));
+      if (wanted.length > 0) await tx.insert(classAgentThresholds).values(wanted.map((entry) => ({ classId, ...entry })));
+    }
     // The fields that changed, not their values: a class name is the only text among them and the audit log keeps no more of it than creating did.
     await tx.insert(auditEvents).values({ actor: viewer.email, action: "class.update", targetType: "class", targetId: classId, detail: { changed } });
     return { changed };

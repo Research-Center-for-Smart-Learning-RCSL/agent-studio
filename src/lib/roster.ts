@@ -7,6 +7,7 @@ import { claimPendingBindings } from "./class-join";
 import { currentInviteCode, newLinkedRow } from "./class-invites";
 import { logEvent, shortMessage } from "./request-log";
 import { getClass, type ClassViewer } from "./classes";
+import { pruneAgentThresholds } from "./class-stats-scope";
 import { countPlan, normalizeStudentNo, parseEmail, planRoster, PROBLEMS, studentProblem, type ParsedRow, type PlannedRow, type PlanCounts } from "./roster-import";
 
 export type RosterStudent = {
@@ -99,6 +100,7 @@ export async function removeStudent(viewer: ClassViewer, classId: string, studen
       .where(and(eq(roster.id, studentId), eq(roster.classId, classId), isNull(roster.removedAt)))
       .returning({ id: roster.id });
     if (removed.length === 0) throw new RosterImportError("找不到這位學生");
+    await pruneAgentThresholds(tx, classId);
     await tx.insert(auditEvents).values({ actor: viewer.email, action: "roster.remove", targetType: "class", targetId: classId, detail: { rosterId: studentId } });
   });
 }

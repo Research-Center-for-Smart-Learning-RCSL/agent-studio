@@ -16,7 +16,7 @@ export const validPair = (red: unknown, yellow: unknown): [number, number] | nul
     : null;
 
 /** The value once it has stopped changing for `ms`, so a live region speaks once per edit and not on every keystroke. */
-function useSettled<T>(value: T, ms: number): T {
+export function useSettled<T>(value: T, ms: number): T {
   const [settled, setSettled] = useState(value);
   useEffect(() => {
     const timer = setTimeout(() => setSettled(value), ms);

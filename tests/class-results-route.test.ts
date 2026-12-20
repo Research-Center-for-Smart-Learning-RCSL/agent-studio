@@ -65,7 +65,18 @@ describe("GET /api/classes/[id]/results", () => {
     const response = await call("someone-elses");
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toContain("application/json");
-    expect(exportClassResults).toHaveBeenCalledWith(member, "someone-elses", expect.any(Function));
+    expect(exportClassResults).toHaveBeenCalledWith(member, "someone-elses", expect.any(Function), null);
+  });
+
+  it("passes the agent the address names, and refuses one the class does not have with a 400 and no file", async () => {
+    await GET(new Request("http://studio.test/api/classes/c1/results?agent=pmpt_x"), { params: Promise.resolve({ id: "c1" }) } as never);
+    expect(exportClassResults).toHaveBeenLastCalledWith(member, "c1", expect.any(Function), "pmpt_x");
+    await GET(new Request("http://studio.test/api/classes/c1/results?agent="), { params: Promise.resolve({ id: "c1" }) } as never);
+    expect(exportClassResults).toHaveBeenLastCalledWith(member, "c1", expect.any(Function), null);
+    exportClassResults.mockResolvedValue({ status: "badAgent" });
+    const response = await call();
+    expect(response.status).toBe(400);
+    expect(response.headers.get("content-type")).not.toContain("spreadsheet");
   });
 
   it("says Logs is away with a 503 and sends no file", async () => {

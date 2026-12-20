@@ -405,3 +405,27 @@ export const rosterAgents = pgTable(
   },
   (t) => [primaryKey({ columns: [t.rosterId, t.agentId] }), index("roster_agents_agent_idx").on(t.agentId)],
 );
+
+/**
+ * A class's own thresholds for one agent, in place of the class's thresholds when the statistics look at that agent alone
+ * or count the agents a student has met the target of. Kept by class and agent, not by assignment, since an agent can
+ * reach a class both as the whole class's and as single students'. The overall status still uses the class's thresholds.
+ */
+export const classAgentThresholds = pgTable(
+  "class_agent_thresholds",
+  {
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id),
+    redThreshold: integer("red_threshold").notNull(),
+    yellowThreshold: integer("yellow_threshold").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.classId, t.agentId] }),
+    index("class_agent_thresholds_agent_idx").on(t.agentId),
+    check("class_agent_thresholds_ordered", sql`${t.redThreshold} >= 0 and ${t.yellowThreshold} >= ${t.redThreshold}`),
+  ],
+);

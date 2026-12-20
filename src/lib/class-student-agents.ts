@@ -6,6 +6,7 @@ import { AGENT_PROBLEMS, agentIdSchema } from "./class-agent-input";
 import { ClassAdminError, lockClass, reachable, type Tx } from "./class-admin";
 import { assignable, problemOf, type AgentProblem } from "./class-agents";
 import { STUDENT_AGENT_PROBLEMS, studentIdsSchema } from "./class-student-agent-input";
+import { pruneAgentThresholds } from "./class-stats-scope";
 import type { ClassViewer } from "./classes";
 
 export type StudentAgent = { rosterId: string; agentId: string; name: string; problem: AgentProblem };
@@ -86,6 +87,7 @@ export async function unassignStudentAgents(viewer: ClassViewer, classId: string
       .where(and(inArray(rosterAgents.rosterId, input.students), eq(rosterAgents.agentId, input.agent)))
       .returning({ id: rosterAgents.rosterId });
     if (deleted.length > 0) {
+      await pruneAgentThresholds(tx, classId);
       await tx.insert(auditEvents).values({ actor: viewer.email, action: "roster.agent_remove", targetType: "class", targetId: classId, detail: { agent: input.agent, students: input.students.length, removed: deleted.length } });
     }
     return { removed: deleted.length };
