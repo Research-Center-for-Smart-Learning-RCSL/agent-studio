@@ -26,7 +26,7 @@ describe("the results workbook", () => {
 
   it("lists each student with the figures the tab shows", () => {
     const rows = grid(read(input([student()]))[0]);
-    expect(rows[0]).toEqual(["學號", "姓名", "綁定狀態", "有效互動數", "打字或說話", "Next 按鈕", "摸機器人", "附件", "對話數", "平均輪次", "最後使用", "互動狀態"]);
+    expect(rows[0]).toEqual(["學號", "姓名", "綁定狀態", "互動次數", "文字輸入（含掃描、平板選項）", "Next 按鈕", "摸機器人", "附件", "對話數", "平均輪次", "最後使用", "互動狀態"]);
     expect(rows[1]).toEqual(["41200001", "王小明", "已綁定", 7, 4, 2, 1, 0, 2, 3.5, "2026-12-02", "已達標"]);
   });
 
@@ -46,7 +46,7 @@ describe("the results workbook", () => {
   it("totals only the kinds the class counts and says which are not counted in the headings", () => {
     const i = input([student()], { countedInputs: ["text", "touch"], rows: reportRows([student()], { countedInputs: ["text", "touch"], redThreshold: 3, yellowThreshold: 6 }) });
     const rows = grid(read(i)[0]);
-    expect(rows[0].slice(4, 8)).toEqual(["打字或說話", "Next 按鈕（不計入）", "摸機器人", "附件（不計入）"]);
+    expect(rows[0].slice(4, 8)).toEqual(["文字輸入（含掃描、平板選項）", "Next 按鈕（不計入）", "摸機器人", "附件（不計入）"]);
     expect(rows[1].slice(3, 8)).toEqual([5, 4, 2, 1, 0]);
   });
 
@@ -69,7 +69,8 @@ describe("the results workbook", () => {
     expect(about).toContainEqual(["班級", "Section A"]);
     expect(about).toContainEqual(["統計期間", "2026-09-14 至 2027-01-15"]);
     expect(about).toContainEqual(["互動警示門檻", "需要關注 0–2 次 · 持續觀察 3–5 次 · 已達標 6 次以上"]);
-    expect(about).toContainEqual(["計入的輸入", "打字或說話, Next 按鈕, 摸機器人, 附件"]);
+    expect(JSON.stringify(about)).toContain("不會發送任何通知");
+    expect(about).toContainEqual(["計入的輸入", "文字輸入（含掃描、平板選項）, Next 按鈕, 摸機器人, 附件"]);
     expect(about).toContainEqual(["匯出時間", "2026-12-13 09:05"]);
     expect(JSON.stringify(about)).toContain("機器人上的互動尚未計入");
     expect(JSON.stringify(about)).toContain("空白不是 0");
@@ -108,5 +109,19 @@ describe("the time and the name of the file", () => {
     expect(reportFileName('a/b\\c:d*e?"f<g>h|i', "2026-12-13 09:05", zh)).not.toMatch(/[\\/:*?"<>|]/);
     expect(reportFileName("...", "2026-12-13 09:05", zh)).toBe("班級_互動統計_2026-12-13.xlsx");
     expect(reportFileName("Class.xlsx", "2026-12-13 09:05", en)).toBe(`Class_${en("互動統計")}_2026-12-13.xlsx`);
+  });
+});
+
+describe("the thresholds in the workbook", () => {
+  const about = (red: number, yellow: number) => grid(read(input([student()], { redThreshold: red, yellowThreshold: yellow }))[1]);
+
+  it("says which status a pair of thresholds disables", () => {
+    expect(about(0, 6)).toContainEqual(["互動警示門檻", "需要關注 此狀態停用 · 持續觀察 0–5 次 · 已達標 6 次以上"]);
+    expect(about(3, 3)).toContainEqual(["互動警示門檻", "需要關注 0–2 次 · 持續觀察 此狀態停用 · 已達標 3 次以上"]);
+  });
+
+  it("gives the unit in English too, so a range is not a bare pair of numbers", () => {
+    const rows = grid(read(input([student()]), en)[1]);
+    expect(rows).toContainEqual([en("互動警示門檻"), "Needs attention: 0–2 interactions · Keep watching: 3–5 interactions · Target met: 6 or more interactions"]);
   });
 });

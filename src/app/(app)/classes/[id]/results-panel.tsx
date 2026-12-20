@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { Alert, Table, Tag } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, MinusCircleOutlined } from "@ant-design/icons";
+import { MinusCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
 import { lightCounts, type Light, type ReportRow } from "@/lib/class-report";
 import { rangesSummary, statusLabels } from "@/lib/class-status-text";
 import { ResultsDownloadButton } from "./results-download-button";
+import { interactionSettingsHref } from "./class-tabs";
+import { StatusTag } from "./status-tag";
 import styles from "../classes.module.css";
 
 type Props = {
@@ -24,12 +26,6 @@ type Props = {
   countedInputs: ClassInputKind[];
 };
 
-const LIGHT_ICON: Record<Light, React.ReactNode> = {
-  red: <CloseCircleOutlined />,
-  yellow: <ExclamationCircleOutlined />,
-  green: <CheckCircleOutlined />,
-};
-const LIGHT_COLOR: Record<Light, string> = { red: "error", yellow: "warning", green: "success" };
 
 /** What the students of the class did with the agents they were given, from Logs. */
 // With no agent assigned the zeros are true, so the figures stay; only the light is withheld.
@@ -40,7 +36,7 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
   const counts = lightCounts(rows);
   const lightLabel = statusLabels(t);
   const kindLabels: Record<ClassInputKind, string> = {
-    text: t("打字或說話"),
+    text: t("文字輸入（含掃描、平板選項）"),
     next_button: t("Next 按鈕"),
     touch: t("摸機器人"),
     attachment: t("附件"),
@@ -68,7 +64,7 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
           <dt>{t("互動警示門檻")}</dt>
           <dd>
             {rangesSummary(redThreshold, yellowThreshold, t)}{" "}
-            <Link href={`/classes/${classId}?tab=settings#interaction-settings`}>{t("統計設定")}</Link>
+            <Link href={interactionSettingsHref(classId)}>{t("統計設定")}</Link>
           </dd>
         </div>
         {status === "ok" && !noAgents && (
@@ -76,7 +72,7 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
             <dt>{t("全班互動概況")}</dt>
             <dd className={styles.lightSummary}>
               {(["red", "yellow", "green"] as const).map((light) => (
-                <Tag key={light} icon={LIGHT_ICON[light]} color={LIGHT_COLOR[light]}>{t("{0} {1} 位", [lightLabel[light], counts[light]])}</Tag>
+                <StatusTag key={light} light={light}>{t("{0} {1} 位", [lightLabel[light], counts[light]])}</StatusTag>
               ))}
             </dd>
           </div>
@@ -85,6 +81,7 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
       {status === "ok" && (
         <>
           <p className={styles.note}>{t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")}</p>
+          <p className={styles.note}>{t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")}</p>
           <div>
             <ResultsDownloadButton classId={classId} />
           </div>
@@ -98,7 +95,7 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
             columns={[
               { title: t("學號"), dataIndex: "studentNo", width: 90 },
               { title: t("姓名"), dataIndex: "name" },
-              { title: t("有效互動數"), dataIndex: "effective", align: "right", sorter: (a, b) => a.effective - b.effective, render: (value: number, row) => (hasFigures(row.state) ? value : "–") },
+              { title: t("互動次數"), dataIndex: "effective", align: "right", sorter: (a, b) => a.effective - b.effective, render: (value: number, row) => (hasFigures(row.state) ? value : "–") },
               ...CLASS_INPUT_KINDS.map((kind) => ({
                 title: counted.has(kind) ? kindLabels[kind] : t("{0}（不計入）", [kindLabels[kind]]),
                 key: kind,
@@ -115,13 +112,13 @@ export function ResultsPanel({ classId, status, noAgents, rows, redThreshold, ye
                 sorter: (a, b) => (a.light ? a.effective : -1) - (b.light ? b.effective : -1),
                 render: (light: Light | null, row) =>
                   light ? (
-                    <Tag icon={LIGHT_ICON[light]} color={LIGHT_COLOR[light]}>{lightLabel[light]}</Tag>
+                    <StatusTag light={light}>{lightLabel[light]}</StatusTag>
                   ) : row.state === "unbound" ? (
-                    <Tag icon={<MinusCircleOutlined />}>{t("未綁定")}</Tag>
+                    <Tag icon={<MinusCircleOutlined aria-hidden />}>{t("未綁定")}</Tag>
                   ) : row.state === "noAgents" ? (
-                    <Tag icon={<MinusCircleOutlined />}>{t("未指派 agent")}</Tag>
+                    <Tag icon={<MinusCircleOutlined aria-hidden />}>{t("未指派 agent")}</Tag>
                   ) : (
-                    <Tag icon={<MinusCircleOutlined />} title={t("這位學生的綁定沒有保存 Google 帳號 ID，請重置綁定後重新綁定。")}>{t("帳號未知")}</Tag>
+                    <Tag icon={<MinusCircleOutlined aria-hidden />} title={t("這位學生的綁定沒有保存 Google 帳號 ID，請重置綁定後重新綁定。")}>{t("帳號未知")}</Tag>
                   ),
               },
             ]}

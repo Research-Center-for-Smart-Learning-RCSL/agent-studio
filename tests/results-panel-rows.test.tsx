@@ -38,6 +38,12 @@ describe("the rows of the results table", () => {
     expect(html).toContain("需要關注 0 位");
   });
 
+  it("states the range of each status and links to the settings that set them", () => {
+    expect(html).toContain("需要關注 0–2 次 · 持續觀察 3–5 次 · 已達標 6 次以上");
+    expect(html).toContain('href="/classes/11111111-1111-4111-8111-111111111111?tab=settings#interaction-settings"');
+    expect(html).toContain("不會發送任何通知");
+  });
+
   it("sorts a row without a light below every row with one, whatever its figures", () => {
     // The sorter compares effective counts with -1 for no light: a ready student with 0 is above a student with none.
     const rows = reportRows([student("r", "ready", 0), student("u", "unbound")], settings);
@@ -80,8 +86,8 @@ describe("a class that was given no agent", () => {
   it("says so, and gives no light and no light summary, since there is nothing to count", () => {
     expect(html).toContain("這個班還沒有指派 agent，沒有用量可看。");
     expect(html).not.toContain("全班互動概況");
-    expect(html).not.toMatch(/[紅黃綠]燈 \d+ 位/);
-    expect(html).not.toMatch(/ant-tag[^>]*>(<[^>]+>)*[紅黃綠]燈</);
+    expect(html).not.toMatch(/(需要關注|持續觀察|已達標) \d+ 位/);
+    expect(html).not.toMatch(/ant-tag[^>]*>(<[^>]+>)*(需要關注|持續觀察|已達標)</);
   });
 
   it("lists the students all the same, with true zeros for a bound student and a dash for the rest", () => {

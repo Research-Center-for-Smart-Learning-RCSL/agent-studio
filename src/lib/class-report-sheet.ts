@@ -27,7 +27,7 @@ export type ClassReportInput = {
  */
 export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSheet[] {
   const lightLabel = statusLabels(t);
-  const kindLabel: Record<ClassInputKind, string> = { text: t("打字或說話"), next_button: t("Next 按鈕"), touch: t("摸機器人"), attachment: t("附件") };
+  const kindLabel: Record<ClassInputKind, string> = { text: t("文字輸入（含掃描、平板選項）"), next_button: t("Next 按鈕"), touch: t("摸機器人"), attachment: t("附件") };
   const counted = new Set<ClassInputKind>(input.countedInputs);
   const stateLabel = { ready: t("已綁定"), unbound: t("未綁定"), noAccount: t("帳號未知"), noAgents: t("未指派 agent") };
 
@@ -35,7 +35,7 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
     t("學號"),
     t("姓名"),
     t("綁定狀態"),
-    t("有效互動數"),
+    t("互動次數"),
     ...CLASS_INPUT_KINDS.map((kind) => (counted.has(kind) ? kindLabel[kind] : t("{0}（不計入）", [kindLabel[kind]]))),
     t("對話數"),
     t("平均輪次"),

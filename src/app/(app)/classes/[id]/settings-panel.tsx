@@ -1,16 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { Alert, App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, Space, Tag } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
+import { useEffect, useRef, useState } from "react";
+import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, Space, Tag } from "antd";
+import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
 import { MAX_THRESHOLD } from "@/lib/class-settings-input";
-import { lightRanges, type Light } from "@/lib/class-report";
-import { rangeText, statusLabels } from "@/lib/class-status-text";
 import { useAct } from "../use-act";
 import { useRouter } from "next/navigation";
 import { addTeacherAction, archiveClassAction, removeTeacherAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
+import { INTERACTION_SETTINGS_ANCHOR } from "./class-tabs";
+import { RangesPreview, ZeroTargetWarning } from "./threshold-preview";
 import styles from "../classes.module.css";
 
 export type SettingsValues = {
@@ -28,40 +28,6 @@ type Props = { classId: string; classCode: string; archived: boolean; settings: 
 
 type FormValues = Omit<SettingsValues, "statsFrom" | "statsTo"> & { statsFrom: string; statsTo: string };
 
-const LIGHT_ICON: Record<Light, React.ReactNode> = {
-  red: <CloseCircleOutlined />,
-  yellow: <ExclamationCircleOutlined />,
-  green: <CheckCircleOutlined />,
-};
-const LIGHT_COLOR: Record<Light, string> = { red: "error", yellow: "warning", green: "success" };
-
-/** Whole numbers from 0 to MAX_THRESHOLD, the second not below the first: what the server accepts. */
-const validPair = (red: unknown, yellow: unknown): [number, number] | null =>
-  Number.isInteger(red) && Number.isInteger(yellow) && (red as number) >= 0 && (yellow as number) >= (red as number) && (yellow as number) <= MAX_THRESHOLD
-    ? [red as number, yellow as number]
-    : null;
-
-/** What each status will cover with the thresholds as typed, before they are saved. */
-function RangesPreview({ red, yellow }: { red: unknown; yellow: unknown }) {
-  const { t } = useI18n();
-  const pair = validPair(red, yellow);
-  if (!pair) return <p className={styles.hint} role="status">{t("請先輸入有效的門檻，才能看到各狀態的範圍。")}</p>;
-  const ranges = lightRanges(pair[0], pair[1]);
-  const labels = statusLabels(t);
-  return (
-    <div role="status" aria-live="polite">
-      <ul className={styles.ranges} aria-label={t("各狀態的互動次數範圍")}>
-        {(["red", "yellow", "green"] as const).map((light) => (
-          <li key={light} className={ranges[light] ? styles.range : `${styles.range} ${styles.rangeOff}`}>
-            <Tag icon={LIGHT_ICON[light]} color={ranges[light] ? LIGHT_COLOR[light] : undefined}>{labels[light]}</Tag>
-            <span>{rangeText(ranges[light], t)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "classId" | "classCode" | "archived" | "settings">) {
   const { t } = useI18n();
   const act = useAct();
@@ -73,6 +39,13 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
   const watchedYellow = Form.useWatch("yellowThreshold", form);
   const red = watchedRed === undefined ? settings.redThreshold : watchedRed;
   const yellow = watchedYellow === undefined ? settings.yellowThreshold : watchedYellow;
+  const interactionTitle = useRef<HTMLHeadingElement>(null);
+
+  // The statistics tab links here by hash. The router scrolls to the section but leaves focus where the link was, and
+  // that link is gone with its tab, so keyboard focus would fall back to the top of the page.
+  useEffect(() => {
+    if (window.location.hash === `#${INTERACTION_SETTINGS_ANCHOR}`) interactionTitle.current?.focus({ preventScroll: true });
+  }, []);
 
   // Without these labels the stored kinds would be shown as their keys.
   const kindLabels: Record<ClassInputKind, string> = {
@@ -103,12 +76,13 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
   return (
     <Form
       form={form}
+      className={styles.settingsForm}
       layout="vertical"
       disabled={archived}
       onFinish={submit}
       initialValues={{ ...settings, statsFrom: settings.statsFrom ?? "", statsTo: settings.statsTo ?? "" }}
     >
-      <section className={styles.block} aria-labelledby="basics-title">
+      <section className={styles.formSection} aria-labelledby="basics-title">
         <h3 id="basics-title" className={styles.blockTitle}>{t("基本資料")}</h3>
         <Form.Item name="name" label={t("班級名稱")} rules={[{ required: true, whitespace: true, message: t("請輸入班級名稱") }, { max: 80, message: t("班級名稱最多 80 個字") }]}>
           <Input maxLength={80} />
@@ -116,8 +90,8 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
         <ClassCodeBlock classId={classId} classCode={classCode} archived={archived} />
       </section>
 
-      <section id="interaction-settings" className={`${styles.block} ${styles.anchored}`} aria-labelledby="interaction-title">
-        <h3 id="interaction-title" className={styles.blockTitle}>{t("互動統計設定")}</h3>
+      <section id={INTERACTION_SETTINGS_ANCHOR} className={`${styles.formSection} ${styles.anchored}`} aria-labelledby="interaction-title">
+        <h3 id="interaction-title" ref={interactionTitle} tabIndex={-1} className={styles.blockTitle}>{t("互動統計設定")}</h3>
 
         <fieldset className={styles.group}>
           <legend className={styles.legend}>{t("統計期間")}</legend>
@@ -142,7 +116,7 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
               {CLASS_INPUT_KINDS.map((kind) => (
                 <Checkbox key={kind} value={kind}>
                   {kindLabels[kind]}{" "}
-                  {environmentTags[CLASS_INPUT_ENVIRONMENTS[kind]].map((tag) => <Tag key={tag} className={styles.envTag}>{tag}</Tag>)}
+                  <span className={styles.envTags}>{environmentTags[CLASS_INPUT_ENVIRONMENTS[kind]].map((tag) => <Tag key={tag} className={styles.envTag}>{tag}</Tag>)}</span>
                 </Checkbox>
               ))}
             </Checkbox.Group>
@@ -157,7 +131,7 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
             <Popover
               trigger={["hover", "focus"]}
               placement="rightTop"
-              content={<p className={styles.popover}>{t("每位學生在統計期間內、上方勾選的輸入算出的互動次數，決定他的互動狀態。門檻只決定頁面和匯出檔裡顯示的狀態，不會發送任何通知；互動次數代表參與程度，不代表學習成效。")}</p>}
+              content={<p className={styles.popover}>{t("每位學生在統計期間內、上方勾選的輸入算出的互動次數，決定他的互動狀態。")}</p>}
             >
               {/* A button, so the explanation opens from the keyboard (focus) and on a touch screen (a tap is a hover there) as well as on hover. Not "click" too: that closes what the hover just opened. */}
               <Button type="text" size="small" className={styles.infoButton} icon={<ExclamationCircleOutlined />} aria-label={t("說明：互動警示門檻")} />
@@ -175,8 +149,16 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
               <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
             </Form.Item>
           </div>
-          {validPair(red, yellow)?.[1] === 0 && <Alert type="warning" showIcon title={t("達標次數是 0：每位可以統計的學生都會顯示「已達標」，沒有互動的學生也一樣。")} />}
-          <Button onClick={() => form.setFieldsValue({ redThreshold: DEFAULT_RED_THRESHOLD, yellowThreshold: DEFAULT_YELLOW_THRESHOLD })}>
+          <ZeroTargetWarning red={red} yellow={yellow} />
+          <p className={styles.hint}>{t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")}</p>
+          <Button
+            onClick={() => {
+              form.setFieldsValue({ redThreshold: DEFAULT_RED_THRESHOLD, yellowThreshold: DEFAULT_YELLOW_THRESHOLD });
+              // setFieldsValue clears the errors only of fields whose value changed and checks neither again, so an
+              // "below the observation start" error on an unchanged field would stay on screen.
+              form.validateFields(["redThreshold", "yellowThreshold"]).catch(() => undefined);
+            }}
+          >
             {t("恢復預設值（{0} 與 {1} 次）", [DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD])}
           </Button>
         </fieldset>
@@ -192,7 +174,7 @@ function ClassCodeBlock({ classId, classCode, archived }: Pick<Props, "classId" 
   const act = useAct();
   const [busy, setBusy] = useState(false);
   return (
-    <div className={styles.subBlock} role="group" aria-labelledby="code-title">
+    <div className={styles.subBlock}>
       <h4 id="code-title" className={styles.subTitle}>{t("班級代碼")}</h4>
       <p className={styles.hint}>{t("平板與機器人輸入這個代碼進入班級模式。重置後舊代碼立刻失效，使用舊代碼的裝置需要輸入新代碼。")}</p>
       <Space wrap>
