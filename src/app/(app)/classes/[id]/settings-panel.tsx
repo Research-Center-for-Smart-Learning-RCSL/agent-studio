@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, Space, Tag } from "antd";
+import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, Space, Tag, type FormInstance } from "antd";
 import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
-import { MAX_THRESHOLD } from "@/lib/class-settings-input";
+import { agentThresholdsInput, MAX_THRESHOLD, type AgentThresholdValues } from "@/lib/class-settings-input";
+import { rangesSummary } from "@/lib/class-status-text";
 import { useAct } from "../use-act";
 import { useRouter } from "next/navigation";
 import { addTeacherAction, archiveClassAction, removeTeacherAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
@@ -24,11 +25,53 @@ export type SettingsValues = {
 
 export type TeacherEntry = { email: string; name: string | null };
 
-type Props = { classId: string; classCode: string; archived: boolean; settings: SettingsValues; me: string; teachers: TeacherEntry[] };
+/** An agent of the class's statistics, with the class's own thresholds for it when it has any. */
+export type SettingsAgent = { id: string; name: string; projectName: string; classWide: boolean; students: number; thresholds: { redThreshold: number; yellowThreshold: number } | null };
 
-type FormValues = Omit<SettingsValues, "statsFrom" | "statsTo"> & { statsFrom: string; statsTo: string };
+type Props = { classId: string; classCode: string; archived: boolean; settings: SettingsValues; agents: SettingsAgent[]; me: string; teachers: TeacherEntry[] };
 
-function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "classId" | "classCode" | "archived" | "settings">) {
+type FormValues = Omit<SettingsValues, "statsFrom" | "statsTo"> & { statsFrom: string; statsTo: string; agentThresholds?: Record<string, AgentThresholdValues> };
+
+function AgentThresholdRow({ agent, form, classRed, classYellow }: { agent: SettingsAgent; form: FormInstance<FormValues>; classRed: number | null; classYellow: number | null }) {
+  const { t } = useI18n();
+  const base = ["agentThresholds", agent.id] as const;
+  const custom = Form.useWatch([...base, "custom"], form) ?? agent.thresholds !== null;
+  const red = Form.useWatch([...base, "redThreshold"], form);
+  const yellow = Form.useWatch([...base, "yellowThreshold"], form);
+  const valid = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= MAX_THRESHOLD;
+  const summary = custom
+    ? valid(red) && valid(yellow) && red <= yellow ? rangesSummary(red, yellow, t) : null
+    : valid(classRed) && valid(classYellow) && classRed <= classYellow ? t("沿用班級門檻：{0}", [rangesSummary(classRed, classYellow, t)]) : t("沿用班級門檻");
+  const titleId = `agent-threshold-${agent.id}`;
+  return (
+    <li className={styles.agentThreshold} aria-labelledby={titleId}>
+      <div className={styles.agentThresholdHead}>
+        <span id={titleId}>
+          {agent.name} <span className={styles.meta}>{agent.projectName} · {agent.classWide ? t("全班") : t("{0} 位學生", [agent.students])}</span>
+        </span>
+        <Form.Item name={[...base, "custom"]} valuePropName="checked" noStyle>
+          <Checkbox>{t("自訂門檻")}</Checkbox>
+        </Form.Item>
+      </div>
+      {custom && (
+        <div className={styles.pair}>
+          <Form.Item name={[...base, "redThreshold"]} label={t("持續觀察起點")} rules={[{ required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") }]}>
+            <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item name={[...base, "yellowThreshold"]} label={t("達標次數")} dependencies={[[...base, "redThreshold"]]} rules={[
+            { required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") },
+            ({ getFieldValue }) => ({ validator: (_, value) => (value === undefined || value === null || value >= getFieldValue([...base, "redThreshold"]) ? Promise.resolve() : Promise.reject(new Error(t("達標次數不能小於持續觀察起點")))) }),
+          ]}>
+            <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
+          </Form.Item>
+        </div>
+      )}
+      {summary && <p className={styles.hint}>{summary}</p>}
+    </li>
+  );
+}
+
+function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Props, "classId" | "classCode" | "archived" | "settings" | "agents">) {
   const { t } = useI18n();
   const act = useAct();
   const { message } = App.useApp();
@@ -65,7 +108,10 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
     if (busy) return;
     setBusy(true);
     try {
-      const result = await act(saveSettingsAction(classId, { ...values, statsFrom: values.statsFrom || null, statsTo: values.statsTo || null }));
+      const { agentThresholds, ...rest } = values;
+      const result = await act(
+        saveSettingsAction(classId, { ...rest, statsFrom: values.statsFrom || null, statsTo: values.statsTo || null, agentThresholds: agentThresholdsInput(agents, agentThresholds) }),
+      );
       // The answer says whether anything was written, which a plain "saved" would hide.
       if (result.ok) message.success(result.data?.changed.length ? t("已儲存設定") : t("沒有變更"));
     } finally {
@@ -80,7 +126,15 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
       layout="vertical"
       disabled={archived}
       onFinish={submit}
-      initialValues={{ ...settings, statsFrom: settings.statsFrom ?? "", statsTo: settings.statsTo ?? "" }}
+      initialValues={{
+        ...settings,
+        statsFrom: settings.statsFrom ?? "",
+        statsTo: settings.statsTo ?? "",
+        // An agent without its own thresholds starts from the class's, so ticking the box begins from what it uses now.
+        agentThresholds: Object.fromEntries(
+          agents.map((agent) => [agent.id, { custom: agent.thresholds !== null, ...(agent.thresholds ?? { redThreshold: settings.redThreshold, yellowThreshold: settings.yellowThreshold }) }]),
+        ),
+      }}
     >
       <section className={styles.formSection} aria-labelledby="basics-title">
         <h3 id="basics-title" className={styles.blockTitle}>{t("基本資料")}</h3>
@@ -161,6 +215,18 @@ function BasicsForm({ classId, classCode, archived, settings }: Pick<Props, "cla
           >
             {t("恢復預設值（{0} 與 {1} 次）", [DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD])}
           </Button>
+        </fieldset>
+
+        <fieldset className={styles.group}>
+          <legend className={styles.legend}>{t("各 Agent 的門檻")}</legend>
+          <p className={styles.hint}>{t("查看單一 Agent 和計算「達標 Agent」時，用這個 Agent 的門檻；沒有自訂的 Agent 沿用上方的班級門檻。全部 Agent 的互動狀態仍看加總次數和班級門檻。")}</p>
+          {agents.length === 0 ? (
+            <p className={styles.hint}>{t("這個班還沒有指派 agent。")}</p>
+          ) : (
+            <ul className={styles.agentThresholds}>
+              {agents.map((agent) => <AgentThresholdRow key={agent.id} agent={agent} form={form} classRed={red} classYellow={yellow} />)}
+            </ul>
+          )}
         </fieldset>
       </section>
 
@@ -308,11 +374,11 @@ function ArchiveBlock({ classId, archived }: Pick<Props, "classId" | "archived">
 }
 
 // Everything that shows a message is a child of <App>, which is why SettingsPanel itself uses no useAct.
-export function SettingsPanel({ classId, classCode, archived, settings, me, teachers }: Props) {
+export function SettingsPanel({ classId, classCode, archived, settings, agents, me, teachers }: Props) {
   return (
     <App component={false}>
       <div className={styles.settings}>
-        <BasicsForm classId={classId} classCode={classCode} archived={archived} settings={settings} />
+        <BasicsForm classId={classId} classCode={classCode} archived={archived} settings={settings} agents={agents} />
         <TeachersBlock classId={classId} archived={archived} me={me} teachers={teachers} />
         <ArchiveBlock classId={classId} archived={archived} />
       </div>

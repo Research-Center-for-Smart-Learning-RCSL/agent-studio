@@ -134,6 +134,13 @@
       "when": 1797242163501,
       "tag": "0018_roster_pending_email_invite_generation",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797748000398,
+      "tag": "0019_class_agent_thresholds",
+      "breakpoints": true
     }
   ]
 }

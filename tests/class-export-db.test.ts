@@ -77,7 +77,7 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
   const giveClass = (classId: string, agentId: string) => sql("insert into class_agents (class_id, agent_id) values ($1,$2)", [classId, agentId]);
 
   async function workbook(classId: string, viewer = t1) {
-    const result = await lib.exportClassResults(viewer, classId, t, NOW);
+    const result = await lib.exportClassResults(viewer, classId, t, null, NOW);
     if (result.status !== "ok") throw new Error(`not ok: ${result.status}`);
     return { result, sheets: readXlsx(result.bytes).sheets };
   }
@@ -105,8 +105,8 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     expect(rows[0].slice(0, 4)).toEqual(["學號", "姓名", "綁定狀態", "互動次數"]);
     // Next presses are not counted by this class, so Ann's valid interactions are her 5 typed turns.
     // 5 valid interactions is below the yellow threshold of 6; the 1 Next press is shown but not added.
-    expect(rows[1]).toEqual(["1", "Ann", "已綁定", 5, 5, 1, 0, 0, 2, 2.5, "2026-12-02", "持續觀察"]);
-    expect(rows[2]).toEqual(["2", "Bob", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "需要關注"]);
+    expect(rows[1]).toEqual(["1", "Ann", "已綁定", 5, 5, 1, 0, 0, 2, 2.5, "2026-12-02", "持續觀察", "0/1"]);
+    expect(rows[2]).toEqual(["2", "Bob", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "需要關注", "0/1"]);
     expect(result.fileName).toBe("Section A_互動統計_2026-12-13.xlsx");
     expect(grid(sheets[1])).toContainEqual(["匯出時間", "2026-12-13 09:05"]);
   });
@@ -119,8 +119,63 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     await student(c, "3", "NoId", await bindable("s3@example.com", null));
     usageAnswer = () => json({ items: [item("sub-1", "a-p1", 3, 1)] });
     const rows = grid((await workbook(c)).sheets[0]);
-    expect(rows[2]).toEqual(["2", "Unbound", "未綁定", null, null, null, null, null, null, null, null, null]);
-    expect(rows[3]).toEqual(["3", "NoId", "帳號未知", null, null, null, null, null, null, null, null, null]);
+    expect(rows[2]).toEqual(["2", "Unbound", "未綁定", null, null, null, null, null, null, null, null, null, null]);
+    expect(rows[3]).toEqual(["3", "NoId", "帳號未知", null, null, null, null, null, null, null, null, null, null]);
+  });
+
+  describe("on one agent", () => {
+    beforeEach(async () => {
+      await sql("insert into agents (id, project_id, name, published_version) values ('a-own','p1','Tutor/One',1),('a-else','p1','Elsewhere',1)");
+    });
+
+    it("exports that agent's figures with its own thresholds, names it, and records which agent", async () => {
+      const c = await make();
+      await sql("update classes set counted_inputs = '[\"text\"]' where id = $1", [c]);
+      await giveClass(c, "a-p1");
+      const ann = await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
+      await student(c, "2", "Bob", await bindable("s2@example.com", "sub-2"));
+      await sql("insert into roster_agents (roster_id, agent_id) values ($1, 'a-own')", [ann]);
+      await sql("insert into class_agent_thresholds (class_id, agent_id, red_threshold, yellow_threshold) values ($1, 'a-own', 1, 2)", [c]);
+      usageAnswer = () => json({ items: [item("sub-1", "a-p1", 5, 2), item("sub-1", "a-own", 2, 1), item("sub-2", "a-own", 9, 1)] });
+      const result = await lib.exportClassResults(t1, c, t, "a-own", NOW);
+      if (result.status !== "ok") throw new Error(result.status);
+      const [table, about] = readXlsx(result.bytes).sheets;
+      const rows = grid(table);
+      expect(rows[0]).not.toContain("達標 Agent");
+      // Ann's 2 turns with her own agent reach its target of 2; Bob was never given it, so his 9 are not his.
+      expect(rows[1]).toEqual(["1", "Ann", "已綁定", 2, 2, 1, 0, 0, 1, 2, "2026-12-02", "已達標"]);
+      expect(rows[2]).toEqual(["2", "Bob", "未指派此 agent", null, null, null, null, null, null, null, null, null]);
+      expect(grid(about)).toContainEqual(["Agent", "Tutor/One（Proj One）"]);
+      expect(grid(about).find((row) => row[0] === "互動警示門檻")?.[1]).toContain("（此 Agent 自訂）");
+      expect(result.fileName).toBe("Section A_互動統計_Tutor-One_2026-12-13.xlsx");
+      expect((await audit()).at(-1)?.detail).toMatchObject({ rows: 2, ready: 1, notAssigned: 1, agent: "a-own" });
+    });
+
+    it("counts on the overview how many of a student's agents reached their own target", async () => {
+      const c = await make();
+      await sql("update classes set counted_inputs = '[\"text\"]' where id = $1", [c]);
+      await giveClass(c, "a-p1");
+      const ann = await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
+      await sql("insert into roster_agents (roster_id, agent_id) values ($1, 'a-own'), ($1, 'a-p1')", [ann]);
+      await sql("insert into class_agent_thresholds (class_id, agent_id, red_threshold, yellow_threshold) values ($1, 'a-own', 1, 2)", [c]);
+      usageAnswer = () => json({ items: [item("sub-1", "a-p1", 5, 2), item("sub-1", "a-own", 2, 1)] });
+      const rows = grid((await workbook(c)).sheets[0]);
+      // a-p1 is Ann's twice, from the class and her own, and is one agent: 5 is below the class's 6, 2 reaches a-own's 2.
+      expect(rows[1].slice(-2)).toEqual(["已達標", "1/2"]);
+    });
+
+    it("refuses an agent the class does not have, before asking Logs or recording anything", async () => {
+      const c = await make();
+      await giveClass(c, "a-p1");
+      await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
+      const other = await make(t1, "Other");
+      await giveClass(other, "a-else");
+      for (const agent of ["a-else", "a-own", "nope"]) expect(await lib.exportClassResults(t1, c, t, agent, NOW)).toEqual({ status: "badAgent" });
+      // A stranger still learns nothing about the class, whichever agent they name.
+      expect(await lib.exportClassResults(t2, c, t, "a-p1", NOW)).toEqual({ status: "notFound" });
+      expect(usageCalls).toBe(0);
+      expect(await audit()).toEqual([]);
+    });
   });
 
   it("writes a name that looks like a formula as text", async () => {
@@ -155,12 +210,12 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
       throw new Error("audit down");
     });
     try {
-      await expect(lib.exportClassResults(t1, c, t, NOW)).rejects.toThrow("audit down");
+      await expect(lib.exportClassResults(t1, c, t, null, NOW)).rejects.toThrow("audit down");
     } finally {
       spy.mockRestore();
     }
     expect(await audit()).toEqual([]);
-    expect((await lib.exportClassResults(t1, c, t, NOW)).status).toBe("ok");
+    expect((await lib.exportClassResults(t1, c, t, null, NOW)).status).toBe("ok");
     expect(await audit()).toHaveLength(1);
   });
 

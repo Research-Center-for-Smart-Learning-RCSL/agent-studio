@@ -3,18 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import type { StudentCounts } from "../src/lib/class-report";
 import { reportRows } from "../src/lib/class-report";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i: string) => String(values[Number(i)])) }) }));
 
 const { ResultsPanel } = await import("../src/app/(app)/classes/[id]/results-panel");
 
 const settings = { countedInputs: ["text", "next_button", "touch", "attachment"] as const, redThreshold: 3, yellowThreshold: 6 };
 const none = { text: 0, next_button: 0, touch: 0, attachment: 0 };
-const student = (rosterId: string, state: StudentCounts["state"], text = 0): StudentCounts => ({ rosterId, studentNo: rosterId, name: `Name ${rosterId}`, state, byKind: { ...none, text }, conversations: text > 0 ? 1 : 0, lastUsed: text > 0 ? "2026-12-02" : null });
+const student = (rosterId: string, state: StudentCounts["state"], text = 0): StudentCounts => ({ rosterId, studentNo: rosterId, name: `Name ${rosterId}`, state, byKind: { ...none, text }, conversations: text > 0 ? 1 : 0, lastUsed: text > 0 ? "2026-12-02" : null, byAgent: state === "ready" ? { agt_1: { byKind: { ...none, text }, conversations: text > 0 ? 1 : 0, lastUsed: text > 0 ? "2026-12-02" : null } } : {} });
 
 type Status = "ok" | "unconfigured" | "unavailable" | "tooLarge" | "rejected";
 const render = (status: Status, students: StudentCounts[] = [], noAgents = false) =>
   renderToStaticMarkup(
-    <ResultsPanel classId="11111111-1111-4111-8111-111111111111" status={status} noAgents={noAgents} rows={reportRows(students, settings)} redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={[...settings.countedInputs]} />,
+    <ResultsPanel classId="11111111-1111-4111-8111-111111111111" agents={[]} agentId={null} unknownAgent={false} ownThresholds={false} status={status} noAgents={noAgents} rows={reportRows(students, settings)} redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={[...settings.countedInputs]} />,
   );
 const cells = (html: string, rosterId: string) => {
   const row = html.match(new RegExp(`<tr[^>]*data-row-key="${rosterId}"[^>]*>[\\s\\S]*?</tr>`))?.[0] ?? "";
@@ -25,12 +26,12 @@ describe("the rows of the results table", () => {
   const html = render("ok", [student("a", "ready", 9), student("b", "unbound"), student("c", "noAccount")]);
 
   it("shows the figures and a light for a student who can be looked up", () => {
-    expect(cells(html, "a")).toEqual(["a", "Name a", "9", "9", "0", "0", "0", "1", "9", "2026-12-02", "已達標"]);
+    expect(cells(html, "a")).toEqual(["a", "Name a", "9", "9", "0", "0", "0", "1", "9", "2026-12-02", "已達標", "1/1"]);
   });
 
   it("shows a dash, and no light, for a student who is not bound and for one whose account id is unknown, each saying which", () => {
-    expect(cells(html, "b")).toEqual(["b", "Name b", "–", "–", "–", "–", "–", "–", "–", "–", "未綁定"]);
-    expect(cells(html, "c")).toEqual(["c", "Name c", "–", "–", "–", "–", "–", "–", "–", "–", "帳號未知"]);
+    expect(cells(html, "b")).toEqual(["b", "Name b", "–", "–", "–", "–", "–", "–", "–", "–", "未綁定", "–"]);
+    expect(cells(html, "c")).toEqual(["c", "Name c", "–", "–", "–", "–", "–", "–", "–", "–", "帳號未知", "–"]);
   });
 
   it("counts only the lights there are in the class summary", () => {
@@ -91,7 +92,7 @@ describe("a class that was given no agent", () => {
   });
 
   it("lists the students all the same, with true zeros for a bound student and a dash for the rest", () => {
-    expect(cells(html, "a")).toEqual(["a", "Name a", "0", "0", "0", "0", "0", "0", "無", "未使用", "未指派 agent"]);
+    expect(cells(html, "a")).toEqual(["a", "Name a", "0", "0", "0", "0", "0", "0", "無", "未使用", "未指派 agent", "–"]);
     expect(cells(html, "b")[10]).toBe("未綁定");
   });
 });

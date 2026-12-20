@@ -37,7 +37,8 @@ describe("adding up a class", () => {
 
   it("counts a student's account on the class's agents, by the four kinds a student chooses and no others", () => {
     const [row] = addUp([s("s1", "sub-a")], classAgents, own, [item()]);
-    expect(row).toEqual({ rosterId: "s1", studentNo: "s1", name: "Student s1", state: "ready", byKind: { text: 2, next_button: 1, touch: 0, attachment: 0 }, conversations: 2, lastUsed: "2026-12-02" });
+    const figures = { byKind: { text: 2, next_button: 1, touch: 0, attachment: 0 }, conversations: 2, lastUsed: "2026-12-02" };
+    expect(row).toEqual({ rosterId: "s1", studentNo: "s1", name: "Student s1", state: "ready", ...figures, byAgent: { agt_1: figures } });
   });
 
   it("counts an agent given to one student for that student only", () => {

@@ -4,7 +4,7 @@ import { lightCounts, lightOf, lightRanges, periodBounds, reportRows, type Light
 
 const DEFAULTS = { countedInputs: CLASS_INPUT_KINDS, redThreshold: 3, yellowThreshold: 6 };
 const student = (over: Partial<StudentCounts> = {}): StudentCounts => ({
-  rosterId: "r1", studentNo: "1", name: "A", state: "ready", byKind: { text: 1, next_button: 5, touch: 0, attachment: 0 }, conversations: 2, lastUsed: "2026-12-09", ...over,
+  rosterId: "r1", studentNo: "1", name: "A", state: "ready", byKind: { text: 1, next_button: 5, touch: 0, attachment: 0 }, conversations: 2, lastUsed: "2026-12-09", byAgent: {}, ...over,
 });
 
 describe("the light", () => {

@@ -1,5 +1,5 @@
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "./class-settings";
-import type { StudentCounts } from "./class-report";
+import type { Figures, StudentCounts } from "./class-report";
 
 /** What Logs says about one account and one agent. */
 export type UsageItem = { account: string; agent: string; turns: Record<string, number>; conversations: number; lastUsed: string | null };
@@ -51,13 +51,21 @@ export function usageRequests(accounts: readonly string[], agents: readonly stri
  */
 export const isPermanentRefusal = (status: number) => status >= 400 && status < 500 && status !== 408 && status !== 429;
 
-const emptyKinds = (): Record<ClassInputKind, number> => Object.fromEntries(CLASS_INPUT_KINDS.map((kind) => [kind, 0])) as Record<ClassInputKind, number>;
+const emptyFigures = (): Figures => ({ byKind: Object.fromEntries(CLASS_INPUT_KINDS.map((kind) => [kind, 0])) as Record<ClassInputKind, number>, conversations: 0, lastUsed: null });
+
+function add(into: Figures, item: UsageItem) {
+  for (const kind of CLASS_INPUT_KINDS) into.byKind[kind] += item.turns[kind] ?? 0;
+  into.conversations += item.conversations;
+  const day = item.lastUsed?.slice(0, 10) ?? null;
+  if (day !== null && (into.lastUsed === null || day > into.lastUsed)) into.lastUsed = day;
+}
 
 /**
  * Adds up, for each student, what Logs counted for the agents that student may use: the class's own and the ones given
- * to that student alone, as in the student's own list. Figures for any other agent are left out, so one student's
- * individual agent never counts towards another. `conversations` adds the per-agent counts, so a conversation that changed
- * agent midway counts under each of them.
+ * to that student alone, as in the student's own list, both in total and for each of those agents. An agent the student
+ * has twice, from the class and as their own, is one agent. Figures for any other agent are left out, so one student's
+ * individual agent never counts towards another. `conversations` adds the per-agent counts, so a conversation that
+ * changed agent midway counts under each of them.
  */
 export function addUp(
   students: readonly { rosterId: string; studentNo: string; name: string; boundEmail: string | null; boundSub: string | null }[],
@@ -78,14 +86,14 @@ export function addUp(
       : student.boundSub === null ? "noAccount"
       : classAgentIds.size === 0 && !own?.size ? "noAgents"
       : "ready";
-    const counts: StudentCounts = { rosterId: student.rosterId, studentNo: student.studentNo, name: student.name, state, byKind: emptyKinds(), conversations: 0, lastUsed: null };
+    const counts: StudentCounts = { rosterId: student.rosterId, studentNo: student.studentNo, name: student.name, state, ...emptyFigures(), byAgent: {} };
     if (state !== "ready" || student.boundSub === null) return counts;
+    for (const agent of [...classAgentIds, ...(own ?? [])]) counts.byAgent[agent] ??= emptyFigures();
     for (const item of byAccount.get(student.boundSub) ?? []) {
-      if (!(classAgentIds.has(item.agent) || own?.has(item.agent))) continue;
-      for (const kind of CLASS_INPUT_KINDS) counts.byKind[kind] += item.turns[kind] ?? 0;
-      counts.conversations += item.conversations;
-      const day = item.lastUsed?.slice(0, 10) ?? null;
-      if (day !== null && (counts.lastUsed === null || day > counts.lastUsed)) counts.lastUsed = day;
+      const ofAgent = Object.hasOwn(counts.byAgent, item.agent) ? counts.byAgent[item.agent] : undefined;
+      if (!ofAgent) continue;
+      add(counts, item);
+      add(ofAgent, item);
     }
     return counts;
   });

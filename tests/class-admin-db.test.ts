@@ -117,6 +117,89 @@ describe.skipIf(!url)("class administration", () => {
     });
   });
 
+  describe("per-agent thresholds", () => {
+    let stats: typeof import("../src/lib/class-stats-agents");
+
+    beforeAll(async () => {
+      stats = await import("../src/lib/class-stats-agents");
+    });
+
+    beforeEach(async () => {
+      await sql("truncate organizations, agents restart identity cascade");
+      await sql("insert into organizations (id, name) values ('o1','Org One')");
+      await sql("insert into projects (id, organization_id, name, active) values ('p1','o1','Proj One',true)");
+      await sql("insert into agents (id, project_id, name, published_version) values ('a-class','p1','Alpha',1),('a-own','p1','Beta',1),('a-gone','p1','Gamma',1),('a-else','p1','Delta',1)");
+    });
+
+    const stored = async (classId: string) =>
+      (await sql("select agent_id, red_threshold, yellow_threshold from class_agent_thresholds where class_id = $1 order by agent_id", [classId])).rows.map((row) => [row.agent_id, row.red_threshold, row.yellow_threshold]);
+
+    async function classWithAgents() {
+      const id = await make();
+      await sql("insert into class_agents (class_id, agent_id) values ($1, 'a-class')", [id]);
+      const r1 = (await sql("insert into roster (class_id, student_no, name, invite_hash) values ($1, '1', 'S1', md5('x1')) returning id", [id])).rows[0].id;
+      const r2 = (await sql("insert into roster (class_id, student_no, name, invite_hash, removed_at) values ($1, '2', 'S2', md5('x2'), now()) returning id", [id])).rows[0].id;
+      await sql("insert into roster_agents (roster_id, agent_id) values ($1, 'a-own'), ($1, 'a-class'), ($2, 'a-gone')", [r1, r2]);
+      return id;
+    }
+
+    it("lists the class's agents and the ones of students still on the roster, once each", async () => {
+      const id = await classWithAgents();
+      expect(await stats.listStatsAgents(teacher, id)).toEqual([
+        { id: "a-class", name: "Alpha", projectName: "Proj One", classWide: true, students: 1, thresholds: null },
+        { id: "a-own", name: "Beta", projectName: "Proj One", classWide: false, students: 1, thresholds: null },
+      ]);
+      await expect(stats.listStatsAgents(other, id)).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("stores them, reads them back, replaces them as a whole, and records the change without values", async () => {
+      const id = await classWithAgents();
+      const own = [{ agentId: "a-own", redThreshold: 1, yellowThreshold: 2 }, { agentId: "a-class", redThreshold: 0, yellowThreshold: 9 }];
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: own })).changed).toEqual(["agentThresholds"]);
+      expect(await stored(id)).toEqual([["a-class", 0, 9], ["a-own", 1, 2]]);
+      expect((await stats.listStatsAgents(teacher, id)).map((agent) => agent.thresholds)).toEqual([{ redThreshold: 0, yellowThreshold: 9 }, { redThreshold: 1, yellowThreshold: 2 }]);
+      // The same set in another order is no change.
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [...own].reverse() })).changed).toEqual([]);
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [own[0]] })).changed).toEqual(["agentThresholds"]);
+      expect(await stored(id)).toEqual([["a-own", 1, 2]]);
+      expect(await audit("class.update")).toEqual([
+        { actor: "t@example.com", detail: { changed: ["agentThresholds"] } },
+        { actor: "t@example.com", detail: { changed: ["agentThresholds"] } },
+      ]);
+    });
+
+    it("leaves them alone when the page sends none, and clears them when it sends an empty list", async () => {
+      const id = await classWithAgents();
+      await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [{ agentId: "a-own", redThreshold: 1, yellowThreshold: 2 }] });
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, redThreshold: 2 })).changed).toEqual(["redThreshold"]);
+      expect(await stored(id)).toEqual([["a-own", 1, 2]]);
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, redThreshold: 2, agentThresholds: [] })).changed).toEqual(["agentThresholds"]);
+      expect(await stored(id)).toEqual([]);
+    });
+
+    it("refuses an agent the class does not have, including one of a removed student, and changes nothing", async () => {
+      const id = await classWithAgents();
+      for (const agentId of ["a-gone", "a-else", "nope"]) {
+        await expect(admin_.updateClassSettings(teacher, id, { ...settings, name: "Changed", agentThresholds: [{ agentId, redThreshold: 1, yellowThreshold: 2 }] })).rejects.toThrow("有 Agent 已不在這個班級，請重新整理後再儲存");
+      }
+      expect(await stored(id)).toEqual([]);
+      expect((await lib.getClass(teacher, id))?.name).toBe("Section A");
+    });
+
+    it("lets the database refuse thresholds out of order", async () => {
+      const id = await classWithAgents();
+      await expect(sql("insert into class_agent_thresholds (class_id, agent_id, red_threshold, yellow_threshold) values ($1, 'a-own', 5, 4)", [id])).rejects.toThrow(/class_agent_thresholds_ordered/);
+      await expect(sql("insert into class_agent_thresholds (class_id, agent_id, red_threshold, yellow_threshold) values ($1, 'a-own', -1, 4)", [id])).rejects.toThrow(/class_agent_thresholds_ordered/);
+    });
+
+    it("refuses an archived class", async () => {
+      const id = await classWithAgents();
+      await admin_.setClassArchived(teacher, id, true);
+      await expect(admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [{ agentId: "a-own", redThreshold: 1, yellowThreshold: 2 }] })).rejects.toThrow("班級已封存");
+      expect(await stored(id)).toEqual([]);
+    });
+  });
+
   describe("class code", () => {
     it("draws a new code, the old one is gone, and it is recorded without either code", async () => {
       const id = await make();

@@ -6,7 +6,8 @@ import { listAssignableAgents, listAssignedAgents } from "@/lib/class-agents";
 import { listStudentAgents } from "@/lib/class-student-agents";
 import { listTeachers } from "@/lib/class-teachers";
 import { getClass } from "@/lib/classes";
-import { reportRows } from "@/lib/class-report";
+import { agentThresholdMap, reportRows, thresholdsFor } from "@/lib/class-report";
+import { listStatsAgents } from "@/lib/class-stats-agents";
 import { getClassUsage } from "@/lib/class-usage";
 import { getTranslator } from "@/lib/i18n-server";
 import { listRoster } from "@/lib/roster";
@@ -25,11 +26,17 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
   const row = await getClass(user, id);
   if (!row) notFound();
   const t = await getTranslator();
-  const tab = tabFrom((await props.searchParams).tab);
+  const search = await props.searchParams;
+  const tab = tabFrom(search.tab);
   const archived = row.archivedAt !== null;
   // Logs is asked only for this tab. The class was read for this person a moment ago; losing it between the two reads looks like it never existed.
   const usage = tab === "results" ? await getClassUsage(user, row.id) : null;
   if (tab === "results" && !usage) notFound();
+  const statsAgents = tab === "results" || tab === "settings" ? await listStatsAgents(user, row.id) : [];
+  const wantedAgent = typeof search.agent === "string" && search.agent !== "" ? search.agent : null;
+  const scoped = wantedAgent === null ? null : (statsAgents.find((agent) => agent.id === wantedAgent) ?? null);
+  const reportSettings = { ...row, agentThresholds: agentThresholdMap(statsAgents) };
+  const shownThresholds = scoped ? thresholdsFor(reportSettings, scoped.id) : row;
   return (
     <section className={styles.page}>
       <Link className={styles.back} href="/classes">{t("返回班級列表")}</Link>
@@ -53,11 +60,15 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
       {tab === "results" && usage && (
         <ResultsPanel
           classId={row.id}
+          agents={statsAgents.map(({ id, name, projectName, classWide, students }) => ({ id, name, projectName, classWide, students }))}
+          agentId={scoped?.id ?? null}
+          unknownAgent={wantedAgent !== null && scoped === null}
+          ownThresholds={scoped?.thresholds != null}
           status={usage.status}
           noAgents={usage.status === "ok" && usage.noAgents}
-          rows={usage.status === "ok" ? reportRows(usage.students, row) : []}
-          redThreshold={row.redThreshold}
-          yellowThreshold={row.yellowThreshold}
+          rows={usage.status === "ok" ? reportRows(usage.students, reportSettings, scoped?.id ?? null) : []}
+          redThreshold={shownThresholds.redThreshold}
+          yellowThreshold={shownThresholds.yellowThreshold}
           statsFrom={row.statsFrom}
           statsTo={row.statsTo}
           countedInputs={row.countedInputs}
@@ -71,6 +82,7 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
           me={user.email}
           teachers={(await listTeachers(user, row.id)).map((entry) => ({ email: entry.email, name: entry.name }))}
           settings={{ name: row.name, redThreshold: row.redThreshold, yellowThreshold: row.yellowThreshold, statsFrom: row.statsFrom, statsTo: row.statsTo, countedInputs: row.countedInputs }}
+          agents={statsAgents}
         />
       )}
     </section>
