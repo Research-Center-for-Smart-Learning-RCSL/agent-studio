@@ -6,7 +6,7 @@ import { reportRows } from "../src/lib/class-report";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i: string) => String(values[Number(i)])) }) }));
 
-const { ResultsPanel } = await import("../src/app/(app)/classes/[id]/results-panel");
+const { ResultsPanel, RowDetails } = await import("../src/app/(app)/classes/[id]/results-panel");
 
 const settings = { countedInputs: ["text", "next_button", "touch", "attachment"] as const, redThreshold: 3, yellowThreshold: 6 };
 const none = { text: 0, next_button: 0, touch: 0, attachment: 0 };
@@ -25,13 +25,28 @@ const cells = (html: string, rosterId: string) => {
 describe("the rows of the results table", () => {
   const html = render("ok", [student("a", "ready", 9), student("b", "unbound"), student("c", "noAccount")]);
 
+  // The first cell is the button that opens the row.
   it("shows the figures and a light for a student who can be looked up", () => {
-    expect(cells(html, "a")).toEqual(["a", "Name a", "9", "9", "0", "0", "0", "1", "9", "2026-12-02", "已達標", "1/11 個 Agent 達標，共 1 個"]);
+    expect(cells(html, "a")).toEqual(["", "a", "Name a", "9", "已達標", "1/11 個 Agent 達標，共 1 個", "2026-12-02"]);
   });
 
   it("shows a dash, and no light, for a student who is not bound and for one whose account id is unknown, each saying which", () => {
-    expect(cells(html, "b")).toEqual(["b", "Name b", "–", "–", "–", "–", "–", "–", "–", "–", "未綁定", "–無資料"]);
-    expect(cells(html, "c")).toEqual(["c", "Name c", "–", "–", "–", "–", "–", "–", "–", "–", "帳號未知", "–無資料"]);
+    expect(cells(html, "b")).toEqual(["", "b", "Name b", "–", "未綁定", "–無資料", "–"]);
+    expect(cells(html, "c")).toEqual(["", "c", "Name c", "–", "帳號未知", "–無資料", "–"]);
+  });
+
+  it("opens a row with figures, and only such a row, to its details", () => {
+    const row = (rosterId: string) => html.match(new RegExp(`<tr[^>]*data-row-key="${rosterId}"[^>]*>[\\s\\S]*?</tr>`))?.[0] ?? "";
+    expect(row("a")).toMatch(/<button[^>]*ant-table-row-expand-icon-collapsed/);
+    // antd keeps a hidden placeholder in a row that cannot open, so the columns stay aligned.
+    for (const id of ["b", "c"]) {
+      expect(row(id), id).toContain("ant-table-row-expand-icon-spaced");
+      expect(row(id), id).not.toContain("ant-table-row-expand-icon-collapsed");
+    }
+  });
+
+  it("keeps the details out of the table's columns", () => {
+    for (const heading of ["對話數", "平均輪次", "Next 按鈕", "附件"]) expect(html, heading).not.toContain(`${heading}</th>`);
   });
 
   it("counts only the lights there are in the class summary", () => {
@@ -92,7 +107,35 @@ describe("a class that was given no agent", () => {
   });
 
   it("lists the students all the same, with true zeros for a bound student and a dash for the rest", () => {
-    expect(cells(html, "a")).toEqual(["a", "Name a", "0", "0", "0", "0", "0", "0", "無", "未使用", "未指派 agent", "–無資料"]);
-    expect(cells(html, "b")[10]).toBe("未綁定");
+    expect(cells(html, "a")).toEqual(["", "a", "Name a", "0", "未指派 agent", "–無資料", "未使用"]);
+    expect(cells(html, "b")[4]).toBe("未綁定");
+  });
+});
+
+describe("the details a row opens to", () => {
+  const [row] = reportRows([{ ...student("a", "ready", 9), byKind: { text: 9, next_button: 2, touch: 0, attachment: 1 }, conversations: 3 }], settings);
+  const pairs = (html: string) => [...html.matchAll(/<div( class="[^"]*")?><dt>([^<]*)<\/dt><dd>([^<]*)<\/dd><\/div>/g)].map((m) => [m[2], m[3], Boolean(m[1])]);
+
+  it("gives every kind of input, the conversations and the average turns, by name", () => {
+    const html = renderToStaticMarkup(<RowDetails row={row} countedInputs={["text", "next_button", "touch", "attachment"]} />);
+    expect(html).toContain('aria-label="Name a 的互動細項"');
+    expect(pairs(html)).toEqual([
+      ["文字輸入（含掃描、平板選項）", "9", false],
+      ["Next 按鈕", "2", false],
+      ["摸機器人", "0", false],
+      ["附件", "1", false],
+      ["對話數", "3", false],
+      ["平均輪次", String(row.averageTurns), false],
+    ]);
+  });
+
+  it("marks a kind the class does not count, and dims it", () => {
+    const html = renderToStaticMarkup(<RowDetails row={row} countedInputs={["text"]} />);
+    expect(pairs(html).slice(0, 4)).toEqual([
+      ["文字輸入（含掃描、平板選項）", "9", false],
+      ["Next 按鈕（不計入）", "2", true],
+      ["摸機器人（不計入）", "0", true],
+      ["附件（不計入）", "1", true],
+    ]);
   });
 });

@@ -12,7 +12,7 @@ import { agentLabels, rangesSummary, statusLabels } from "@/lib/class-status-tex
 import { MatrixTable } from "./matrix-table";
 import { ResultsDownloadButton } from "./results-download-button";
 import { agentThresholdsHref, interactionSettingsHref } from "./class-tabs";
-import { StatusTag } from "./status-tag";
+import { LIGHT_ICON, StatusTag } from "./status-tag";
 import { useSettled } from "./threshold-preview";
 import { InfoTip } from "../info-tip";
 import styles from "../classes.module.css";
@@ -81,6 +81,30 @@ export function matchesStudent(row: Pick<ReportRow, "studentNo" | "name">, query
   return wanted === "" || fold(row.studentNo).includes(wanted) || fold(row.name).includes(wanted);
 }
 
+/** One student's interactions by kind of input, with their conversations: what a row of the table opens to. */
+export function RowDetails({ row, countedInputs }: { row: ReportRow; countedInputs: readonly ClassInputKind[] }) {
+  const { t } = useI18n();
+  const kindLabels: Record<ClassInputKind, string> = {
+    text: t("文字輸入（含掃描、平板選項）"),
+    next_button: t("Next 按鈕"),
+    touch: t("摸機器人"),
+    attachment: t("附件"),
+  };
+  const counted = new Set(countedInputs);
+  return (
+    <dl className={styles.rowDetail} aria-label={t("{0} 的互動細項", [row.name])}>
+      {CLASS_INPUT_KINDS.map((kind) => (
+        <div key={kind} className={counted.has(kind) ? undefined : styles.notCounted}>
+          <dt>{counted.has(kind) ? kindLabels[kind] : t("{0}（不計入）", [kindLabels[kind]])}</dt>
+          <dd>{row.byKind[kind]}</dd>
+        </div>
+      ))}
+      <div><dt>{t("對話數")}</dt><dd>{row.conversations}</dd></div>
+      <div><dt>{t("平均輪次")}</dt><dd>{row.averageTurns ?? t("無")}</dd></div>
+    </dl>
+  );
+}
+
 export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownAgent, ownThresholds, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
   const { t } = useI18n();
   const router = useRouter();
@@ -93,16 +117,8 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
   const shownMatrix = matrix ? filterRows(matrix.rows, query, "all") : [];
   const labels = agentLabels(agents, t);
   const ownCount = agents.filter((agent) => agent.own).length;
-  const notAssigned = rows.filter((row) => row.state === "notAssigned").length;
   const shownText = useSettled(t("顯示 {0} 位，共 {1} 位學生", matrix ? [shownMatrix.length, matrix.rows.length] : [shown.length, rows.length]), 600);
   const lightLabel = statusLabels(t);
-  const kindLabels: Record<ClassInputKind, string> = {
-    text: t("文字輸入（含掃描、平板選項）"),
-    next_button: t("Next 按鈕"),
-    touch: t("摸機器人"),
-    attachment: t("附件"),
-  };
-  const counted = new Set<ClassInputKind>(countedInputs);
   const period = statsFrom || statsTo ? t("{0} 至 {1}", [statsFrom ?? t("最早"), statsTo ?? t("今天")]) : t("不限期間");
   const problem =
     status === "unconfigured"
@@ -121,89 +137,87 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
       {unknownAgent && <Alert type="info" showIcon title={t("這個班級的統計沒有網址裡的 Agent，以下是全部 Agent 的總覽。")} />}
       {status === "ok" && noAgents && <Alert type="info" showIcon title={t("這個班還沒有指派 agent，沒有用量可看。")} description={t("可以在「Agent 指派」分頁指派給全班，或在名單上指派給個別學生。")} />}
       <div className={styles.statsBar}>
-      {agents.length > 0 && (
-        <div className={styles.statsScope}>
-          <label htmlFor="stats-scope" className={styles.scopeLabel}>{t("檢視範圍")}</label>
-          <Select
-            id="stats-scope"
-            className={styles.scopeSelect}
-            showSearch={{ optionFilterProp: "label" }}
-            value={matrix ? MATRIX_VALUE : (agentId ?? "")}
-            loading={pending}
-            onChange={(value: string) =>
-              startTransition(() => router.push(scopeHref(classId, value)))
-            }
-            options={[
-              { value: "", label: t("全部 Agent（總覽）") },
-              { value: MATRIX_VALUE, label: t("比較所有 Agent（矩陣）") },
-              ...agents.map((agent) => ({ value: agent.id, label: labels.get(agent.id) ?? agent.name })),
-            ]}
-            optionRender={(option) => {
-              const agent = agents.find((entry) => entry.id === option.value);
-              return agent ? (
-                <span>
-                  {option.label} <span className={styles.meta}>{agent.classWide ? t("全班") : t("{0} 位學生", [agent.students])}</span>
-                </span>
-              ) : (
-                option.label
-              );
-            }}
-          />
-        </div>
-      )}
-      <dl className={`${styles.facts} ${styles.factsRow}`}>
-        {/* Short and always in view: a teacher must not read the figures as covering the robot. */}
-        <div><dt>{t("統計期間")}</dt><dd>{period} · {t("只計網頁上、有指派的 Agent（機器人尚未計入）")}</dd></div>
-        <div>
-          <dt>{t("互動警示門檻")}</dt>
-          <dd>
-            {matrix && `${t("每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：")} `}
-            {rangesSummary(redThreshold, yellowThreshold, t)}
-            {agentId !== null && ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}`}
-            {matrix && ownCount > 0 && ` ${t("（{0} 個 Agent 另有自訂門檻）", [ownCount])}`}
-            {overall && ownCount > 0 && ` ${t("（{0} 個 Agent 另有自訂門檻，用於「達標 Agent」）", [ownCount])}`}{" "}
-            <Link href={overall ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
-          </dd>
-        </div>
-        {status === "ok" && !noAgents && !matrix && (
-          <div>
-            <dt>{overall ? t("全班互動概況") : t("這個 Agent 的互動概況")}</dt>
-            <dd className={styles.lightSummary}>
-              {(["red", "yellow", "green"] as const).map((light) => (
-                <StatusTag key={light} light={light}>{t("{0} {1} 位", [lightLabel[light], counts[light]])}</StatusTag>
-              ))}
-              {!overall && <Tag icon={<MinusCircleOutlined aria-hidden />}>{t("未指派此 agent {0} 位", [notAssigned])}</Tag>}
-            </dd>
+        {agents.length > 0 && (
+          <div className={styles.statsScope}>
+            <label htmlFor="stats-scope" className={styles.scopeLabel}>{t("檢視範圍")}</label>
+            <Select
+              id="stats-scope"
+              className={styles.scopeSelect}
+              showSearch={{ optionFilterProp: "label" }}
+              value={matrix ? MATRIX_VALUE : (agentId ?? "")}
+              loading={pending}
+              onChange={(value: string) =>
+                startTransition(() => router.push(scopeHref(classId, value)))
+              }
+              options={[
+                { value: "", label: t("全部 Agent（總覽）") },
+                { value: MATRIX_VALUE, label: t("比較所有 Agent（矩陣）") },
+                ...agents.map((agent) => ({ value: agent.id, label: labels.get(agent.id) ?? agent.name })),
+              ]}
+              optionRender={(option) => {
+                const agent = agents.find((entry) => entry.id === option.value);
+                return agent ? (
+                  <span>
+                    {option.label} <span className={styles.meta}>{agent.classWide ? t("全班") : t("{0} 位學生", [agent.students])}</span>
+                  </span>
+                ) : (
+                  option.label
+                );
+              }}
+            />
           </div>
         )}
-      </dl>
+        {status === "ok" && !noAgents && !matrix && (
+          // The counts double as the status filter: a teacher who sees "2 need attention" goes straight to those two.
+          <div role="group" className={styles.lightCards} aria-label={overall ? t("全班互動概況") : t("這個 Agent 的互動概況")}>
+            {(["red", "yellow", "green", "none"] as const).map((light) => {
+              const count = light === "none" ? rows.length - counts.red - counts.yellow - counts.green : counts[light];
+              const label = light === "none" ? t("沒有狀態") : lightLabel[light];
+              const active = statusFilter === light;
+              return (
+                <button
+                  key={light}
+                  type="button"
+                  className={`${styles.lightCard} ${styles[`light_${light}`]}`}
+                  aria-pressed={active}
+                  aria-label={t("{0} {1} 位", [label, count])}
+                  title={light === "none" ? t("沒有狀態（未綁定、帳號未知或未指派）") : undefined}
+                  onClick={() => setStatusFilter(active ? "all" : light)}
+                >
+                  <span className={styles.lightCount} aria-hidden>{count}</span>
+                  <span className={styles.lightName} aria-hidden>{light === "none" ? <MinusCircleOutlined /> : LIGHT_ICON[light]} {label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
+      {/* Short and always in view: a teacher must not read the figures as covering the robot. */}
+      <p className={styles.statsLine}>
+        {period} · {t("只計網頁上、有指派的 Agent（機器人尚未計入）")} ·{" "}
+        {matrix
+          ? `${t("每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：")}${rangesSummary(redThreshold, yellowThreshold, t)}${ownCount > 0 ? ` ${t("（{0} 個 Agent 另有自訂門檻）", [ownCount])}` : ""}`
+          : t("{0}：{1}", [
+              t("互動警示門檻"),
+              rangesSummary(redThreshold, yellowThreshold, t) +
+                (agentId !== null ? ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}` : "") +
+                (overall && ownCount > 0 ? ` ${t("（{0} 個 Agent 另有自訂門檻，用於「達標 Agent」）", [ownCount])}` : ""),
+            ])}{" "}
+        <Link href={overall ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
+      </p>
       {status === "ok" && (
         <>
           <div className={styles.tools}>
             <div className={styles.search}>
               <Input allowClear prefix={<SearchOutlined aria-hidden />} placeholder={t("搜尋學號或姓名")} aria-label={t("搜尋學號或姓名")} value={query} onChange={(event) => setQuery(event.target.value)} />
             </div>
-            {!matrix && <Select<StatusFilter>
-              className={styles.statusFilter}
-              aria-label={t("依互動狀態篩選")}
-              popupMatchSelectWidth={false}
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={[
-                { value: "all", label: t("所有狀態") },
-                { value: "red", label: lightLabel.red },
-                { value: "yellow", label: lightLabel.yellow },
-                { value: "green", label: lightLabel.green },
-                { value: "none", label: t("沒有狀態（未綁定、帳號未知或未指派）") },
-              ]}
-            />}
             <ResultsDownloadButton classId={classId} agentId={agentId} view={matrix ? "matrix" : "table"} />
             <span className={styles.toolsNote}>
               <span role="status">{shownText}</span>
               <InfoTip
                 label={t("說明：互動統計")}
                 texts={[
+                  matrix ? t("點一列可以看互動細項。") : t("點上方的人數可以只看那些學生，再點一次取消；點一列可以看互動細項。"),
                   t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。"),
                   matrix
                     ? t("每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。")
@@ -220,29 +234,26 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
             <MatrixTable agents={agents.map((agent) => ({ id: agent.id, label: labels.get(agent.id) ?? agent.name }))} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} />
           ) : (
           <Table<ReportRow>
+            className={styles.resultsTable}
             size="middle"
             rowKey="rosterId"
             pagination={shown.length > 50 ? { pageSize: 50, hideOnSinglePage: true } : false}
             dataSource={shown}
             locale={{ emptyText: rows.length === 0 ? t("名單還是空的。") : t("沒有符合的學生。") }}
             scroll={{ x: "max-content" }}
+            expandable={{
+              expandRowByClick: true,
+              rowExpandable: (row) => hasFigures(row.state),
+              expandedRowRender: (row) => <RowDetails row={row} countedInputs={countedInputs} />,
+            }}
             columns={[
               { title: t("學號"), dataIndex: "studentNo", width: 90 },
               { title: t("姓名"), dataIndex: "name" },
               { title: t("互動次數"), dataIndex: "effective", align: "right", sorter: (a, b) => a.effective - b.effective, render: (value: number, row) => (hasFigures(row.state) ? value : "–") },
-              ...CLASS_INPUT_KINDS.map((kind) => ({
-                title: counted.has(kind) ? kindLabels[kind] : t("{0}（不計入）", [kindLabels[kind]]),
-                key: kind,
-                align: "right" as const,
-                className: counted.has(kind) ? undefined : styles.notCounted,
-                render: (_: unknown, row: ReportRow) => (hasFigures(row.state) ? row.byKind[kind] : "–"),
-              })),
-              { title: t("對話數"), dataIndex: "conversations", align: "right", render: (value: number, row) => (hasFigures(row.state) ? value : "–") },
-              { title: t("平均輪次"), dataIndex: "averageTurns", align: "right", render: (value: number | null, row) => (!hasFigures(row.state) ? "–" : (value ?? t("無"))) },
-              { title: t("最後使用"), dataIndex: "lastUsed", render: (value: string | null, row) => (!hasFigures(row.state) ? "–" : (value ?? t("未使用"))) },
               {
                 title: t("互動狀態"),
                 dataIndex: "light",
+                width: 160,
                 sorter: (a, b) => (a.light ? a.effective : -1) - (b.light ? b.effective : -1),
                 render: (light: Light | null, row) =>
                   light ? (
@@ -279,6 +290,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
                     },
                   ]
                 : []),
+              { title: t("最後使用"), dataIndex: "lastUsed", render: (value: string | null, row) => (!hasFigures(row.state) ? "–" : (value ?? t("未使用"))) },
             ]}
           />
           )}

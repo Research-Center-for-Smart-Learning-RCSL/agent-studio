@@ -333,7 +333,9 @@ describe("what review asked to pin down", () => {
           rows={reportRows(counts, textOnly, agentId)} redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={["text"]} />,
       );
     expect(render(null)).toContain("1 個 Agent 另有自訂門檻");
-    expect(render("private")).toContain("未指派此 agent 1 位");
+    // A, not given the agent, has no status there; the card of those without one counts them.
+    expect(render("private")).toContain('aria-label="沒有狀態 1 位"');
+    expect(render("private")).toContain('aria-label="已達標 1 位"');
     expect(render("private")).toContain("tab=settings#agent-thresholds");
     expect(render(null)).toContain("tab=settings#interaction-settings");
   });
