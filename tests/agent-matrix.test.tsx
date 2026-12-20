@@ -133,9 +133,11 @@ describe("the comparison on the tab", () => {
     const html = render();
     expect(html).toContain('href="/api/classes/c/results?view=matrix"');
     expect(html).toContain("下載矩陣 Excel");
-    expect(html).not.toContain("依互動狀態篩選");
+    expect(html).not.toContain("aria-pressed");
+    // Its rows do not open, so its tip must not say they do.
+    expect(html).not.toContain("點一列");
     expect(html).not.toContain("全班互動概況");
-    expect(html).toContain("每個 Agent 用自己的門檻");
+    expect(html).toContain("每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：需要關注 0–2 次");
     expect(html).toContain("（1 個 Agent 另有自訂門檻）");
     expect(html).toContain('title="比較所有 Agent（矩陣）"');
     expect(html).toContain("每格是學生和這個 Agent 的互動次數與狀態");

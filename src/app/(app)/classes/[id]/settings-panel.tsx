@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Space, Tag, type FormInstance } from "antd";
+import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Space, type FormInstance } from "antd";
+import { RightOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
-import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
+import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputKind } from "@/lib/class-settings";
 import { agentThresholdFormValues, agentThresholdsInput, MAX_THRESHOLD, type AgentThresholdValues } from "@/lib/class-settings-input";
-import { rangesSummary } from "@/lib/class-status-text";
 import { useAct } from "../use-act";
 import { useRouter } from "next/navigation";
 import { addTeacherAction, archiveClassAction, removeTeacherAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
 import { AGENT_THRESHOLDS_ANCHOR, INTERACTION_SETTINGS_ANCHOR } from "./class-tabs";
-import { RangesPreview, ZeroTargetWarning } from "./threshold-preview";
+import { RangesPreview, validPair, ZeroTargetWarning } from "./threshold-preview";
 import { InfoTip } from "../info-tip";
 import styles from "../classes.module.css";
 
@@ -30,6 +30,9 @@ export type SettingsAgent = { id: string; name: string; projectName: string; cla
 
 type Props = { classId: string; classCode: string; archived: boolean; settings: SettingsValues; agents: SettingsAgent[]; me: string; teachers: TeacherEntry[] };
 
+/** Whether a field of the form sits in the folded advanced part. */
+export const isFoldedField = (name: readonly (string | number)[]) => name[0] === "countedInputs" || name[0] === "agentThresholds";
+
 type FormValues = Omit<SettingsValues, "statsFrom" | "statsTo"> & { statsFrom: string; statsTo: string; agentThresholds?: Record<string, AgentThresholdValues> };
 
 function AgentThresholdRow({ agent, form, classRed, classYellow }: { agent: SettingsAgent; form: FormInstance<FormValues>; classRed: number | null; classYellow: number | null }) {
@@ -38,37 +41,36 @@ function AgentThresholdRow({ agent, form, classRed, classYellow }: { agent: Sett
   const custom = Form.useWatch([...base, "custom"], form) ?? agent.thresholds !== null;
   const red = Form.useWatch([...base, "redThreshold"], form);
   const yellow = Form.useWatch([...base, "yellowThreshold"], form);
-  const valid = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= MAX_THRESHOLD;
-  const summary = custom
-    ? valid(red) && valid(yellow) && red <= yellow ? rangesSummary(red, yellow, t) : null
-    : valid(classRed) && valid(classYellow) && classRed <= classYellow ? t("沿用班級門檻：{0}", [rangesSummary(classRed, classYellow, t)]) : t("沿用班級門檻");
+  const inherited = validPair(classRed, classYellow);
   const titleId = `agent-threshold-${agent.id}`;
+  const rule = { required: true, type: "number" as const, min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") };
   return (
     // A group named by the agent, so each field's name is heard with the agent it belongs to.
-    <li role="group" className={styles.agentThreshold} aria-labelledby={titleId}>
-      <div className={styles.agentThresholdHead}>
-        <span id={titleId}>
-          {agent.name} <span className={styles.meta}>{agent.projectName} · {agent.classWide ? t("全班") : t("{0} 位學生", [agent.students])}</span>
-        </span>
-        <Form.Item name={[...base, "custom"]} valuePropName="checked" noStyle>
-          <Checkbox aria-label={t("{0}：自訂門檻", [agent.name])}>{t("自訂門檻")}</Checkbox>
-        </Form.Item>
-      </div>
-      {custom && (
-        <div className={styles.pair}>
-          <Form.Item name={[...base, "redThreshold"]} label={t("持續觀察起點")} rules={[{ required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") }]}>
-            <InputNumber aria-label={t("{0}：持續觀察起點", [agent.name])} mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
+    <li role="group" className={custom ? `${styles.agentThreshold} ${styles.agentThresholdCustom}` : styles.agentThreshold} aria-labelledby={titleId}>
+      <span id={titleId} className={styles.agentThresholdName}>
+        {agent.name} <span className={styles.meta}>{agent.projectName} · {agent.classWide ? t("全班") : t("{0} 位學生", [agent.students])}</span>
+      </span>
+      <Form.Item name={[...base, "custom"]} valuePropName="checked" noStyle>
+        <Checkbox aria-label={t("{0}：自訂門檻", [agent.name])}>{t("自訂")}</Checkbox>
+      </Form.Item>
+      {custom ? (
+        <>
+          <Form.Item name={[...base, "redThreshold"]} label={t("持續觀察起點")} className={styles.agentThresholdField} rules={[rule]}>
+            <InputNumber aria-label={t("{0}：持續觀察起點", [agent.name])} min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
           </Form.Item>
-          <Form.Item name={[...base, "yellowThreshold"]} label={t("達標次數")} dependencies={[[...base, "redThreshold"]]} rules={[
-            { required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") },
+          <Form.Item name={[...base, "yellowThreshold"]} label={t("達標次數")} className={styles.agentThresholdField} dependencies={[[...base, "redThreshold"]]} rules={[
+            rule,
             ({ getFieldValue }) => ({ validator: (_, value) => (value === undefined || value === null || value >= getFieldValue([...base, "redThreshold"]) ? Promise.resolve() : Promise.reject(new Error(t("達標次數不能小於持續觀察起點")))) }),
           ]}>
-            <InputNumber aria-label={t("{0}：達標次數", [agent.name])} mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
+            <InputNumber aria-label={t("{0}：達標次數", [agent.name])} min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
           </Form.Item>
-        </div>
+          <div className={styles.agentThresholdWarning}><ZeroTargetWarning red={red} yellow={yellow} /></div>
+        </>
+      ) : (
+        <span className={`${styles.meta} ${styles.agentThresholdInherited}`}>
+          {inherited ? t("沿用班級門檻（{0} 與 {1} 次）", [inherited[0], inherited[1]]) : t("沿用班級門檻")}
+        </span>
       )}
-      {custom && <ZeroTargetWarning red={red} yellow={yellow} />}
-      {summary && <p className={styles.hint}>{summary}</p>}
     </li>
   );
 }
@@ -85,11 +87,32 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
   const red = watchedRed === undefined ? settings.redThreshold : watchedRed;
   const yellow = watchedYellow === undefined ? settings.yellowThreshold : watchedYellow;
   const interactionTitle = useRef<HTMLHeadingElement>(null);
+  const agentThresholdsRef = useRef<HTMLFieldSetElement>(null);
+  const advancedRef = useRef<HTMLDetailsElement>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  // A field in the folded part can be scrolled to only once the part is open, which is a render later.
+  const pendingScroll = useRef<(string | number)[] | null>(null);
+  useEffect(() => {
+    if (!advancedOpen || !pendingScroll.current) return;
+    form.scrollToField(pendingScroll.current, { block: "center" });
+    pendingScroll.current = null;
+  }, [advancedOpen, form]);
+  const watchedKinds = Form.useWatch("countedInputs", form) as ClassInputKind[] | undefined;
+  const watchedAgents = Form.useWatch("agentThresholds", form) as Record<string, AgentThresholdValues> | undefined;
+  const countedKinds = (watchedKinds ?? settings.countedInputs).length;
+  const customAgents = watchedAgents ? Object.values(watchedAgents).filter((entry) => entry?.custom).length : agents.filter((agent) => agent.thresholds).length;
 
   // The statistics tab links here by hash. The router scrolls to the section but leaves focus where the link was, and
   // that link is gone with its tab, so keyboard focus would fall back to the top of the page.
   useEffect(() => {
     if (window.location.hash === `#${INTERACTION_SETTINGS_ANCHOR}`) interactionTitle.current?.focus({ preventScroll: true });
+    // The agents' thresholds sit in the folded advanced part, where the browser cannot scroll to them by itself.
+    // Opened on the element itself rather than through state, so that it is open before the scroll below; its toggle
+    // event then brings the state along.
+    if (window.location.hash === `#${AGENT_THRESHOLDS_ANCHOR}` && advancedRef.current) {
+      advancedRef.current.open = true;
+      agentThresholdsRef.current?.scrollIntoView({ block: "start" });
+    }
   }, []);
 
   // Without these labels the stored kinds would be shown as their keys.
@@ -99,11 +122,7 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
     touch: t("摸機器人的身體部位（網頁上點畫面中的機器人，或摸實體機器人）"),
     attachment: t("傳送圖片或檔案"),
   };
-  const environmentTags: Record<ClassInputEnvironment, string[]> = {
-    both: [t("網頁"), t("機器人")],
-    web: [t("網頁")],
-    robot: [t("機器人")],
-  };
+  const webOnly = CLASS_INPUT_KINDS.filter((kind) => CLASS_INPUT_ENVIRONMENTS[kind] === "web").map((kind) => kindLabels[kind]);
 
   const submit = async (values: FormValues) => {
     // Enter in a field submits the form again even while the button is loading.
@@ -128,6 +147,17 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
       layout="vertical"
       disabled={archived}
       onFinish={submit}
+      onFinishFailed={({ errorFields }) => {
+        // An error in the folded part would otherwise be invisible, and saving would seem to do nothing. The page goes to
+        // the first error, which may be above the folded part; the part opens all the same, so its own errors are seen next.
+        const first = errorFields[0]?.name;
+        if (!first) return;
+        if (advancedOpen || !errorFields.some(({ name }) => isFoldedField(name))) form.scrollToField(first, { block: "center" });
+        else {
+          pendingScroll.current = first;
+          setAdvancedOpen(true);
+        }
+      }}
       initialValues={{
         ...settings,
         statsFrom: settings.statsFrom ?? "",
@@ -135,7 +165,7 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
         agentThresholds: agentThresholdFormValues(agents, settings),
       }}
     >
-      <section className={styles.formSection} aria-labelledby="basics-title">
+      <section className={styles.settingsCard} aria-labelledby="basics-title">
         <h3 id="basics-title" className={styles.blockTitle}>{t("基本資料")}</h3>
         <div className={styles.pair}>
           <Form.Item name="name" label={t("班級名稱")} rules={[{ required: true, whitespace: true, message: t("請輸入班級名稱") }, { max: 80, message: t("班級名稱最多 80 個字") }]}>
@@ -145,7 +175,7 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
         </div>
       </section>
 
-      <section id={INTERACTION_SETTINGS_ANCHOR} className={`${styles.formSection} ${styles.anchored}`} aria-labelledby="interaction-title">
+      <section id={INTERACTION_SETTINGS_ANCHOR} className={`${styles.settingsCard} ${styles.anchored}`} aria-labelledby="interaction-title">
         <h3 id="interaction-title" ref={interactionTitle} tabIndex={-1} className={styles.blockTitle}>{t("互動統計設定")}</h3>
 
         <fieldset className={styles.group}>
@@ -164,35 +194,11 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
 
         <fieldset className={styles.group}>
           <legend className={styles.legend}>
-            {t("哪些輸入算一次互動")}
-            <InfoTip
-              label={t("說明：哪些輸入算一次互動")}
-              texts={[
-                t("一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。"),
-                t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。"),
-              ]}
-            />
-          </legend>
-          <Form.Item name="countedInputs" rules={[{ required: true, type: "array", min: 1, message: t("至少要選一種輸入類型") }]}>
-            <Checkbox.Group className={styles.kinds}>
-              {CLASS_INPUT_KINDS.map((kind) => (
-                <Checkbox key={kind} value={kind}>
-                  {kindLabels[kind]}{" "}
-                  <span className={styles.envTags}>{environmentTags[CLASS_INPUT_ENVIRONMENTS[kind]].map((tag) => <Tag key={tag} className={styles.envTag}>{tag}</Tag>)}</span>
-                </Checkbox>
-              ))}
-            </Checkbox.Group>
-          </Form.Item>
-          <p className={styles.hint}>{t("目前的統計只包含網頁上的互動，機器人上的互動尚未計入。")}</p>
-        </fieldset>
-
-        <fieldset className={styles.group}>
-          <legend className={styles.legend}>
             {t("互動警示門檻")}
             <InfoTip
               label={t("說明：互動警示門檻")}
               texts={[
-                t("每位學生在統計期間內、上方勾選的輸入算出的互動次數，決定他的互動狀態。"),
+                t("每位學生在統計期間內、用進階設定中勾選的輸入算出的互動次數，決定他的互動狀態。"),
                 t("{0}：{1}", [t("持續觀察起點"), t("少於這個次數是「需要關注」；設為 0 就不會出現。")]),
                 t("{0}：{1}", [t("達標次數"), t("達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。")]),
                 t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。"),
@@ -200,7 +206,7 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
             />
           </legend>
           <RangesPreview red={red} yellow={yellow} />
-          <div className={styles.pair}>
+          <div className={styles.thresholdRow}>
             <Form.Item name="redThreshold" label={t("持續觀察起點")} rules={[{ required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") }]}>
               <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
             </Form.Item>
@@ -210,34 +216,81 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
             ]}>
               <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
             </Form.Item>
+            {/* A blank label keeps the button level with the fields beside it. */}
+            <Form.Item label=" " colon={false} className={styles.thresholdReset}>
+              <Button
+                onClick={() => {
+                  form.setFieldsValue({ redThreshold: DEFAULT_RED_THRESHOLD, yellowThreshold: DEFAULT_YELLOW_THRESHOLD });
+                  // setFieldsValue clears the errors only of fields whose value changed and checks neither again, so an
+                  // "below the observation start" error on an unchanged field would stay on screen.
+                  form.validateFields(["redThreshold", "yellowThreshold"]).catch(() => undefined);
+                }}
+              >
+                {t("恢復預設值（{0} 與 {1} 次）", [DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD])}
+              </Button>
+            </Form.Item>
           </div>
           <ZeroTargetWarning red={red} yellow={yellow} />
-          <Button
-            onClick={() => {
-              form.setFieldsValue({ redThreshold: DEFAULT_RED_THRESHOLD, yellowThreshold: DEFAULT_YELLOW_THRESHOLD });
-              // setFieldsValue clears the errors only of fields whose value changed and checks neither again, so an
-              // "below the observation start" error on an unchanged field would stay on screen.
-              form.validateFields(["redThreshold", "yellowThreshold"]).catch(() => undefined);
-            }}
-          >
-            {t("恢復預設值（{0} 與 {1} 次）", [DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD])}
-          </Button>
         </fieldset>
 
-        <fieldset id={AGENT_THRESHOLDS_ANCHOR} className={`${styles.group} ${styles.anchored}`}>
-          <legend className={styles.legend}>
-            {t("各 Agent 的門檻")}
-            <InfoTip label={t("說明：各 Agent 的門檻")} texts={[t("查看單一 Agent 和計算「達標 Agent」時，用這個 Agent 的門檻；沒有自訂的 Agent 沿用上方的班級門檻。全部 Agent 的互動狀態仍看加總次數和班級門檻。")]} />
-          </legend>
-          {agents.length === 0 ? (
-            <p className={styles.hint}>{t("這個班還沒有指派 agent。")}</p>
-          ) : (
-            // role="list": Safari drops list semantics from a list styled without markers.
-            <ul role="list" className={styles.agentThresholds}>
-              {agents.map((agent) => <AgentThresholdRow key={agent.id} agent={agent} form={form} classRed={red} classYellow={yellow} />)}
-            </ul>
-          )}
-        </fieldset>
+        <details ref={advancedRef} className={styles.advanced} open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
+          <summary className={styles.advancedSummary}>
+            <RightOutlined className={styles.advancedCaret} aria-hidden />
+            <span className={styles.advancedTitle}>{t("進階設定")}</span>
+            <span className={styles.meta}>
+              {countedKinds === CLASS_INPUT_KINDS.length ? t("{0} 種輸入都計入", [countedKinds]) : t("計入 {0} 種輸入，共 {1} 種", [countedKinds, CLASS_INPUT_KINDS.length])}
+              {agents.length > 0 && ` · ${customAgents > 0 ? t("{0} 個 Agent 自訂門檻", [customAgents]) : t("各 Agent 沿用班級門檻")}`}
+            </span>
+          </summary>
+          <div className={styles.advancedBody}>
+            <fieldset className={styles.group}>
+              <legend className={styles.legend}>
+                {t("哪些輸入算一次互動")}
+                <InfoTip
+                  label={t("說明：哪些輸入算一次互動")}
+                  texts={[
+                    t("一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。"),
+                    ...(webOnly.length > 0 ? [t("只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：{0}。其他輸入在網頁和實體機器人上都能用。", [webOnly.join(" / ")])] : []),
+                    t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。"),
+                  ]}
+                />
+              </legend>
+              <Form.Item name="countedInputs" rules={[{ required: true, type: "array", min: 1, message: t("至少要選一種輸入類型") }]}>
+                <Checkbox.Group className={styles.kinds}>
+                  {CLASS_INPUT_KINDS.map((kind) => (
+                    <Checkbox key={kind} value={kind}>
+                      {kindLabels[kind]}
+                    </Checkbox>
+                  ))}
+                </Checkbox.Group>
+              </Form.Item>
+              <p className={styles.hint}>{t("目前的統計只包含網頁上的互動，機器人上的互動尚未計入。")}</p>
+            </fieldset>
+
+            <fieldset id={AGENT_THRESHOLDS_ANCHOR} ref={agentThresholdsRef} className={`${styles.group} ${styles.anchored}`}>
+              <legend className={styles.legend}>
+                {t("各 Agent 的門檻")}
+                <InfoTip label={t("說明：各 Agent 的門檻")} texts={[t("查看單一 Agent 和計算「達標 Agent」時，用這個 Agent 的門檻；沒有自訂的 Agent 沿用上方的班級門檻。全部 Agent 的互動狀態仍看加總次數和班級門檻。")]} />
+              </legend>
+              {agents.length === 0 ? (
+                <p className={styles.hint}>{t("這個班還沒有指派 agent。")}</p>
+              ) : (
+                <>
+                  {/* Hidden from screen readers: each field already names its agent and what it is. */}
+                  {customAgents > 0 && (
+                    <div className={`${styles.agentThreshold} ${styles.agentThresholdHeader}`} aria-hidden>
+                      <span /><span /><span>{t("持續觀察起點")}</span><span>{t("達標次數")}</span>
+                    </div>
+                  )}
+                  {/* role="list": Safari drops list semantics from a list styled without markers. */}
+                  <ul role="list" className={styles.agentThresholds}>
+                    {agents.map((agent) => <AgentThresholdRow key={agent.id} agent={agent} form={form} classRed={red} classYellow={yellow} />)}
+                  </ul>
+                </>
+              )}
+            </fieldset>
+          </div>
+        </details>
       </section>
 
       <Button type="primary" htmlType="submit" loading={busy} disabled={archived}>{t("儲存設定")}</Button>
@@ -316,7 +369,7 @@ function TeachersBlock({ classId, archived, me, teachers }: Pick<Props, "classId
   };
 
   return (
-    <section className={styles.block} aria-labelledby="teachers-title">
+    <section className={styles.settingsCard} aria-labelledby="teachers-title">
       <h3 id="teachers-title" className={styles.blockTitle}>
         {t("共同授課老師")}
         <InfoTip label={t("說明：共同授課老師")} texts={[t("老師可以看到並管理這個班級。對方需要已經登入過 Studio，並且是管理員或已加入某個組織或專案。")]} />
@@ -371,7 +424,7 @@ function ArchiveBlock({ classId, archived }: Pick<Props, "classId" | "archived">
     }
   };
   return (
-    <section className={styles.block} aria-labelledby="archive-title">
+    <section className={styles.settingsCard} aria-labelledby="archive-title">
       <h3 id="archive-title" className={styles.blockTitle}>
         {archived ? t("恢復班級") : t("封存班級")}
         {!archived && <InfoTip label={t("說明：封存班級")} texts={[t("封存後名單與設定不能修改，班級會移到班級列表下方的「已封存」。可以隨時恢復。")]} />}

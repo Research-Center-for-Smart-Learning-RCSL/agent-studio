@@ -189,7 +189,7 @@ describe("the statistics tab narrowed to one agent", () => {
   });
 
   it("shows the targets column on the overview", () => {
-    // The header cell, not the note under the facts, which names the column too.
+    // The header cell, not the line above the table or the tip, which name the column too.
     expect(render(null)).toContain("達標 Agent</span>");
   });
 
@@ -333,7 +333,13 @@ describe("what review asked to pin down", () => {
           rows={reportRows(counts, textOnly, agentId)} redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={["text"]} />,
       );
     expect(render(null)).toContain("1 個 Agent 另有自訂門檻");
-    expect(render("private")).toContain("未指派此 agent 1 位");
+    // A, not given the agent, has no status there; the card of those without one counts them.
+    expect(render("private")).toContain('aria-label="沒有狀態 1 位"');
+    expect(render("private")).toContain('aria-label="已達標 1 位"');
+    // A has no figures for an agent it was not given, so its row does not open; B's does.
+    const row = (id: string) => render("private").match(new RegExp(`<tr[^>]*data-row-key="${id}"[^>]*>[\\s\\S]*?</tr>`))?.[0] ?? "";
+    expect(row("A")).toContain("ant-table-row-expand-icon-spaced");
+    expect(row("B")).toContain("ant-table-row-expand-icon-collapsed");
     expect(render("private")).toContain("tab=settings#agent-thresholds");
     expect(render(null)).toContain("tab=settings#interaction-settings");
   });

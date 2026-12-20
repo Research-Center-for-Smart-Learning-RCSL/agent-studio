@@ -17,7 +17,7 @@ export type ClassInputKind = (typeof CLASS_INPUT_KINDS)[number];
 export const DEFAULT_COUNTED_INPUTS: readonly ClassInputKind[] = CLASS_INPUT_KINDS;
 
 /**
- * Where each kind exists, so the settings page can tag each kind with its environments. `both` is the web and the robot, `web` only
+ * Where each kind exists, so the settings page can say which kinds exist only on the web. `both` is the web and the robot, `web` only
  * the web, `robot` only the robot. No kind exists on the robot alone today: the touch of a body part is also possible on
  * the web, by clicking the robot on the screen. A Record, so a new kind cannot be added without saying where it exists.
  */

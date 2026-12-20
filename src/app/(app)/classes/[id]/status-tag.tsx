@@ -4,7 +4,7 @@ import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined } f
 import type { Light } from "@/lib/class-report";
 
 // The word carries the status; the icon repeats it for sighted readers and is hidden from screen readers, which would read its name ("close-circle").
-const ICON: Record<Light, ReactNode> = {
+export const LIGHT_ICON: Record<Light, ReactNode> = {
   red: <CloseCircleOutlined aria-hidden />,
   yellow: <ExclamationCircleOutlined aria-hidden />,
   green: <CheckCircleOutlined aria-hidden />,
@@ -17,7 +17,7 @@ const TEXT: Record<Light, string> = { red: "#a8071a", yellow: "#ad4e00", green: 
 /** A status as a tag: icon, colour and word together, never colour alone. `off` draws a status the thresholds leave empty. */
 export function StatusTag({ light, off = false, children }: { light: Light; off?: boolean; children: ReactNode }) {
   return (
-    <Tag icon={ICON[light]} color={off ? undefined : COLOR[light]} style={off ? undefined : { color: TEXT[light] }}>
+    <Tag icon={LIGHT_ICON[light]} color={off ? undefined : COLOR[light]} style={off ? undefined : { color: TEXT[light] }}>
       {children}
     </Tag>
   );

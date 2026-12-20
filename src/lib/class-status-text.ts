@@ -15,7 +15,7 @@ export function rangeText(range: LightRange | null, t: Translate): string {
   return t("{0}–{1} 次", [range.from, range.to]);
 }
 
-/** Every status with its range on one line, for the facts above the table and the workbook's notes. */
+/** Every status with its range on one line, for the line above the table and the workbook's notes. */
 export function rangesSummary(red: number, yellow: number, t: Translate): string {
   const ranges = lightRanges(red, yellow);
   return [
