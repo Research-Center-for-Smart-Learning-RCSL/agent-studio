@@ -14,6 +14,7 @@ import { ResultsDownloadButton } from "./results-download-button";
 import { agentThresholdsHref, interactionSettingsHref } from "./class-tabs";
 import { StatusTag } from "./status-tag";
 import { useSettled } from "./threshold-preview";
+import { InfoTip } from "../info-tip";
 import styles from "../classes.module.css";
 
 /** An agent the statistics can be narrowed to, as the selector shows it. */
@@ -118,8 +119,10 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
     <div className={styles.results} aria-busy={pending}>
       {problem && <Alert type="warning" showIcon title={problem} />}
       {unknownAgent && <Alert type="info" showIcon title={t("這個班級的統計沒有網址裡的 Agent，以下是全部 Agent 的總覽。")} />}
+      {status === "ok" && noAgents && <Alert type="info" showIcon title={t("這個班還沒有指派 agent，沒有用量可看。")} description={t("可以在「Agent 指派」分頁指派給全班，或在名單上指派給個別學生。")} />}
+      <div className={styles.statsBar}>
       {agents.length > 0 && (
-        <div className={styles.scope}>
+        <div className={styles.statsScope}>
           <label htmlFor="stats-scope" className={styles.scopeLabel}>{t("檢視範圍")}</label>
           <Select
             id="stats-scope"
@@ -148,9 +151,9 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
           />
         </div>
       )}
-      {status === "ok" && noAgents && <Alert type="info" showIcon title={t("這個班還沒有指派 agent，沒有用量可看。")} description={t("可以在「Agent 指派」分頁指派給全班，或在名單上指派給個別學生。")} />}
-      <dl className={styles.facts}>
-        <div><dt>{t("統計期間")}</dt><dd>{period}</dd></div>
+      <dl className={`${styles.facts} ${styles.factsRow}`}>
+        {/* Short and always in view: a teacher must not read the figures as covering the robot. */}
+        <div><dt>{t("統計期間")}</dt><dd>{period} · {t("只計網頁互動（機器人尚未計入）")}</dd></div>
         <div>
           <dt>{t("互動警示門檻")}</dt>
           <dd>
@@ -174,17 +177,9 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
           </div>
         )}
       </dl>
+      </div>
       {status === "ok" && (
         <>
-          <p className={styles.note}>{t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")}</p>
-          <p className={styles.note}>
-            {matrix
-              ? t("每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。")
-              : overall
-                ? t("互動狀態看所有 agent 加起來的次數。達標 Agent 是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。")
-                : t("只計這個 agent 的互動。沒有被指派這個 agent 的學生沒有數字。")}
-          </p>
-          <p className={styles.note}>{t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")}</p>
           <div className={styles.tools}>
             <div className={styles.search}>
               <Input allowClear prefix={<SearchOutlined aria-hidden />} placeholder={t("搜尋學號或姓名")} aria-label={t("搜尋學號或姓名")} value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -204,10 +199,23 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
               ]}
             />}
             <ResultsDownloadButton classId={classId} agentId={agentId} view={matrix ? "matrix" : "table"} />
+            <span className={styles.toolsNote}>
+              <span role="status">{shownText}</span>
+              <InfoTip
+                label={t("說明：互動統計")}
+                texts={[
+                  t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。"),
+                  matrix
+                    ? t("每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。")
+                    : overall
+                      ? t("互動狀態看所有 agent 加起來的次數。達標 Agent 是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。")
+                      : t("只計這個 agent 的互動。沒有被指派這個 agent 的學生沒有數字。"),
+                  matrix ? t("下載的 Excel 包含全部學生，不套用搜尋；最下面的達標率也一律算全班。") : t("下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。"),
+                  t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。"),
+                ]}
+              />
+            </span>
           </div>
-          <p className={styles.note}>
-            <span role="status">{shownText}</span> {matrix ? t("下載的 Excel 包含全部學生，不套用搜尋；最下面的達標率也一律算全班。") : t("下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。")}
-          </p>
           {matrix ? (
             <MatrixTable agents={agents.map((agent) => ({ id: agent.id, label: labels.get(agent.id) ?? agent.name }))} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} />
           ) : (
