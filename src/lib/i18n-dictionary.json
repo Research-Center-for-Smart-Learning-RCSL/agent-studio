@@ -1267,7 +1267,6 @@
     "{0} 位達標，共 {1} 位": "{0} of {1} students met the target",
     "下載矩陣 Excel": "Download comparison Excel",
     "比較所有 Agent（矩陣）": "Compare all agents (matrix)",
-    "每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：": "Each agent uses its own thresholds; agents without custom thresholds use the class thresholds:",
     "（{0} 個 Agent 另有自訂門檻）": "(agents with custom thresholds: {0})",
     "每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。": "Each cell is the student's interactions with that agent and the status, using that agent's thresholds. “Not given” means the student does not have that agent; it is left out of the target met rate at the bottom.",
     "{0}：互動次數": "{0}: interactions",
@@ -1297,7 +1296,6 @@
     "點上方的人數可以只看那些學生，再點一次取消；點一列可以看互動細項。": "Select a count above to show only those students, and select it again to show everyone; select a row to see the interactions by type.",
     "{0} 的互動細項": "Interactions of {0} by type",
     "自訂": "Custom",
-    "沿用班級（{0} 與 {1} 次）": "Same as the class ({0} and {1})",
     "每位學生在統計期間內、用進階設定中勾選的輸入算出的互動次數，決定他的互動狀態。": "A student's status comes from the number of interactions in the reporting period, counting the inputs ticked under Advanced settings.",
     "進階設定": "Advanced settings",
     "{0} 種輸入都計入": "All {0} kinds of input count",
@@ -1305,7 +1303,10 @@
     "{0} 個 Agent 自訂門檻": "Agents with custom thresholds: {0}",
     "各 Agent 沿用班級門檻": "Every agent uses the class thresholds",
     "一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。": "An interaction is one turn the Agent answered successfully in which the student's input was not empty; only the ticked inputs count.",
-    "只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：{0}。其他輸入在網頁和實體機器人上都能用。": "Only on the web (agent.rcsl.online in a browser): {0}. The other inputs work both on the web and on the physical robot."
+    "只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：{0}。其他輸入在網頁和實體機器人上都能用。": "Only on the web (agent.rcsl.online in a browser): {0}. The other inputs work both on the web and on the physical robot.",
+    "每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：{0}": "Each agent uses its own thresholds; agents without custom thresholds use the class thresholds: {0}",
+    "沿用班級門檻（{0} 與 {1} 次）": "Same as the class ({0} and {1})",
+    "「沒有狀態」是未綁定、帳號未知或沒有被指派 agent 的學生。": "“No status” is a student who is not bound, whose account is unknown, or who was not given an agent."
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2575,7 +2576,6 @@
     "{0} 位達標，共 {1} 位": "Cel osiągnęło {0} z {1} uczniów",
     "下載矩陣 Excel": "Pobierz plik Excel z porównaniem",
     "比較所有 Agent（矩陣）": "Porównaj wszystkich agentów (tabela porównawcza)",
-    "每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：": "Każdy agent używa własnych progów; agenci bez własnych progów używają progów klasy:",
     "（{0} 個 Agent 另有自訂門檻）": "(agenci z własnymi progami: {0})",
     "每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。": "Każda komórka to liczba interakcji ucznia z danym agentem i status według progów tego agenta. „Nie przydzielono” oznacza, że uczeń nie ma tego agenta; nie jest to wliczane do odsetka uczniów z osiągniętym celem na dole.",
     "{0}：互動次數": "{0}: interakcje",
@@ -2605,7 +2605,6 @@
     "點上方的人數可以只看那些學生，再點一次取消；點一列可以看互動細項。": "Wybierz liczbę powyżej, aby pokazać tylko tych uczniów, i wybierz ją ponownie, aby pokazać wszystkich; wybierz wiersz, aby zobaczyć interakcje według rodzaju.",
     "{0} 的互動細項": "Interakcje: {0}, według rodzaju",
     "自訂": "Własne",
-    "沿用班級（{0} 與 {1} 次）": "Takie jak dla klasy ({0} i {1})",
     "每位學生在統計期間內、用進階設定中勾選的輸入算出的互動次數，決定他的互動狀態。": "Status ucznia wynika z liczby interakcji w okresie raportowania, z uwzględnieniem rodzajów danych zaznaczonych w ustawieniach zaawansowanych.",
     "進階設定": "Ustawienia zaawansowane",
     "{0} 種輸入都計入": "Liczą się wszystkie rodzaje danych ({0})",
@@ -2613,6 +2612,9 @@
     "{0} 個 Agent 自訂門檻": "Agenci z własnymi progami: {0}",
     "各 Agent 沿用班級門檻": "Wszyscy agenci używają progów klasy",
     "一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。": "Interakcja to jedna tura, na którą Agent odpowiedział pomyślnie i w której dane ucznia nie były puste; liczą się tylko zaznaczone rodzaje danych.",
-    "只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：{0}。其他輸入在網頁和實體機器人上都能用。": "Tylko na stronie internetowej (agent.rcsl.online w przeglądarce): {0}. Pozostałe rodzaje danych działają zarówno na stronie, jak i na fizycznym robocie."
+    "只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：{0}。其他輸入在網頁和實體機器人上都能用。": "Tylko na stronie internetowej (agent.rcsl.online w przeglądarce): {0}. Pozostałe rodzaje danych działają zarówno na stronie, jak i na fizycznym robocie.",
+    "每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：{0}": "Każdy agent używa własnych progów; agenci bez własnych progów używają progów klasy: {0}",
+    "沿用班級門檻（{0} 與 {1} 次）": "Takie jak dla klasy ({0} i {1})",
+    "「沒有狀態」是未綁定、帳號未知或沒有被指派 agent 的學生。": "„Bez statusu” to uczeń niepowiązany, z nieznanym kontem lub bez przydzielonego agenta."
   }
 }

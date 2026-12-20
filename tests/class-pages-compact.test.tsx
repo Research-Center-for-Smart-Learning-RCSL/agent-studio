@@ -21,7 +21,7 @@ vi.mock("antd", async (importOriginal) => {
 });
 
 const { InfoTip } = await import("../src/app/(app)/classes/info-tip");
-const { SettingsPanel } = await import("../src/app/(app)/classes/[id]/settings-panel");
+const { SettingsPanel, isFoldedField } = await import("../src/app/(app)/classes/[id]/settings-panel");
 const { RosterPanel } = await import("../src/app/(app)/classes/[id]/roster-panel");
 const { AgentsPanel } = await import("../src/app/(app)/classes/[id]/agents-panel");
 const { ResultsPanel } = await import("../src/app/(app)/classes/[id]/results-panel");
@@ -53,15 +53,15 @@ function expectTip(html: string, label: string, texts: string[]) {
 const visible = (html: string) =>
   [...html.replace(/<div data-popup="">[\s\S]*?<\/div><\/div>/g, "").matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/g)].map((m) => m[1]).join("\n");
 
-const settingsOf = (archived: boolean) =>
+type SettingsAgent = Parameters<typeof SettingsPanel>[0]["agents"][number];
+const english: SettingsAgent = { id: "a1", name: "English", projectName: "Lang", classWide: true, students: 0, thresholds: null };
+const tutor: SettingsAgent = { id: "a2", name: "Tutor", projectName: "Lang", classWide: false, students: 1, thresholds: { redThreshold: 2, yellowThreshold: 9 } };
+const settingsOf = (archived: boolean, agents: SettingsAgent[] = [english, tutor], countedInputs: ("text" | "next_button" | "touch" | "attachment")[] = ["text"]) =>
   renderToStaticMarkup(
     <SettingsPanel classId="c" classCode="ABC234" archived={archived} me="t@example.test" teachers={[{ email: "t@example.test", name: null }]}
-      agents={[
-        { id: "a1", name: "English", projectName: "Lang", classWide: true, students: 0, thresholds: null },
-        { id: "a2", name: "Tutor", projectName: "Lang", classWide: false, students: 1, thresholds: { redThreshold: 2, yellowThreshold: 9 } },
-      ]}
-      settings={{ name: "A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text"] }} />,
+      agents={agents} settings={{ name: "A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs }} />,
   );
+const foldedSummary = (html: string) => html.match(/<summary[^>]*>([\s\S]*?)<\/summary>/)![1].replace(/<[^>]+>/g, "");
 
 describe("details behind an icon", () => {
   it("give the same text to the eye and to a screen reader, out of the heading's name", () => {
@@ -110,11 +110,20 @@ describe("details behind an icon", () => {
     expect(summary).toBe("進階設定計入 1 種輸入，共 4 種 · 1 個 Agent 自訂門檻");
     for (const inside of ['<fieldset id="agent-thresholds"', 'value="next_button"', "說明：哪些輸入算一次互動"]) expect(folded[2], inside).toContain(inside);
     for (const outside of ['name="statsFrom"', "說明：互動警示門檻"]) expect(folded[2], outside).not.toContain(outside);
+    const all = ["text", "next_button", "touch", "attachment"] as const;
+    expect(foldedSummary(settingsOf(false, [english], [...all]))).toBe("進階設定4 種輸入都計入 · 各 Agent 沿用班級門檻");
+    expect(foldedSummary(settingsOf(false, [], [...all]))).toBe("進階設定4 種輸入都計入");
+  });
+
+  it("tell which fields sit in the folded part", () => {
+    expect(isFoldedField(["countedInputs"])).toBe(true);
+    expect(isFoldedField(["agentThresholds", "a1", "yellowThreshold"])).toBe(true);
+    for (const name of [["name"], ["redThreshold"], ["statsTo"]]) expect(isFoldedField(name), name[0]).toBe(false);
   });
 
   it("list each agent's thresholds on one line, without tagging where each input works", () => {
     const row = (name: string) => settings.match(new RegExp(`<li role="group"[^>]*>(?:(?!</li>)[\\s\\S])*${name}[\\s\\S]*?</li>`))![0];
-    expect(row("English")).toContain("沿用班級（3 與 6 次）");
+    expect(row("English")).toContain("沿用班級門檻（3 與 6 次）");
     expect(row("English")).not.toContain("<input class=\"ant-input-number");
     expect(row("Tutor")).toMatch(/aria-label="Tutor：持續觀察起點"[^>]*value="2"|value="2"[^>]*aria-label="Tutor：持續觀察起點"/);
     expect(row("Tutor")).toMatch(/aria-label="Tutor：達標次數"[^>]*value="9"|value="9"[^>]*aria-label="Tutor：達標次數"/);
@@ -162,6 +171,7 @@ describe("details behind an icon", () => {
     const html = results();
     expectTip(html, "說明：互動統計", [
       "點上方的人數可以只看那些學生，再點一次取消；點一列可以看互動細項。",
+      "「沒有狀態」是未綁定、帳號未知或沒有被指派 agent 的學生。",
       "只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。",
       "互動狀態看所有 agent 加起來的次數。達標 Agent 是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。",
       "下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。",

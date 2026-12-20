@@ -63,7 +63,8 @@ a.card:hover { border-color: var(--studio-accent); }
 .results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 4px; }
 .statsBar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; }
 /* With the details folded into each row the table has few columns; spread over the full width they would sit far from the names. */
-.resultsTable { max-width: 920px; }
+/* Doubled: antd's own max-width on the wrapper ties with a single class and comes later in the page. */
+.resultsTable.resultsTable { max-width: 920px; }
 .statsLine { margin: 0; color: var(--studio-muted); font-size: 13px; }
 .lightCards { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The status colours of StatusTag, which pass 4.5:1 on white and on these tints. */
@@ -108,7 +109,8 @@ a.card:hover { border-color: var(--studio-accent); }
 .settingsForm { display: grid; gap: 16px; }
 .settingsForm > button { justify-self: start; }
 /* Each part of the settings in a card of its own, so its heading reads as the top of the hierarchy. */
-.settingsCard { display: grid; gap: 8px; min-width: 0; padding: 16px 20px; background: #fff; border: 1px solid var(--studio-border); border-radius: 10px; }
+/* A container, so the rows inside follow the card's width and not the window's, which the sidebar takes a part of. */
+.settingsCard { container-type: inline-size; display: grid; gap: 8px; min-width: 0; padding: 16px 20px; background: #fff; border: 1px solid var(--studio-border); border-radius: 10px; }
 .settingsCard > h3:focus { outline: none; }
 .settingsCard > h3:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
 .thresholdRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0 12px; }
@@ -165,7 +167,13 @@ a.card:hover { border-color: var(--studio-accent); }
 .addAgent > .picker { flex: 1 1 24rem; }
 
 @media (max-width: 860px) {
-  .pair, .thresholdRow { grid-template-columns: 1fr; }
+  .pair { grid-template-columns: 1fr; }
+}
+/* By the card's width: with the sidebar open, a window of 1000px leaves the form little more than 500px. */
+@container (max-width: 640px) {
+  .thresholdRow { grid-template-columns: 1fr; }
+  /* Stacked, the reset button needs no blank label to line up with the fields. */
+  .thresholdReset :global(.ant-form-item-label) { display: none; }
   .agentThreshold { grid-template-columns: auto minmax(0, 1fr); }
   .agentThreshold.agentThresholdCustom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .agentThresholdName { grid-column: 1 / -1; }

@@ -30,6 +30,9 @@ export type SettingsAgent = { id: string; name: string; projectName: string; cla
 
 type Props = { classId: string; classCode: string; archived: boolean; settings: SettingsValues; agents: SettingsAgent[]; me: string; teachers: TeacherEntry[] };
 
+/** Whether a field of the form sits in the folded advanced part. */
+export const isFoldedField = (name: readonly (string | number)[]) => name[0] === "countedInputs" || name[0] === "agentThresholds";
+
 type FormValues = Omit<SettingsValues, "statsFrom" | "statsTo"> & { statsFrom: string; statsTo: string; agentThresholds?: Record<string, AgentThresholdValues> };
 
 function AgentThresholdRow({ agent, form, classRed, classYellow }: { agent: SettingsAgent; form: FormInstance<FormValues>; classRed: number | null; classYellow: number | null }) {
@@ -65,7 +68,7 @@ function AgentThresholdRow({ agent, form, classRed, classYellow }: { agent: Sett
         </>
       ) : (
         <span className={`${styles.meta} ${styles.agentThresholdInherited}`}>
-          {inherited ? t("沿用班級（{0} 與 {1} 次）", [inherited[0], inherited[1]]) : t("沿用班級門檻")}
+          {inherited ? t("沿用班級門檻（{0} 與 {1} 次）", [inherited[0], inherited[1]]) : t("沿用班級門檻")}
         </span>
       )}
     </li>
@@ -104,7 +107,8 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
   useEffect(() => {
     if (window.location.hash === `#${INTERACTION_SETTINGS_ANCHOR}`) interactionTitle.current?.focus({ preventScroll: true });
     // The agents' thresholds sit in the folded advanced part, where the browser cannot scroll to them by itself.
-    // Opened on the element itself; its toggle event brings the state along.
+    // Opened on the element itself rather than through state, so that it is open before the scroll below; its toggle
+    // event then brings the state along.
     if (window.location.hash === `#${AGENT_THRESHOLDS_ANCHOR}` && advancedRef.current) {
       advancedRef.current.open = true;
       agentThresholdsRef.current?.scrollIntoView({ block: "start" });
@@ -144,12 +148,13 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
       disabled={archived}
       onFinish={submit}
       onFinishFailed={({ errorFields }) => {
-        // An error in the folded part would otherwise be invisible, and saving would seem to do nothing.
-        const folded = errorFields.find(({ name }) => name[0] === "countedInputs" || name[0] === "agentThresholds");
-        if (!folded) return;
-        if (advancedOpen) form.scrollToField(folded.name, { block: "center" });
+        // An error in the folded part would otherwise be invisible, and saving would seem to do nothing. The page goes to
+        // the first error, which may be above the folded part; the part opens all the same, so its own errors are seen next.
+        const first = errorFields[0]?.name;
+        if (!first) return;
+        if (advancedOpen || !errorFields.some(({ name }) => isFoldedField(name))) form.scrollToField(first, { block: "center" });
         else {
-          pendingScroll.current = folded.name;
+          pendingScroll.current = first;
           setAdvancedOpen(true);
         }
       }}
@@ -212,7 +217,7 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
               <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
             </Form.Item>
             {/* A blank label keeps the button level with the fields beside it. */}
-            <Form.Item label=" " colon={false}>
+            <Form.Item label=" " colon={false} className={styles.thresholdReset}>
               <Button
                 onClick={() => {
                   form.setFieldsValue({ redThreshold: DEFAULT_RED_THRESHOLD, yellowThreshold: DEFAULT_YELLOW_THRESHOLD });
@@ -270,7 +275,6 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
               {agents.length === 0 ? (
                 <p className={styles.hint}>{t("這個班還沒有指派 agent。")}</p>
               ) : (
-                // role="list": Safari drops list semantics from a list styled without markers.
                 <>
                   {/* Hidden from screen readers: each field already names its agent and what it is. */}
                   {customAgents > 0 && (
@@ -278,6 +282,7 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
                       <span /><span /><span>{t("持續觀察起點")}</span><span>{t("達標次數")}</span>
                     </div>
                   )}
+                  {/* role="list": Safari drops list semantics from a list styled without markers. */}
                   <ul role="list" className={styles.agentThresholds}>
                     {agents.map((agent) => <AgentThresholdRow key={agent.id} agent={agent} form={form} classRed={red} classYellow={yellow} />)}
                   </ul>

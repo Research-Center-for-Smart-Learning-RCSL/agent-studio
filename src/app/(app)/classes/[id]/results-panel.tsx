@@ -34,6 +34,14 @@ export const scopeHref = (classId: string, value: string) =>
   value === MATRIX_VALUE ? resultsHref(classId, null, "matrix") : resultsHref(classId, value === "" ? null : value);
 
 /** The rows the table shows: matching the search and the status filter. The page alone narrows them; the file keeps every student. */
+/** What pressing a status card leaves the filter at: that status, or everyone again when it was already chosen. */
+export const toggleStatus = (current: StatusFilter, pressed: Exclude<StatusFilter, "all">): StatusFilter => (current === pressed ? "all" : pressed);
+
+/** The students the cards count: one number per status, and those with none, which is what filterRows keeps for "none". */
+export function cardCounts(rows: readonly ReportRow[]): Record<Exclude<StatusFilter, "all">, number> {
+  return { ...lightCounts(rows), none: rows.filter((row) => row.light === null).length };
+}
+
 export function filterRows<R extends Pick<ReportRow, "studentNo" | "name" | "light">>(rows: readonly R[], query: string, status: StatusFilter): R[] {
   return rows.filter((row) => matchesStudent(row, query) && (status === "all" || (status === "none" ? row.light === null : row.light === status)));
 }
@@ -105,13 +113,23 @@ export function RowDetails({ row, countedInputs }: { row: ReportRow; countedInpu
   );
 }
 
+/** How a row of the table opens: only with figures, by a click anywhere on it, to its details. */
+export const rowExpansion = (countedInputs: readonly ClassInputKind[]) => ({
+  // A fixed column makes antd hold the opened details to the visible width, so on a narrow screen they neither widen
+  // the table nor run off its right edge.
+  fixed: "left" as const,
+  expandRowByClick: true,
+  rowExpandable: (row: ReportRow) => hasFigures(row.state),
+  expandedRowRender: (row: ReportRow) => <RowDetails row={row} countedInputs={countedInputs} />,
+});
+
 export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownAgent, ownThresholds, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
   const { t } = useI18n();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const counts = lightCounts(rows);
+  const counts = cardCounts(rows);
   const shown = filterRows(rows, query, statusFilter);
   const overall = agentId === null && matrix === null;
   const shownMatrix = matrix ? filterRows(matrix.rows, query, "all") : [];
@@ -168,10 +186,9 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
           </div>
         )}
         {status === "ok" && !noAgents && !matrix && (
-          // The counts double as the status filter: a teacher who sees "2 need attention" goes straight to those two.
           <div role="group" className={styles.lightCards} aria-label={overall ? t("全班互動概況") : t("這個 Agent 的互動概況")}>
             {(["red", "yellow", "green", "none"] as const).map((light) => {
-              const count = light === "none" ? rows.length - counts.red - counts.yellow - counts.green : counts[light];
+              const count = counts[light];
               const label = light === "none" ? t("沒有狀態") : lightLabel[light];
               const active = statusFilter === light;
               return (
@@ -182,7 +199,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
                   aria-pressed={active}
                   aria-label={t("{0} {1} 位", [label, count])}
                   title={light === "none" ? t("沒有狀態（未綁定、帳號未知或未指派）") : undefined}
-                  onClick={() => setStatusFilter(active ? "all" : light)}
+                  onClick={() => setStatusFilter((current) => toggleStatus(current, light))}
                 >
                   <span className={styles.lightCount} aria-hidden>{count}</span>
                   <span className={styles.lightName} aria-hidden>{light === "none" ? <MinusCircleOutlined /> : LIGHT_ICON[light]} {label}</span>
@@ -196,7 +213,9 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
       <p className={styles.statsLine}>
         {period} · {t("只計網頁上、有指派的 Agent（機器人尚未計入）")} ·{" "}
         {matrix
-          ? `${t("每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：")}${rangesSummary(redThreshold, yellowThreshold, t)}${ownCount > 0 ? ` ${t("（{0} 個 Agent 另有自訂門檻）", [ownCount])}` : ""}`
+          ? t("每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：{0}", [
+              rangesSummary(redThreshold, yellowThreshold, t) + (ownCount > 0 ? ` ${t("（{0} 個 Agent 另有自訂門檻）", [ownCount])}` : ""),
+            ])
           : t("{0}：{1}", [
               t("互動警示門檻"),
               rangesSummary(redThreshold, yellowThreshold, t) +
@@ -217,7 +236,8 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
               <InfoTip
                 label={t("說明：互動統計")}
                 texts={[
-                  matrix ? t("點一列可以看互動細項。") : t("點上方的人數可以只看那些學生，再點一次取消；點一列可以看互動細項。"),
+                  // The comparison's rows do not open, and with no agent assigned there are no cards to press.
+                  ...(matrix ? [] : noAgents ? [t("點一列可以看互動細項。")] : [t("點上方的人數可以只看那些學生，再點一次取消；點一列可以看互動細項。"), t("「沒有狀態」是未綁定、帳號未知或沒有被指派 agent 的學生。")]),
                   t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。"),
                   matrix
                     ? t("每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。")
@@ -241,11 +261,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
             dataSource={shown}
             locale={{ emptyText: rows.length === 0 ? t("名單還是空的。") : t("沒有符合的學生。") }}
             scroll={{ x: "max-content" }}
-            expandable={{
-              expandRowByClick: true,
-              rowExpandable: (row) => hasFigures(row.state),
-              expandedRowRender: (row) => <RowDetails row={row} countedInputs={countedInputs} />,
-            }}
+            expandable={rowExpansion(countedInputs)}
             columns={[
               { title: t("學號"), dataIndex: "studentNo", width: 90 },
               { title: t("姓名"), dataIndex: "name" },
