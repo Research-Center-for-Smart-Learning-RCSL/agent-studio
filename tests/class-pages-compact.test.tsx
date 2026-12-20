@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -6,6 +7,18 @@ vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string, va
 vi.mock("../src/app/(app)/classes/[id]/settings-actions", () => ({}));
 vi.mock("../src/app/(app)/classes/[id]/roster-actions", () => ({}));
 vi.mock("../src/app/(app)/classes/[id]/agent-actions", () => ({}));
+// A popover renders its content only while open, elsewhere in the page; here it is laid beside its button, so the
+// text a sighted teacher gets can be read from the markup too.
+vi.mock("antd", async (importOriginal) => {
+  const antd = await importOriginal<typeof import("antd")>();
+  const Popover = ({ content, children }: { content: ReactNode; children: ReactNode }) => (
+    <>
+      {children}
+      <div data-popup="">{content}</div>
+    </>
+  );
+  return { ...antd, Popover };
+});
 
 const { InfoTip } = await import("../src/app/(app)/classes/info-tip");
 const { SettingsPanel } = await import("../src/app/(app)/classes/[id]/settings-panel");
@@ -13,76 +26,132 @@ const { RosterPanel } = await import("../src/app/(app)/classes/[id]/roster-panel
 const { AgentsPanel } = await import("../src/app/(app)/classes/[id]/agents-panel");
 const { ResultsPanel } = await import("../src/app/(app)/classes/[id]/results-panel");
 
-/** The text a button labelled `label` is described by, through aria-describedby, as a screen reader hears it. */
-function described(html: string, label: string): string {
-  const button = html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`))?.[0];
-  if (!button) throw new Error(`no button "${label}"`);
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** What a tip gives: the button, the text a screen reader hears as its description, and the paragraphs of its popup. */
+function tip(html: string, label: string) {
+  const at = html.search(new RegExp(`<button[^>]*aria-label="${escape(label)}"`));
+  if (at < 0) throw new Error(`no tip "${label}"`);
+  const button = html.slice(at).match(/<button[^>]*>/)![0];
   const id = button.match(/aria-describedby="([^"]+)"/)![1];
-  return html.match(new RegExp(`<span id="${id.replace(/[^\w-]/g, (c) => `\\${c}`)}"[^>]*>([^<]*)</span>`))![1];
+  const copy = html.match(new RegExp(`<span id="${escape(id)}"([^>]*)>([^<]*)</span>`))!;
+  const popup = html.slice(at).match(/<div data-popup="">([\s\S]*?)<\/div><\/div>/)![1];
+  return { button, described: copy[2], copyAttributes: copy[1], popup: [...popup.matchAll(/<p>([^<]*)<\/p>/g)].map((m) => m[1]) };
 }
-/** Text in a visible paragraph, as opposed to one kept for screen readers only. */
-const visible = (html: string) => [...html.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/g)].map((m) => m[1]).join("\n");
 
-describe("details behind an icon", () => {
-  it("describe the icon's button with every text, kept out of sight", () => {
-    const html = renderToStaticMarkup(<InfoTip label="About" texts={["One.", "Two."]} />);
-    expect(described(html, "About")).toBe("One. Two.");
-    expect(html).toMatch(/<span id="[^"]+" class="[^"]*srOnly[^"]*">One\. Two\.<\/span>/);
-  });
+/** A tip says exactly these texts, to the eye and to a screen reader, and is never disabled. */
+function expectTip(html: string, label: string, texts: string[]) {
+  const found = tip(html, label);
+  expect(found.popup, label).toEqual(texts);
+  expect(found.described, label).toBe(texts.join(" "));
+  // Hidden, so the heading or legend the tip sits in does not take the text into its own name.
+  expect(found.copyAttributes, label).toContain("hidden");
+  expect(found.button, label).not.toContain("disabled");
+}
 
-  const settings = renderToStaticMarkup(
-    <SettingsPanel classId="c" classCode="ABC234" archived={false} me="t@example.test" teachers={[{ email: "t@example.test", name: null }]} agents={[]}
+/** Text in a visible paragraph, leaving out the popups. */
+const visible = (html: string) =>
+  [...html.replace(/<div data-popup="">[\s\S]*?<\/div><\/div>/g, "").matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/g)].map((m) => m[1]).join("\n");
+
+const settingsOf = (archived: boolean) =>
+  renderToStaticMarkup(
+    <SettingsPanel classId="c" classCode="ABC234" archived={archived} me="t@example.test" teachers={[{ email: "t@example.test", name: null }]}
+      agents={[{ id: "a1", name: "English", projectName: "Lang", classWide: true, students: 0, thresholds: null }]}
       settings={{ name: "A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text"] }} />,
   );
 
-  it("hold the settings' explanations, leaving only the robot note in view", () => {
-    expect(described(settings, "說明：班級代碼")).toContain("重置後舊代碼立刻失效");
-    expect(described(settings, "說明：統計期間")).toBe("以台北時間計，兩天都計入；留空表示不限。");
-    expect(described(settings, "說明：哪些輸入算一次互動")).toContain("[NEXT STEP]");
-    const thresholds = described(settings, "說明：互動警示門檻");
-    for (const part of ["持續觀察起點：少於這個次數", "達標次數：達到這個次數", "不會發送任何通知"]) expect(thresholds).toContain(part);
-    expect(described(settings, "說明：各 Agent 的門檻")).toContain("沿用上方的班級門檻");
-    expect(described(settings, "說明：共同授課老師")).toContain("登入過 Studio");
-    expect(described(settings, "說明：封存班級")).toContain("可以隨時恢復");
+describe("details behind an icon", () => {
+  it("give the same text to the eye and to a screen reader, out of the heading's name", () => {
+    const html = renderToStaticMarkup(<h2>Title<InfoTip label="About" texts={["One.", "Two."]} /></h2>);
+    expectTip(html, "About", ["One.", "Two."]);
+  });
+
+  const settings = settingsOf(false);
+
+  it("hold every explanation of the settings", () => {
+    expectTip(settings, "說明：班級代碼", ["平板與機器人輸入這個代碼進入班級模式。重置後舊代碼立刻失效，使用舊代碼的裝置需要輸入新代碼。"]);
+    expectTip(settings, "說明：統計期間", ["以台北時間計，兩天都計入；留空表示不限。"]);
+    expectTip(settings, "說明：哪些輸入算一次互動", [
+      "一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。",
+      "只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。",
+    ]);
+    expectTip(settings, "說明：互動警示門檻", [
+      "每位學生在統計期間內、上方勾選的輸入算出的互動次數，決定他的互動狀態。",
+      "持續觀察起點：少於這個次數是「需要關注」；設為 0 就不會出現。",
+      "達標次數：達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。",
+      "門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。",
+    ]);
+    expectTip(settings, "說明：各 Agent 的門檻", ["查看單一 Agent 和計算「達標 Agent」時，用這個 Agent 的門檻；沒有自訂的 Agent 沿用上方的班級門檻。全部 Agent 的互動狀態仍看加總次數和班級門檻。"]);
+    expectTip(settings, "說明：共同授課老師", ["老師可以看到並管理這個班級。對方需要已經登入過 Studio，並且是管理員或已加入某個組織或專案。"]);
+    expectTip(settings, "說明：封存班級", ["封存後名單與設定不能修改，班級會移到班級列表下方的「已封存」。可以隨時恢復。"]);
+  });
+
+  it("leave only the robot note of the settings in view", () => {
     const shown = visible(settings);
-    for (const hidden of ["重置後舊代碼", "以台北時間計", "[NEXT STEP]", "不會發送任何通知", "登入過 Studio", "可以隨時恢復"]) expect(shown, hidden).not.toContain(hidden);
+    for (const hidden of ["重置後舊代碼", "以台北時間計", "一次互動是", "[NEXT STEP]", "不會發送任何通知", "沿用上方的班級門檻", "登入過 Studio", "可以隨時恢復"]) expect(shown, hidden).not.toContain(hidden);
     expect(shown).toContain("機器人上的互動尚未計入");
     expect(settings).not.toContain("ant-form-item-extra");
   });
 
-  it("put the co-teachers and archiving beside the form", () => {
-    expect(settings).toMatch(/<aside class="[^"]*settingsSide[^"]*">[\s\S]*共同授課老師[\s\S]*封存班級[\s\S]*<\/aside>/);
+  it("keep the anchors the statistics tab links to, and the focus target", () => {
+    expect(settings).toMatch(/<section id="interaction-settings"/);
+    expect(settings).toMatch(/<h3 id="interaction-title" tabindex="-1"/);
+    expect(settings).toMatch(/<fieldset id="agent-thresholds"/);
   });
 
-  it("keep the archived state itself in view", () => {
-    const archived = renderToStaticMarkup(
-      <SettingsPanel classId="c" classCode="ABC234" archived me="t@example.test" teachers={[]} agents={[]}
-        settings={{ name: "A", redThreshold: 3, yellowThreshold: 6, statsFrom: null, statsTo: null, countedInputs: ["text"] }} />,
-    );
+  it("put the co-teachers and archiving in a column beside the form", () => {
+    expect(settings).toMatch(/<\/form><div class="[^"]*settingsSide[^"]*">[\s\S]*共同授課老師[\s\S]*封存班級/);
+  });
+
+  it("still explain an archived class, and keep its state in view", () => {
+    const archived = settingsOf(true);
+    for (const label of ["說明：班級代碼", "說明：統計期間", "說明：哪些輸入算一次互動", "說明：互動警示門檻", "說明：各 Agent 的門檻", "說明：共同授課老師"])
+      expect(tip(archived, label).button, label).not.toContain("disabled");
     expect(visible(archived)).toContain("這個班級已封存");
     expect(archived).not.toContain('aria-label="說明：封存班級"');
   });
 
   it("hold the roster's and the agents' explanations, and drop the roster's repeated count", () => {
     const roster = renderToStaticMarkup(<RosterPanel classId="c" students={[]} studentAgents={[]} assignable={[]} />);
-    expect(described(roster, "說明：名單")).toContain("系統不寄信");
+    expectTip(roster, "說明：名單", [
+      "每位學生有自己專屬的連結，第一個用它登入的 Google 帳號會被綁定；若事先填了學生的帳號，學生登入時會自動綁定。系統不寄信，請把連結發給學生。",
+      "勾選學生後可以指派個別的 Agent、重新產生連結或重置綁定；全班共用的 Agent 在「Agent 指派」分頁。",
+    ]);
     expect(visible(roster)).not.toContain("系統不寄信");
     expect(roster).not.toContain("位學生，已綁定");
     const agents = renderToStaticMarkup(<AgentsPanel classId="c" archived={false} assigned={[]} assignable={[]} />);
-    expect(described(agents, "說明：班級使用的 Agent")).toContain("即使你之後離開該專案");
+    expectTip(agents, "說明：班級使用的 Agent", [
+      "這裡指派的是全班都能用的 Agent。要讓不同學生用不同的 Agent，請到「名單」分頁勾選學生後指派；學生能用的是全班的加上自己的。",
+      "只能選你所在專案中已發布的 Agent。指派之後，即使你之後離開該專案，班級仍然可以使用。",
+    ]);
     expect(visible(agents)).not.toContain("即使你之後離開該專案");
   });
 
-  it("hold the statistics' notes, leaving the period and the web-only scope in view", () => {
-    const html = renderToStaticMarkup(
+  const results = (overrides: Partial<Parameters<typeof ResultsPanel>[0]> = {}) =>
+    renderToStaticMarkup(
       <ResultsPanel classId="c" agents={[]} agentId={null} unknownAgent={false} ownThresholds={false} status="ok" noAgents={false} rows={[]}
-        redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={["text"]} />,
+        redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={["text"]} {...overrides} />,
     );
-    const notes = described(html, "說明：互動統計");
-    for (const part of ["機器人上的互動尚未計入", "互動狀態看所有 agent 加起來的次數", "不套用搜尋和狀態篩選", "不代表學習成效"]) expect(notes).toContain(part);
+
+  it("hold the statistics' notes, leaving the period and what is counted in view", () => {
+    const html = results();
+    expectTip(html, "說明：互動統計", [
+      "只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。",
+      "互動狀態看所有 agent 加起來的次數。達標 Agent 是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。",
+      "下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。",
+      "門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。",
+    ]);
     expect(visible(html)).not.toContain("不代表學習成效");
-    expect(html).toContain("不限期間 · 只計網頁互動（機器人尚未計入）");
-    // The count of rows shown stays a live region beside the tools.
+    expect(html).toContain("不限期間 · 只計網頁上、有指派的 Agent（機器人尚未計入）");
+    // The count of rows shown stays a live region beside the tools, next to the status filter.
     expect(html).toMatch(/<span role="status">顯示 0 位，共 0 位學生<\/span>/);
+    expect(html).toContain('aria-label="依互動狀態篩選"');
+  });
+
+  it("say a class has no agent before its figures", () => {
+    const html = results({ noAgents: true });
+    const alert = html.indexOf("這個班還沒有指派 agent，沒有用量可看。");
+    expect(alert).toBeGreaterThan(-1);
+    expect(alert).toBeLessThan(html.indexOf("統計期間"));
   });
 });

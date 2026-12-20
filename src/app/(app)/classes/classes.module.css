@@ -62,6 +62,8 @@ a.card:hover { border-color: var(--studio-accent); }
 /* One column that may shrink below the table's width, so a wide table scrolls in its own box instead of widening the page. */
 .results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 4px; }
 .statsBar { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: flex-start; }
+/* The facts share the scope's row and wrap among themselves, rather than all dropping below it together. */
+.statsBar > dl { flex: 1 1 480px; min-width: 0; }
 .lightSummary { display: flex; flex-wrap: wrap; gap: 4px; }
 .notCounted { color: var(--studio-muted); }
 .note { margin: 0; color: var(--studio-muted); font-size: 13px; }
@@ -93,7 +95,8 @@ a.card:hover { border-color: var(--studio-accent); }
 .settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 32px; align-items: start; margin-top: 4px; }
 .settingsSide { display: grid; gap: 20px; }
 .settingsSide > .block:first-child { padding-top: 0; border-top: 0; }
-@media (max-width: 1100px) {
+/* The sidebar takes about 230px of the window, so the form gets its two columns only where it keeps 640px of its own. */
+@media (max-width: 1340px) {
   .settings { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .settingsSide > .block:first-child { padding-top: 16px; border-top: 1px solid var(--studio-border); }
 }
@@ -118,7 +121,8 @@ a.card:hover { border-color: var(--studio-accent); }
 .anchored { scroll-margin-top: 80px; }
 .subBlock { display: grid; gap: 8px; }
 .subTitle { margin: 0; font-size: 14px; font-weight: 600; }
-.infoButton { margin-left: 2px; color: var(--studio-muted); vertical-align: middle; }
+/* Negative margins: the icon must not make the heading it sits in taller. */
+.infoButton.infoButton { height: 22px; width: 22px; min-width: 22px; margin: -4px 0 -4px 2px; color: var(--studio-muted); vertical-align: middle; }
 .popover { display: grid; gap: 6px; max-width: 360px; margin: 0; }
 .popover > p { margin: 0; }
 .block { display: grid; gap: 8px; justify-items: start; padding-top: 16px; border-top: 1px solid var(--studio-border); }

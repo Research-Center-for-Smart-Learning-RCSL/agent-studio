@@ -1287,7 +1287,6 @@
     "下載的 Excel 包含全部學生，不套用搜尋；最下面的達標率也一律算全班。": "The Excel file includes every student; the search does not apply to it. The target met rate at the bottom always covers the whole class.",
     "每個 Agent 有兩欄：學生和這個 Agent 的互動次數，以及用這個 Agent 的門檻判斷的狀態。「未指派」表示學生沒有這個 Agent，不算進達標率。": "Each agent has two columns: the student's interactions with that agent, and the status by that agent's thresholds. “Not given” means the student does not have that agent; it is left out of the target met rate.",
     "說明：班級使用的 Agent": "About the class's agents",
-    "只計網頁互動（機器人尚未計入）": "Web interactions only (robot not counted yet)",
     "說明：互動統計": "About the interaction statistics",
     "說明：名單": "About the roster",
     "說明：統計期間": "About the reporting period",
@@ -1296,8 +1295,10 @@
     "說明：班級代碼": "About the class code",
     "說明：共同授課老師": "About co-teachers",
     "說明：封存班級": "About archiving the class",
-    "持續觀察起點：少於這個次數是「需要關注」；設為 0 就不會出現。": "Observation starts at: Fewer interactions than this is “Needs attention”; 0 turns that status off.",
-    "達標次數：達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。": "Target met at: This many interactions or more is “Target met”; the same value as the observation start turns “Keep watching” off."
+    "少於這個次數是「需要關注」；設為 0 就不會出現。": "Fewer interactions than this is “Needs attention”; 0 turns that status off.",
+    "達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。": "This many interactions or more is “Target met”; the same value as the observation start turns “Keep watching” off.",
+    "{0}：{1}": "{0}: {1}",
+    "只計網頁上、有指派的 Agent（機器人尚未計入）": "Web only, assigned agents only (robot not counted yet)"
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2587,16 +2588,17 @@
     "下載的 Excel 包含全部學生，不套用搜尋；最下面的達標率也一律算全班。": "Plik Excel zawiera wszystkich uczniów; wyszukiwanie go nie dotyczy. Odsetek uczniów z osiągniętym celem na dole zawsze dotyczy całej klasy.",
     "每個 Agent 有兩欄：學生和這個 Agent 的互動次數，以及用這個 Agent 的門檻判斷的狀態。「未指派」表示學生沒有這個 Agent，不算進達標率。": "Każdy agent ma dwie kolumny: liczbę interakcji ucznia z tym agentem i status według progów tego agenta. „Nie przydzielono” oznacza, że uczeń nie ma tego agenta; nie jest to wliczane do odsetka uczniów z osiągniętym celem.",
     "說明：班級使用的 Agent": "Informacje o agentach klasy",
-    "只計網頁互動（機器人尚未計入）": "Tylko interakcje w przeglądarce (robot nie jest jeszcze liczony)",
     "說明：互動統計": "Informacje o statystykach interakcji",
     "說明：名單": "Informacje o liście uczniów",
-    "說明：統計期間": "Informacje o okresie raportu",
-    "說明：哪些輸入算一次互動": "Informacje o tym, które dane wejściowe liczą się jako interakcja",
+    "說明：統計期間": "Informacje o okresie raportowania",
+    "說明：哪些輸入算一次互動": "Informacje o tym, które wejścia liczą się jako interakcja",
     "說明：各 Agent 的門檻": "Informacje o progach poszczególnych agentów",
     "說明：班級代碼": "Informacje o kodzie klasy",
     "說明：共同授課老師": "Informacje o współprowadzących nauczycielach",
     "說明：封存班級": "Informacje o archiwizacji klasy",
-    "持續觀察起點：少於這個次數是「需要關注」；設為 0 就不會出現。": "Obserwacja od: Mniej interakcji niż ta liczba oznacza „Wymaga uwagi”; 0 wyłącza ten status.",
-    "達標次數：達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。": "Cel osiągnięty od: Ta liczba interakcji lub więcej oznacza „Cel osiągnięty”; ta sama wartość co początek obserwacji wyłącza „Do obserwacji”."
+    "少於這個次數是「需要關注」；設為 0 就不會出現。": "Mniej interakcji niż ta liczba oznacza „Wymaga uwagi”; 0 wyłącza ten status.",
+    "達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。": "Ta liczba interakcji lub więcej oznacza „Cel osiągnięty”; ta sama wartość co początek obserwacji wyłącza „Do obserwacji”.",
+    "{0}：{1}": "{0}: {1}",
+    "只計網頁上、有指派的 Agent（機器人尚未計入）": "Tylko w przeglądarce i tylko przydzieleni agenci (robot nie jest jeszcze liczony)"
   }
 }

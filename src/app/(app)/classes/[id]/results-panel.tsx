@@ -153,7 +153,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
       )}
       <dl className={`${styles.facts} ${styles.factsRow}`}>
         {/* Short and always in view: a teacher must not read the figures as covering the robot. */}
-        <div><dt>{t("統計期間")}</dt><dd>{period} · {t("只計網頁互動（機器人尚未計入）")}</dd></div>
+        <div><dt>{t("統計期間")}</dt><dd>{period} · {t("只計網頁上、有指派的 Agent（機器人尚未計入）")}</dd></div>
         <div>
           <dt>{t("互動警示門檻")}</dt>
           <dd>

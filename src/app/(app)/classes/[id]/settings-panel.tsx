@@ -193,8 +193,8 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
               label={t("說明：互動警示門檻")}
               texts={[
                 t("每位學生在統計期間內、上方勾選的輸入算出的互動次數，決定他的互動狀態。"),
-                t("持續觀察起點：少於這個次數是「需要關注」；設為 0 就不會出現。"),
-                t("達標次數：達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。"),
+                t("{0}：{1}", [t("持續觀察起點"), t("少於這個次數是「需要關注」；設為 0 就不會出現。")]),
+                t("{0}：{1}", [t("達標次數"), t("達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。")]),
                 t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。"),
               ]}
             />
@@ -395,10 +395,10 @@ export function SettingsPanel({ classId, classCode, archived, settings, agents, 
     <App component={false}>
       <div className={styles.settings}>
         <BasicsForm classId={classId} classCode={classCode} archived={archived} settings={settings} agents={agents} />
-        <aside className={styles.settingsSide}>
+        <div className={styles.settingsSide}>
           <TeachersBlock classId={classId} archived={archived} me={me} teachers={teachers} />
           <ArchiveBlock classId={classId} archived={archived} />
-        </aside>
+        </div>
       </div>
     </App>
   );
