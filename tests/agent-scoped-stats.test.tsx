@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { reportRows, type ReportSettings } from "../src/lib/class-report";
 import { classReportSheets, reportFileName } from "../src/lib/class-report-sheet";
+import { agentLabels } from "../src/lib/class-status-text";
 import { agentThresholdFormValues, agentThresholdsInput, classSettingsSchema } from "../src/lib/class-settings-input";
 import { xlsx } from "../src/lib/xlsx";
 import { grid, readXlsx } from "./support/read-xlsx";
@@ -10,7 +11,7 @@ import { addUp, type UsageItem } from "../src/lib/class-usage-rules";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i: string) => String(values[Number(i)])) }) }));
 
-const { ResultsPanel, agentLabels, filterRows, matchesStudent, resultsHref } = await import("../src/app/(app)/classes/[id]/results-panel");
+const { ResultsPanel, filterRows, matchesStudent, resultsHref } = await import("../src/app/(app)/classes/[id]/results-panel");
 
 const usage = (account: string, agent: string, text: number): UsageItem => ({ account, agent, turns: { text }, conversations: text > 0 ? 1 : 0, lastUsed: text > 0 ? "2026-12-02T10:00:00.000+08:00" : null });
 const student = (rosterId: string, sub: string | null = `sub-${rosterId}`) => ({ rosterId, studentNo: rosterId, name: `Student ${rosterId}`, boundEmail: sub === null ? null : `${rosterId}@example.com`, boundSub: sub });

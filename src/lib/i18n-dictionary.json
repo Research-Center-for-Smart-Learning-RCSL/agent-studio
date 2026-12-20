@@ -1269,7 +1269,23 @@
     "{0}：達標次數": "{0}: target met at",
     "達標 Agent 數": "Agents with target met",
     "指派 Agent 數": "Agents given",
-    "互動狀態看所有 agent 加起來的次數。達標 Agent 數是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。": "The interaction status uses the total across all agents. Agents with target met counts the student's agents whose count reached that agent's target."
+    "互動狀態看所有 agent 加起來的次數。達標 Agent 數是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。": "The interaction status uses the total across all agents. Agents with target met counts the student's agents whose count reached that agent's target.",
+    "未指派": "Not given",
+    "達標率": "Target met rate",
+    "無法計算": "Cannot be calculated",
+    "{0} 位達標，共 {1} 位": "{0} of {1} students met the target",
+    "下載矩陣 Excel": "Download comparison Excel",
+    "比較所有 Agent（矩陣）": "Compare all agents (matrix)",
+    "每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：": "Each agent uses its own thresholds; agents without custom thresholds use the class thresholds:",
+    "（{0} 個 Agent 另有自訂門檻）": "(agents with custom thresholds: {0})",
+    "每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。": "Each cell is the student's interactions with that agent and the status, using that agent's thresholds. \"Not given\" means the student does not have that agent; it is left out of the target met rate at the bottom.",
+    "每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進達標率。": "Each cell is the student's interactions with that agent and the status, using that agent's thresholds. \"Not given\" means the student does not have that agent; it is left out of the target met rate.",
+    "{0}：互動次數": "{0}: interactions",
+    "{0}：互動狀態": "{0}: interaction status",
+    "達標人數": "Students who met the target",
+    "可統計人數": "Students counted",
+    "Agent 比較": "Agent comparison",
+    "下載的 Excel 包含全部學生，不套用搜尋。": "The Excel file includes every student; the search does not apply to it."
   },
   "pl": {
     "從 RCSL 登錄表選擇專案，系統會用該專案的 key 向 OpenAI 查出專案 ID。專案名稱沿用登錄表的名稱，agent.rcsl.online 與 Logs 都以這個名稱找專案。": "Wybierz projekt z rejestru RCSL. Studio odczyta identyfikator projektu OpenAI za pomocą klucza tego projektu. Projekt zachowuje nazwę z rejestru, według której agent.rcsl.online i Logs go znajdują.",
@@ -2541,6 +2557,22 @@
     "{0}：達標次數": "{0}: cel osiągnięty od",
     "達標 Agent 數": "Agenci z osiągniętym celem",
     "指派 Agent 數": "Przydzieleni agenci",
-    "互動狀態看所有 agent 加起來的次數。達標 Agent 數是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。": "Status interakcji opiera się na sumie ze wszystkich agentów. Agenci z osiągniętym celem to liczba agentów ucznia, u których liczba interakcji osiągnęła cel tego agenta."
+    "互動狀態看所有 agent 加起來的次數。達標 Agent 數是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。": "Status interakcji opiera się na sumie ze wszystkich agentów. Agenci z osiągniętym celem to liczba agentów ucznia, u których liczba interakcji osiągnęła cel tego agenta.",
+    "未指派": "Nie przydzielono",
+    "達標率": "Odsetek z osiągniętym celem",
+    "無法計算": "Nie da się obliczyć",
+    "{0} 位達標，共 {1} 位": "Cel osiągnęło {0} z {1} uczniów",
+    "下載矩陣 Excel": "Pobierz plik Excel z porównaniem",
+    "比較所有 Agent（矩陣）": "Porównaj wszystkich agentów (macierz)",
+    "每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：": "Każdy agent używa własnych progów; agenci bez własnych progów używają progów klasy:",
+    "（{0} 個 Agent 另有自訂門檻）": "(agenci z własnymi progami: {0})",
+    "每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。": "Każda komórka to liczba interakcji ucznia z danym agentem i status według progów tego agenta. „Nie przydzielono” oznacza, że uczeń nie ma tego agenta; nie jest to wliczane do odsetka z osiągniętym celem na dole.",
+    "每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進達標率。": "Każda komórka to liczba interakcji ucznia z danym agentem i status według progów tego agenta. „Nie przydzielono” oznacza, że uczeń nie ma tego agenta; nie jest to wliczane do odsetka z osiągniętym celem.",
+    "{0}：互動次數": "{0}: interakcje",
+    "{0}：互動狀態": "{0}: status interakcji",
+    "達標人數": "Uczniowie z osiągniętym celem",
+    "可統計人數": "Uczniowie uwzględnieni",
+    "Agent 比較": "Porównanie agentów",
+    "下載的 Excel 包含全部學生，不套用搜尋。": "Plik Excel zawiera wszystkich uczniów; wyszukiwanie go nie dotyczy."
   }
 }

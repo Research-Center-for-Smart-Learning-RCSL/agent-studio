@@ -7,8 +7,9 @@ import { Alert, Input, Select, Table, Tag } from "antd";
 import { MinusCircleOutlined, SearchOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
-import { lightCounts, type Light, type ReportRow } from "@/lib/class-report";
-import { rangesSummary, statusLabels } from "@/lib/class-status-text";
+import { lightCounts, type Light, type MatrixRow, type ReportRow } from "@/lib/class-report";
+import { agentLabels, rangesSummary, statusLabels } from "@/lib/class-status-text";
+import { MatrixTable } from "./matrix-table";
 import { ResultsDownloadButton } from "./results-download-button";
 import { agentThresholdsHref, interactionSettingsHref } from "./class-tabs";
 import { StatusTag } from "./status-tag";
@@ -21,21 +22,17 @@ export type ScopeAgent = { id: string; name: string; projectName: string; classW
 /** What the status filter can keep: one status, or the students who have none (not bound, unknown account, not given the agent). */
 export type StatusFilter = "all" | Light | "none";
 
+/** The table of the statistics tab: students by their figures, or every agent side by side. */
+export type ResultsView = "table" | "matrix";
+
+/** The selector's value for the comparison; agent ids are `pmpt_...` or `agt_...` and never hold a colon. */
+const MATRIX_VALUE = "view:matrix";
+
 /** The rows the table shows: matching the search and the status filter. The page alone narrows them; the file keeps every student. */
-export function filterRows(rows: readonly ReportRow[], query: string, status: StatusFilter): ReportRow[] {
+export function filterRows<R extends Pick<ReportRow, "studentNo" | "name" | "light">>(rows: readonly R[], query: string, status: StatusFilter): R[] {
   return rows.filter((row) => matchesStudent(row, query) && (status === "all" || (status === "none" ? row.light === null : row.light === status)));
 }
 
-/**
- * The selector's text for each agent: the name and the project, plus the id when two agents would read the same. A
- * string, because the select announces a string label and otherwise reads out the value, the agent's id.
- */
-export function agentLabels(agents: readonly Pick<ScopeAgent, "id" | "name" | "projectName">[], t: (key: string, values?: unknown[]) => string): Map<string, string> {
-  const base = (agent: (typeof agents)[number]) => t("{0}（{1}）", [agent.name, agent.projectName]);
-  const seen = new Map<string, number>();
-  for (const agent of agents) seen.set(base(agent), (seen.get(base(agent)) ?? 0) + 1);
-  return new Map(agents.map((agent) => [agent.id, (seen.get(base(agent)) ?? 0) > 1 ? `${base(agent)} ${agent.id}` : base(agent)]));
-}
 
 type Props = {
   classId: string;
@@ -43,6 +40,8 @@ type Props = {
   agents: ScopeAgent[];
   /** The agent the rows are about, or null for every agent. */
   agentId: string | null;
+  /** The comparison of every agent, with its rows and the attainment of each agent; null for the table. */
+  matrix?: { rows: MatrixRow[]; attainment: Record<string, { met: number; of: number }> } | null;
   /** The address named an agent the class does not have, so the overview is shown instead. */
   unknownAgent: boolean;
   /** Whether the thresholds are the class's own for this agent; false on the overview. */
@@ -65,8 +64,10 @@ type Props = {
 // With no agent assigned the zeros are true, so the figures stay; only the light is withheld.
 const hasFigures = (state: ReportRow["state"]) => state === "ready" || state === "noAgents";
 
-export const resultsHref = (classId: string, agentId: string | null) =>
-  `/classes/${classId}?tab=results${agentId === null ? "" : `&agent=${encodeURIComponent(agentId)}`}`;
+export const resultsHref = (classId: string, agentId: string | null, view: ResultsView = "table") =>
+  view === "matrix"
+    ? `/classes/${classId}?tab=results&view=matrix`
+    : `/classes/${classId}?tab=results${agentId === null ? "" : `&agent=${encodeURIComponent(agentId)}`}`;
 
 /** Narrows the rows to a student whose number or name holds what the teacher typed, case and width ignored. */
 export function matchesStudent(row: Pick<ReportRow, "studentNo" | "name">, query: string): boolean {
@@ -75,7 +76,7 @@ export function matchesStudent(row: Pick<ReportRow, "studentNo" | "name">, query
   return wanted === "" || fold(row.studentNo).includes(wanted) || fold(row.name).includes(wanted);
 }
 
-export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresholds, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
+export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownAgent, ownThresholds, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
   const { t } = useI18n();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -83,11 +84,12 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const counts = lightCounts(rows);
   const shown = filterRows(rows, query, statusFilter);
-  const overall = agentId === null;
+  const overall = agentId === null && matrix === null;
+  const shownMatrix = matrix ? filterRows(matrix.rows, query, "all") : [];
   const labels = agentLabels(agents, t);
   const ownCount = agents.filter((agent) => agent.own).length;
   const notAssigned = rows.filter((row) => row.state === "notAssigned").length;
-  const shownText = useSettled(t("顯示 {0} 位，共 {1} 位學生", [shown.length, rows.length]), 600);
+  const shownText = useSettled(t("顯示 {0} 位，共 {1} 位學生", matrix ? [shownMatrix.length, matrix.rows.length] : [shown.length, rows.length]), 600);
   const lightLabel = statusLabels(t);
   const kindLabels: Record<ClassInputKind, string> = {
     text: t("文字輸入（含掃描、平板選項）"),
@@ -119,11 +121,14 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
             id="stats-scope"
             className={styles.scopeSelect}
             showSearch={{ optionFilterProp: "label" }}
-            value={agentId ?? ""}
+            value={matrix ? MATRIX_VALUE : (agentId ?? "")}
             loading={pending}
-            onChange={(value: string) => startTransition(() => router.push(resultsHref(classId, value === "" ? null : value)))}
+            onChange={(value: string) =>
+              startTransition(() => router.push(value === MATRIX_VALUE ? resultsHref(classId, null, "matrix") : resultsHref(classId, value === "" ? null : value)))
+            }
             options={[
               { value: "", label: t("全部 Agent（總覽）") },
+              { value: MATRIX_VALUE, label: t("比較所有 Agent（矩陣）") },
               ...agents.map((agent) => ({ value: agent.id, label: labels.get(agent.id) ?? agent.name })),
             ]}
             optionRender={(option) => {
@@ -145,13 +150,15 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
         <div>
           <dt>{t("互動警示門檻")}</dt>
           <dd>
+            {matrix && `${t("每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：")} `}
             {rangesSummary(redThreshold, yellowThreshold, t)}
-            {!overall && ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}`}
+            {agentId !== null && ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}`}
+            {matrix && ownCount > 0 && ` ${t("（{0} 個 Agent 另有自訂門檻）", [ownCount])}`}
             {overall && ownCount > 0 && ` ${t("（{0} 個 Agent 另有自訂門檻，用於「達標 Agent」）", [ownCount])}`}{" "}
-            <Link href={overall ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
+            <Link href={agentId === null ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
           </dd>
         </div>
-        {status === "ok" && !noAgents && (
+        {status === "ok" && !noAgents && !matrix && (
           <div>
             <dt>{overall ? t("全班互動概況") : t("這個 Agent 的互動概況")}</dt>
             <dd className={styles.lightSummary}>
@@ -167,16 +174,18 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
         <>
           <p className={styles.note}>{t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")}</p>
           <p className={styles.note}>
-            {overall
-              ? t("互動狀態看所有 agent 加起來的次數。達標 Agent 是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。")
-              : t("只計這個 agent 的互動。沒有被指派這個 agent 的學生沒有數字。")}
+            {matrix
+              ? t("每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。")
+              : overall
+                ? t("互動狀態看所有 agent 加起來的次數。達標 Agent 是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。")
+                : t("只計這個 agent 的互動。沒有被指派這個 agent 的學生沒有數字。")}
           </p>
           <p className={styles.note}>{t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")}</p>
           <div className={styles.tools}>
             <div className={styles.search}>
               <Input allowClear prefix={<SearchOutlined aria-hidden />} placeholder={t("搜尋學號或姓名")} aria-label={t("搜尋學號或姓名")} value={query} onChange={(event) => setQuery(event.target.value)} />
             </div>
-            <Select<StatusFilter>
+            {!matrix && <Select<StatusFilter>
               className={styles.statusFilter}
               aria-label={t("依互動狀態篩選")}
               popupMatchSelectWidth={false}
@@ -189,12 +198,15 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
                 { value: "green", label: lightLabel.green },
                 { value: "none", label: t("沒有狀態（未綁定、帳號未知或未指派）") },
               ]}
-            />
-            <ResultsDownloadButton classId={classId} agentId={agentId} />
+            />}
+            <ResultsDownloadButton classId={classId} agentId={agentId} view={matrix ? "matrix" : "table"} />
           </div>
           <p className={styles.note}>
-            <span role="status">{shownText}</span> {t("下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。")}
+            <span role="status">{shownText}</span> {matrix ? t("下載的 Excel 包含全部學生，不套用搜尋。") : t("下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。")}
           </p>
+          {matrix ? (
+            <MatrixTable agents={agents.map((agent) => ({ id: agent.id, label: labels.get(agent.id) ?? agent.name }))} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} />
+          ) : (
           <Table<ReportRow>
             size="middle"
             rowKey="rosterId"
@@ -257,6 +269,7 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
                 : []),
             ]}
           />
+          )}
         </>
       )}
     </div>

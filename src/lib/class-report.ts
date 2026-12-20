@@ -163,3 +163,50 @@ export function periodBounds(from: string | null, to: string | null): { since?: 
   }
   return bounds;
 }
+
+/** One agent for one student in the comparison: that agent's count and its status, or null when the student was not given it. */
+export type MatrixCell = { effective: number; light: Light } | null;
+
+export type MatrixRow = Pick<ReportRow, "rosterId" | "studentNo" | "name" | "state" | "light" | "targets"> & {
+  /** For every agent compared, keyed by id. Empty for a student who cannot be looked up, who has no figures at all. */
+  cells: Record<string, MatrixCell>;
+};
+
+/**
+ * The comparison of every agent side by side (issue #97): one row per student, one cell per agent with that agent's count
+ * against its own thresholds. The row also keeps the overall status and the targets count of the overview, from the
+ * same rule, so the two views never disagree.
+ */
+export function matrixRows(students: readonly StudentCounts[], settings: ReportSettings, agentIds: readonly string[]): MatrixRow[] {
+  const overview = reportRows(students, settings);
+  return students.map((student, index) => {
+    const { rosterId, studentNo, name, state, light, targets } = overview[index];
+    const cells: Record<string, MatrixCell> = {};
+    if (state === "ready" || state === "noAgents") {
+      for (const agentId of agentIds) {
+        const figures = Object.hasOwn(student.byAgent, agentId) ? student.byAgent[agentId] : undefined;
+        if (state !== "ready" || !figures) {
+          cells[agentId] = null;
+          continue;
+        }
+        const effective = countedOf(figures, settings.countedInputs);
+        const { redThreshold, yellowThreshold } = thresholdsFor(settings, agentId);
+        cells[agentId] = { effective, light: lightOf(effective, redThreshold, yellowThreshold) };
+      }
+    }
+    return { rosterId, studentNo, name, state, light, targets, cells };
+  });
+}
+
+/**
+ * For each agent, how many students reached its target out of those who were given it and can be counted. `of` is 0
+ * when nobody can be: the rate is then unknown, not 0%.
+ */
+export function matrixAttainment(rows: readonly MatrixRow[], agentIds: readonly string[]): Record<string, { met: number; of: number }> {
+  const result: Record<string, { met: number; of: number }> = {};
+  for (const agentId of agentIds) {
+    const cells = rows.map((row) => (Object.hasOwn(row.cells, agentId) ? row.cells[agentId] : null)).filter((cell): cell is NonNullable<MatrixCell> => cell !== null);
+    result[agentId] = { met: cells.filter((cell) => cell.light === "green").length, of: cells.length };
+  }
+  return result;
+}
