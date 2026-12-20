@@ -7,6 +7,7 @@ import { useAct } from "../use-act";
 import { assignAgentAction, unassignAgentAction } from "./agent-actions";
 import { AgentPicker } from "./agent-picker";
 import type { AgentRow } from "./agent-groups";
+import { InfoTip } from "../info-tip";
 import styles from "../classes.module.css";
 
 export type AssignedRow = AgentRow & { problem: "archived" | "unpublished" | "projectInactive" | null };
@@ -52,9 +53,16 @@ function Content({ classId, archived, assigned, assignable }: Props) {
 
   return (
     <div className={styles.roster}>
-      <h2 className={styles.sectionTitle}>{t("班級使用的 Agent")}</h2>
-      <p className={styles.hint}>{t("只能選你所在專案中已發布的 Agent。指派之後，即使你之後離開該專案，班級仍然可以使用。")}</p>
-      <p className={styles.hint}>{t("這裡指派的是全班都能用的 Agent。要讓不同學生用不同的 Agent，請到「名單」分頁勾選學生後指派；學生能用的是全班的加上自己的。")}</p>
+      <h2 className={styles.sectionTitle}>
+        {t("班級使用的 Agent")}
+        <InfoTip
+          label={t("說明：班級使用的 Agent")}
+          texts={[
+            t("這裡指派的是全班都能用的 Agent。要讓不同學生用不同的 Agent，請到「名單」分頁勾選學生後指派；學生能用的是全班的加上自己的。"),
+            t("只能選你所在專案中已發布的 Agent。指派之後，即使你之後離開該專案，班級仍然可以使用。"),
+          ]}
+        />
+      </h2>
       <div className={styles.addAgent}>
         <AgentPicker agents={assignable} value={choice} onChange={setChoice} disabled={archived} />
         <Button type="primary" loading={busy} disabled={archived || !offered} onClick={add}>{t("加入")}</Button>

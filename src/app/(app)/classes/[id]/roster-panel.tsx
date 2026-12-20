@@ -12,6 +12,7 @@ import { assignStudentAgentsAction, unassignStudentAgentsAction } from "./agent-
 import { AgentPicker } from "./agent-picker";
 import type { AgentRow } from "./agent-groups";
 import { addStudentAction, importRosterAction, issueInvitesAction, previewRosterAction, removeStudentAction, resetBindingsAction, updateStudentAction } from "./roster-actions";
+import { InfoTip } from "../info-tip";
 import styles from "../classes.module.css";
 
 export type StudentAgentRow = { rosterId: string; agentId: string; name: string; problem: "archived" | "unpublished" | "projectInactive" | null };
@@ -368,7 +369,6 @@ function RosterContent({ classId, students, studentAgents, assignable, archived 
   const filling = fillingNow || pending;
   // The links carry this site's address, which the server does not know; read once the page is in the browser.
   const origin = useSyncExternalStore(() => () => {}, () => window.location.origin, () => "");
-  const bound = students.filter((s) => s.bound).length;
   const withLink = students.filter((s) => !s.bound && s.inviteCode);
   const withoutLink = students.filter((s) => !s.bound && !s.inviteCode);
   // A student removed since the selection was made is no longer chosen, so a change never names someone who is gone.
@@ -414,7 +414,16 @@ function RosterContent({ classId, students, studentAgents, assignable, archived 
   return (
     <section className={styles.roster} aria-labelledby="roster-title">
       <header className={styles.header}>
-        <h2 id="roster-title" className={styles.sectionTitle}>{t("名單")}</h2>
+        <h2 id="roster-title" className={styles.sectionTitle}>
+          {t("名單")}
+          <InfoTip
+            label={t("說明：名單")}
+            texts={[
+              t("每位學生有自己專屬的連結，第一個用它登入的 Google 帳號會被綁定；若事先填了學生的帳號，學生登入時會自動綁定。系統不寄信，請把連結發給學生。"),
+              t("勾選學生後可以指派個別的 Agent、重新產生連結或重置綁定；全班共用的 Agent 在「Agent 指派」分頁。"),
+            ]}
+          />
+        </h2>
         <Space wrap>
           <Dropdown
             trigger={["click"]}
@@ -559,9 +568,6 @@ function RosterContent({ classId, students, studentAgents, assignable, archived 
           },
         ]}
       />
-      <p className={styles.hint}>{t("{0} 位學生，已綁定 {1} 位", [students.length, bound])}</p>
-      <p className={styles.hint}>{t("每位學生有自己專屬的連結，第一個用它登入的 Google 帳號會被綁定；若事先填了學生的帳號，學生登入時會自動綁定。系統不寄信，請把連結發給學生。")}</p>
-      <p className={styles.hint}>{t("勾選學生後可以指派個別的 Agent、重新產生連結或重置綁定；全班共用的 Agent 在「Agent 指派」分頁。")}</p>
       {dialog === "paste" && <PasteModal classId={classId} onClose={() => setDialog(null)} />}
       {dialog === "add" && <AddModal classId={classId} onClose={() => setDialog(null)} />}
       {(dialog === "renew" || dialog === "reset") && <InviteModal mode={dialog} classId={classId} studentIds={studentIds} onClose={() => setDialog(null)} />}

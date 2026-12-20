@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, Space, Tag, type FormInstance } from "antd";
-import { ExclamationCircleOutlined } from "@ant-design/icons";
+import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Space, Tag, type FormInstance } from "antd";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
 import { agentThresholdFormValues, agentThresholdsInput, MAX_THRESHOLD, type AgentThresholdValues } from "@/lib/class-settings-input";
@@ -12,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { addTeacherAction, archiveClassAction, removeTeacherAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
 import { AGENT_THRESHOLDS_ANCHOR, INTERACTION_SETTINGS_ANCHOR } from "./class-tabs";
 import { RangesPreview, ZeroTargetWarning } from "./threshold-preview";
+import { InfoTip } from "../info-tip";
 import styles from "../classes.module.css";
 
 export type SettingsValues = {
@@ -137,17 +137,19 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
     >
       <section className={styles.formSection} aria-labelledby="basics-title">
         <h3 id="basics-title" className={styles.blockTitle}>{t("基本資料")}</h3>
-        <Form.Item name="name" label={t("班級名稱")} rules={[{ required: true, whitespace: true, message: t("請輸入班級名稱") }, { max: 80, message: t("班級名稱最多 80 個字") }]}>
-          <Input maxLength={80} />
-        </Form.Item>
-        <ClassCodeBlock classId={classId} classCode={classCode} archived={archived} />
+        <div className={styles.pair}>
+          <Form.Item name="name" label={t("班級名稱")} rules={[{ required: true, whitespace: true, message: t("請輸入班級名稱") }, { max: 80, message: t("班級名稱最多 80 個字") }]}>
+            <Input maxLength={80} />
+          </Form.Item>
+          <ClassCodeBlock classId={classId} classCode={classCode} archived={archived} />
+        </div>
       </section>
 
       <section id={INTERACTION_SETTINGS_ANCHOR} className={`${styles.formSection} ${styles.anchored}`} aria-labelledby="interaction-title">
         <h3 id="interaction-title" ref={interactionTitle} tabIndex={-1} className={styles.blockTitle}>{t("互動統計設定")}</h3>
 
         <fieldset className={styles.group}>
-          <legend className={styles.legend}>{t("統計期間")}</legend>
+          <legend className={styles.legend}>{t("統計期間")}<InfoTip label={t("說明：統計期間")} texts={[t("以台北時間計，兩天都計入；留空表示不限。")]} /></legend>
           <div className={styles.pair}>
             <Form.Item name="statsFrom" label={t("開始日期")}>
               <Input type="date" />
@@ -158,12 +160,19 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
               <Input type="date" />
             </Form.Item>
           </div>
-          <p className={styles.hint}>{t("以台北時間計，兩天都計入；留空表示不限。")}</p>
         </fieldset>
 
         <fieldset className={styles.group}>
-          <legend className={styles.legend}>{t("哪些輸入算一次互動")}</legend>
-          <p className={styles.hint}>{t("一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。")}</p>
+          <legend className={styles.legend}>
+            {t("哪些輸入算一次互動")}
+            <InfoTip
+              label={t("說明：哪些輸入算一次互動")}
+              texts={[
+                t("一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。"),
+                t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。"),
+              ]}
+            />
+          </legend>
           <Form.Item name="countedInputs" rules={[{ required: true, type: "array", min: 1, message: t("至少要選一種輸入類型") }]}>
             <Checkbox.Group className={styles.kinds}>
               {CLASS_INPUT_KINDS.map((kind) => (
@@ -175,27 +184,27 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
             </Checkbox.Group>
           </Form.Item>
           <p className={styles.hint}>{t("目前的統計只包含網頁上的互動，機器人上的互動尚未計入。")}</p>
-          <p className={styles.hint}>{t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。")}</p>
         </fieldset>
 
         <fieldset className={styles.group}>
           <legend className={styles.legend}>
             {t("互動警示門檻")}
-            <Popover
-              trigger={["hover", "focus"]}
-              placement="rightTop"
-              content={<p className={styles.popover}>{t("每位學生在統計期間內、上方勾選的輸入算出的互動次數，決定他的互動狀態。")}</p>}
-            >
-              {/* A button, so the explanation opens from the keyboard (focus) and on a touch screen (a tap is a hover there) as well as on hover. Not "click" too: that closes what the hover just opened. */}
-              <Button type="text" size="small" className={styles.infoButton} icon={<ExclamationCircleOutlined />} aria-label={t("說明：互動警示門檻")} />
-            </Popover>
+            <InfoTip
+              label={t("說明：互動警示門檻")}
+              texts={[
+                t("每位學生在統計期間內、上方勾選的輸入算出的互動次數，決定他的互動狀態。"),
+                t("{0}：{1}", [t("持續觀察起點"), t("少於這個次數是「需要關注」；設為 0 就不會出現。")]),
+                t("{0}：{1}", [t("達標次數"), t("達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。")]),
+                t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。"),
+              ]}
+            />
           </legend>
           <RangesPreview red={red} yellow={yellow} />
           <div className={styles.pair}>
-            <Form.Item name="redThreshold" label={t("持續觀察起點")} extra={t("少於這個次數是「需要關注」；設為 0 就不會出現。")} rules={[{ required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") }]}>
+            <Form.Item name="redThreshold" label={t("持續觀察起點")} rules={[{ required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") }]}>
               <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
             </Form.Item>
-            <Form.Item name="yellowThreshold" label={t("達標次數")} extra={t("達到這個次數是「已達標」；和起點相同就沒有「持續觀察」。")} dependencies={["redThreshold"]} rules={[
+            <Form.Item name="yellowThreshold" label={t("達標次數")} dependencies={["redThreshold"]} rules={[
               { required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") },
               ({ getFieldValue }) => ({ validator: (_, value) => (value === undefined || value === null || value >= getFieldValue("redThreshold") ? Promise.resolve() : Promise.reject(new Error(t("達標次數不能小於持續觀察起點")))) }),
             ]}>
@@ -203,7 +212,6 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
             </Form.Item>
           </div>
           <ZeroTargetWarning red={red} yellow={yellow} />
-          <p className={styles.hint}>{t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")}</p>
           <Button
             onClick={() => {
               form.setFieldsValue({ redThreshold: DEFAULT_RED_THRESHOLD, yellowThreshold: DEFAULT_YELLOW_THRESHOLD });
@@ -217,8 +225,10 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
         </fieldset>
 
         <fieldset id={AGENT_THRESHOLDS_ANCHOR} className={`${styles.group} ${styles.anchored}`}>
-          <legend className={styles.legend}>{t("各 Agent 的門檻")}</legend>
-          <p className={styles.hint}>{t("查看單一 Agent 和計算「達標 Agent」時，用這個 Agent 的門檻；沒有自訂的 Agent 沿用上方的班級門檻。全部 Agent 的互動狀態仍看加總次數和班級門檻。")}</p>
+          <legend className={styles.legend}>
+            {t("各 Agent 的門檻")}
+            <InfoTip label={t("說明：各 Agent 的門檻")} texts={[t("查看單一 Agent 和計算「達標 Agent」時，用這個 Agent 的門檻；沒有自訂的 Agent 沿用上方的班級門檻。全部 Agent 的互動狀態仍看加總次數和班級門檻。")]} />
+          </legend>
           {agents.length === 0 ? (
             <p className={styles.hint}>{t("這個班還沒有指派 agent。")}</p>
           ) : (
@@ -241,8 +251,10 @@ function ClassCodeBlock({ classId, classCode, archived }: Pick<Props, "classId" 
   const [busy, setBusy] = useState(false);
   return (
     <div className={styles.subBlock}>
-      <h4 id="code-title" className={styles.subTitle}>{t("班級代碼")}</h4>
-      <p className={styles.hint}>{t("平板與機器人輸入這個代碼進入班級模式。重置後舊代碼立刻失效，使用舊代碼的裝置需要輸入新代碼。")}</p>
+      <h4 id="code-title" className={styles.subTitle}>
+        {t("班級代碼")}
+        <InfoTip label={t("說明：班級代碼")} texts={[t("平板與機器人輸入這個代碼進入班級模式。重置後舊代碼立刻失效，使用舊代碼的裝置需要輸入新代碼。")]} />
+      </h4>
       <Space wrap>
         <span className={styles.bigCode}>{classCode}</span>
         <Popconfirm
@@ -305,8 +317,10 @@ function TeachersBlock({ classId, archived, me, teachers }: Pick<Props, "classId
 
   return (
     <section className={styles.block} aria-labelledby="teachers-title">
-      <h3 id="teachers-title" className={styles.blockTitle}>{t("共同授課老師")}</h3>
-      <p className={styles.hint}>{t("老師可以看到並管理這個班級。對方需要已經登入過 Studio，並且是管理員或已加入某個組織或專案。")}</p>
+      <h3 id="teachers-title" className={styles.blockTitle}>
+        {t("共同授課老師")}
+        <InfoTip label={t("說明：共同授課老師")} texts={[t("老師可以看到並管理這個班級。對方需要已經登入過 Studio，並且是管理員或已加入某個組織或專案。")]} />
+      </h3>
       <ul className={styles.teachers}>
         {teachers.map((entry) => (
           <li key={entry.email} className={styles.teacherRow}>
@@ -358,10 +372,12 @@ function ArchiveBlock({ classId, archived }: Pick<Props, "classId" | "archived">
   };
   return (
     <section className={styles.block} aria-labelledby="archive-title">
-      <h3 id="archive-title" className={styles.blockTitle}>{archived ? t("恢復班級") : t("封存班級")}</h3>
-      <p className={styles.hint}>
-        {archived ? t("這個班級已封存，名單與設定不能修改。恢復後可以再修改。") : t("封存後名單與設定不能修改，班級會移到班級列表下方的「已封存」。可以隨時恢復。")}
-      </p>
+      <h3 id="archive-title" className={styles.blockTitle}>
+        {archived ? t("恢復班級") : t("封存班級")}
+        {!archived && <InfoTip label={t("說明：封存班級")} texts={[t("封存後名單與設定不能修改，班級會移到班級列表下方的「已封存」。可以隨時恢復。")]} />}
+      </h3>
+      {/* The state itself stays in view: it says why nothing on the page can be changed. */}
+      {archived && <p className={styles.hint}>{t("這個班級已封存，名單與設定不能修改。恢復後可以再修改。")}</p>}
       {archived ? (
         <Button loading={busy} onClick={() => run(false)}>{t("恢復班級")}</Button>
       ) : (
@@ -379,8 +395,10 @@ export function SettingsPanel({ classId, classCode, archived, settings, agents, 
     <App component={false}>
       <div className={styles.settings}>
         <BasicsForm classId={classId} classCode={classCode} archived={archived} settings={settings} agents={agents} />
-        <TeachersBlock classId={classId} archived={archived} me={me} teachers={teachers} />
-        <ArchiveBlock classId={classId} archived={archived} />
+        <div className={styles.settingsSide}>
+          <TeachersBlock classId={classId} archived={archived} me={me} teachers={teachers} />
+          <ArchiveBlock classId={classId} archived={archived} />
+        </div>
       </div>
     </App>
   );

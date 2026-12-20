@@ -47,7 +47,7 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
     <section className={styles.page}>
       <Link className={styles.back} href="/classes">{t("返回班級列表")}</Link>
       <h1 className={styles.title}>{row.name}</h1>
-      <dl className={styles.facts}>
+      <dl className={`${styles.facts} ${styles.factsRow}`}>
         <div><dt>{t("班級代碼")}</dt><dd className={styles.code}>{row.classCode}</dd></div>
         <div><dt>{t("學生")}</dt><dd>{t("{0} 位學生，已綁定 {1} 位", [row.students, row.bound])}</dd></div>
       </dl>

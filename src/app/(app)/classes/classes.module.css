@@ -1,4 +1,4 @@
-.page { display: grid; gap: 14px; max-width: 960px; min-width: 0; }
+.page { display: grid; gap: 10px; max-width: 1440px; min-width: 0; }
 
 .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .title { margin: 0; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.2; overflow-wrap: anywhere; }
@@ -40,10 +40,12 @@ a.card:hover { border-color: var(--studio-accent); }
 
 .back { color: var(--studio-muted); font-size: 14px; }
 .facts { display: grid; gap: 6px; margin: 0; }
+/* Facts side by side, so a few short values do not each take a line of the page. */
+.factsRow { display: flex; flex-wrap: wrap; gap: 6px 32px; }
 .facts dt { color: var(--studio-muted); font-size: 13px; }
 .facts dd { margin: 0; font-size: 16px; }
 
-.roster { display: grid; gap: 12px; margin-top: 8px; }
+.roster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 4px; }
 .sectionTitle { margin: 0; font-size: 18px; }
 .hint { margin: 0; color: var(--studio-muted); font-size: 14px; }
 .selectionBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #f0f5ff; border: 1px solid #adc6ff; border-radius: 8px; }
@@ -58,14 +60,18 @@ a.card:hover { border-color: var(--studio-accent); }
 .tab[aria-current="page"] { color: var(--studio-ink); border-bottom-color: var(--studio-accent); }
 
 /* One column that may shrink below the table's width, so a wide table scrolls in its own box instead of widening the page. */
-.results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 8px; }
+.results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 4px; }
+.statsBar { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: flex-start; }
+/* The facts share the scope's row and wrap among themselves, rather than all dropping below it together. */
+.statsBar > dl { flex: 1 1 480px; min-width: 0; }
 .lightSummary { display: flex; flex-wrap: wrap; gap: 4px; }
 .notCounted { color: var(--studio-muted); }
 .note { margin: 0; color: var(--studio-muted); font-size: 13px; }
-.scope { display: grid; gap: 4px; max-width: 480px; }
+.statsScope { display: grid; gap: 4px; width: 340px; max-width: 100%; }
 .scopeLabel { color: var(--studio-muted); font-size: 13px; }
 .scopeSelect { width: 100%; }
-.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolsNote { display: inline-flex; align-items: center; color: var(--studio-muted); font-size: 13px; }
 .search { width: 240px; max-width: 100%; }
 .statusFilter { width: 260px; max-width: 100%; }
 /* An agent's name may be long; the column wraps it rather than growing, so more agents fit before scrolling. */
@@ -76,8 +82,8 @@ a.card:hover { border-color: var(--studio-accent); }
 @media (max-width: 480px) {
   .matrixName { min-width: 48px; max-width: 72px; }
 }
-.agentThresholds { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.agentThreshold { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--studio-border); border-radius: 8px; }
+.agentThresholds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.agentThreshold { display: grid; gap: 6px; align-content: start; padding: 10px 12px; border: 1px solid var(--studio-border); border-radius: 8px; }
 .agentThresholdHead > span { overflow-wrap: anywhere; }
 .agentThresholdHead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
 
@@ -85,21 +91,29 @@ a.card:hover { border-color: var(--studio-accent); }
 .archived { margin-top: 8px; }
 .archivedSummary { cursor: pointer; margin-bottom: 12px; color: var(--studio-muted); font-weight: 600; }
 
-.settings { display: grid; gap: 28px; max-width: 640px; margin-top: 8px; }
-.group { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+/* The form on the left, the rarely used blocks beside it, so the page uses its width before its height. */
+.settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 32px; align-items: start; margin-top: 4px; }
+.settingsSide { display: grid; gap: 20px; }
+.settingsSide > .block:first-child { padding-top: 0; border-top: 0; }
+/* The sidebar takes about 230px of the window, so the form gets its two columns only where it keeps 640px of its own. */
+@media (max-width: 1340px) {
+  .settings { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .settingsSide > .block:first-child { padding-top: 16px; border-top: 1px solid var(--studio-border); }
+}
+.group { min-width: 0; margin: 0 0 8px; padding: 0; border: 0; }
 .group .legend { width: 100%; padding: 0; margin-bottom: 8px; color: var(--studio-ink); font-size: 14px; font-weight: 600; border: 0; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 /* Doubled: antd lays a checkbox group out as a wrapping row, and this must stack the kinds. */
-.kinds.kinds { display: grid; gap: 8px; width: 100%; }
+.kinds.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 6px 16px; width: 100%; }
 .envTags { white-space: nowrap; }
 .envTag { margin-inline-end: 4px; font-size: 12px; }
 .ranges { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; padding: 0; list-style: none; }
 .range { display: flex; align-items: center; gap: 4px; }
 .rangeOff { color: var(--studio-muted); }
 /* Unlike .block, sections of the settings form stretch their fields to the column's width. */
-.settingsForm { display: grid; gap: 28px; }
+.settingsForm { display: grid; gap: 16px; }
 .settingsForm > button { justify-self: start; }
-.formSection { display: grid; gap: 8px; padding-top: 20px; border-top: 1px solid var(--studio-border); }
+.formSection { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--studio-border); }
 .formSection:first-child { padding-top: 0; border-top: 0; }
 .formSection > h3:focus { outline: none; }
 .formSection > h3:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
@@ -107,9 +121,11 @@ a.card:hover { border-color: var(--studio-accent); }
 .anchored { scroll-margin-top: 80px; }
 .subBlock { display: grid; gap: 8px; }
 .subTitle { margin: 0; font-size: 14px; font-weight: 600; }
-.infoButton { margin-left: 4px; color: var(--studio-muted); }
-.popover { max-width: 320px; margin: 0; }
-.block { display: grid; gap: 8px; justify-items: start; padding-top: 20px; border-top: 1px solid var(--studio-border); }
+/* Negative margins: the icon must not make the heading it sits in taller. */
+.infoButton.infoButton { height: 22px; width: 22px; min-width: 22px; margin: -4px 0 -4px 2px; color: var(--studio-muted); vertical-align: middle; }
+.popover { display: grid; gap: 6px; max-width: 360px; margin: 0; }
+.popover > p { margin: 0; }
+.block { display: grid; gap: 8px; justify-items: start; padding-top: 16px; border-top: 1px solid var(--studio-border); }
 .blockTitle { margin: 0; font-size: 16px; }
 .bigCode { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 22px; letter-spacing: 0.12em; }
 
