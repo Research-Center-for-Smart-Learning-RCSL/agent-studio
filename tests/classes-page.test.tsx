@@ -196,11 +196,18 @@ describe("class page", () => {
 
   it("compares every agent on ?view=matrix, each with its own thresholds, and ignores an agent named beside it", async () => {
     listStatsAgents.mockResolvedValue([statsAgent("agt_1", { redThreshold: 1, yellowThreshold: 4 }), statsAgent("agt_2")]);
-    getClassUsage.mockResolvedValue({ status: "ok", noAgents: false, students: [student("a", "ready", 10, 0, { agt_1: 3, agt_2: 7 }), student("b", "ready", 2, 0, { agt_2: 2 })] });
+    getClassUsage.mockResolvedValue({ status: "ok", noAgents: false, students: [student("a", "ready", 9, 0, { agt_1: 2, agt_2: 7 }), student("b", "ready", 2, 0, { agt_2: 2 })] });
     const html = await open(row.id, { tab: "results", view: "matrix", agent: "agt_1" });
-    expect(html).toContain('data-matrix="a:agt_1=3yellow+agt_2=7green,b:agt_1=x+agt_2=2red|agt_1=0/1+agt_2=1/2"');
+    // a's 2 with agt_1 is yellow only by agt_1's own thresholds (1/4); the class's (3/6) would make it red.
+    expect(html).toContain('data-matrix="a:agt_1=2yellow+agt_2=7green,b:agt_1=x+agt_2=2red|agt_1=0/1+agt_2=1/2"');
     expect(html).toContain('data-scope="agt_1+agt_2/null/false/false"');
     expect(await open(row.id, { tab: "results" })).toContain('data-matrix="none"');
+  });
+
+  it("shows the overview for a comparison with no agent to compare", async () => {
+    listStatsAgents.mockResolvedValue([]);
+    getClassUsage.mockResolvedValue({ status: "ok", noAgents: true, students: [] });
+    expect(await open(row.id, { tab: "results", view: "matrix" })).toContain('data-matrix="none"');
   });
 
   it("gives the comparison no rows when Logs did not answer", async () => {

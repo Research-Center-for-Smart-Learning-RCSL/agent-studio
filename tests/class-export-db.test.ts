@@ -185,9 +185,11 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
       expect(rows[2]).toEqual(["2", "Bob", "已綁定", 0, "需要關注", null, "未指派", 0, 1]);
       expect(rows[3]).toEqual(["3", "Unbound", "未綁定", null, null, null, null, null, null]);
       const header = grid(about).findIndex((row) => row[0] === "Agent");
-      expect(grid(about)[header + 2].slice(2)).toEqual([1, 1]);
+      expect(grid(about)[header + 1]).toEqual(["Alpha（Proj One）", "需要關注 0–2 次 · 持續觀察 3–5 次 · 已達標 6 次以上 （沿用班級門檻）", 0, 2, "0/2"]);
+      expect(grid(about)[header + 2]).toEqual(["Tutor/One（Proj One）", "需要關注 0 次 · 持續觀察 1 次 · 已達標 2 次以上 （此 Agent 自訂）", 1, 1, "1/1"]);
       expect(result.fileName).toBe("Section A_互動統計_Agent 比較_2026-12-13.xlsx");
-      expect((await audit()).at(-1)?.detail).toMatchObject({ rows: 3, view: "matrix" });
+      // Counted on every agent, as the overview does, whatever agent was named beside the comparison.
+      expect((await audit()).at(-1)?.detail).toEqual({ rows: 3, ready: 2, unbound: 1, noAccount: 0, noAgents: 0, notAssigned: 0, view: "matrix" });
       expect((await audit()).at(-1)?.detail).not.toHaveProperty("agent");
     });
 

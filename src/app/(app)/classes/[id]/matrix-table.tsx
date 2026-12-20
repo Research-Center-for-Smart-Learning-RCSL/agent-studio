@@ -44,8 +44,9 @@ export function MatrixTable({ agents, rows, total, attainment }: Props) {
       locale={{ emptyText: total === 0 ? t("名單還是空的。") : t("沒有符合的學生。") }}
       scroll={{ x: "max-content" }}
       columns={[
-        { title: t("學號"), dataIndex: "studentNo", width: 90, fixed: "left" },
-        { title: t("姓名"), dataIndex: "name", fixed: "left", className: styles.matrixName },
+        { title: <span className={styles.matrixNo}>{t("學號")}</span>, dataIndex: "studentNo", fixed: "left" },
+        // The row's header, so a screen reader moving down an agent's column says whose count it is.
+        { title: t("姓名"), dataIndex: "name", fixed: "left", rowScope: "row", render: (name: string) => <span className={styles.matrixName}>{name}</span> },
         ...agents.map((agent) => ({
           title: <span className={styles.matrixHead}>{agent.label}</span>,
           key: agent.id,
@@ -57,8 +58,8 @@ export function MatrixTable({ agents, rows, total, attainment }: Props) {
             if (cell === null) return <span className={styles.notCounted}>{t("未指派")}</span>;
             return (
               <StatusTag light={cell.light}>
-                {cell.effective}
-                <span className={styles.srOnly}> {lightLabel[cell.light]}</span>
+                <span aria-hidden>{cell.effective}</span>
+                <span className={styles.srOnly}>{t("{0} 次，{1}", [cell.effective, lightLabel[cell.light]])}</span>
               </StatusTag>
             );
           },
@@ -86,7 +87,7 @@ export function MatrixTable({ agents, rows, total, attainment }: Props) {
       summary={() => (
         <Table.Summary fixed="bottom">
           <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={2}>{t("達標率")}</Table.Summary.Cell>
+            <Table.Summary.Cell index={0} colSpan={2}>{t("全班達標率")}</Table.Summary.Cell>
             {agents.map((agent, i) => {
               const rate = attainment[agent.id] ?? { met: 0, of: 0 };
               return (

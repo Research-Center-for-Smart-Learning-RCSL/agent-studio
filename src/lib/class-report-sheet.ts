@@ -92,7 +92,7 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
   ];
 }
 
-export type ClassMatrixInput = Omit<ClassReportInput, "agent" | "rows" | "noAgents"> & {
+export type ClassMatrixInput = Omit<ClassReportInput, "agent" | "rows"> & {
   /** The agents compared, in column order, each with its column text and the thresholds its cells use. */
   agents: { id: string; label: string; thresholds: Thresholds; own: boolean }[];
   rows: readonly MatrixRow[];
@@ -141,22 +141,23 @@ export function classMatrixSheets(input: ClassMatrixInput, t: Translate): XlsxSh
     [t("匯出時間"), input.exportedAt],
     [null, null],
     [t("說明"), t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")],
-    [null, t("每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進達標率。")],
+    [null, t("每個 Agent 有兩欄：學生和這個 Agent 的互動次數，以及用這個 Agent 的門檻判斷的狀態。「未指派」表示學生沒有這個 Agent，不算進達標率。")],
     [null, t("未綁定或帳號未知的學生沒有數字，空白不是 0。")],
     [null, t("門檻只決定這份報表和頁面上顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")],
+    ...(input.noAgents ? [[null, t("這個班還沒有指派 agent，沒有用量可看。")]] : []),
     [null, null],
-    [t("Agent"), t("互動警示門檻"), t("達標人數"), t("可統計人數")],
+    [t("Agent"), t("互動警示門檻"), t("達標人數"), t("可統計人數"), t("達標率")],
+    // An empty denominator is unknown, not 0%: the count is left blank and the rate says why.
     ...input.agents.map((agent): XlsxCell[] => {
       const rate = input.attainment[agent.id] ?? { met: 0, of: 0 };
       const thresholds = `${rangesSummary(agent.thresholds.redThreshold, agent.thresholds.yellowThreshold, t)} ${agent.own ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}`;
-      // An empty denominator is unknown, not 0%: the count is left blank.
-      return [agent.label, thresholds, rate.of === 0 ? null : rate.met, rate.of];
+      return [agent.label, thresholds, rate.of === 0 ? null : rate.met, rate.of, rate.of === 0 ? t("無法計算") : t("{0}/{1}", [rate.met, rate.of])];
     }),
   ];
 
   return [
     { name: t("Agent 比較"), rows: [heading, ...body], widths: [12, 16, 12, ...input.agents.flatMap(() => [14, 12]), 12, 12], headingRows: 1 },
-    { name: t("說明"), rows: about, widths: [24, 80, 12, 12] },
+    { name: t("說明"), rows: about, widths: [24, 80, 12, 12, 14] },
   ];
 }
 

@@ -20,13 +20,13 @@ export type ClassExport =
   /** Logs could not say what the students did; a file of zeros would say they did nothing. */
   | { status: "unavailable"; reason: "unconfigured" | "unavailable" | "tooLarge" | "rejected" };
 
-/**
- * The results tab as a workbook, from the same figures the tab shows, on every agent or on the one `agentId` names. The download is written to the audit log with the
- * counts and no names, before the bytes are returned: a file of students' names that leaves unrecorded is not let out.
- */
 /** What the file covers: every agent (the default), one agent, or every agent side by side. */
 export type ExportScope = { agentId?: string | null; matrix?: boolean };
 
+/**
+ * The results tab as a workbook, from the same figures the tab shows, on the scope asked for. The download is written to the audit log with the
+ * counts and no names, before the bytes are returned: a file of students' names that leaves unrecorded is not let out.
+ */
 export async function exportClassResults(viewer: ClassViewer, classId: string, t: Translate, scope: ExportScope = {}, now: Date = new Date()): Promise<ClassExport> {
   const agentId = scope.matrix ? null : (scope.agentId ?? null);
   const found = await getClass(viewer, classId);
@@ -59,6 +59,7 @@ export async function exportClassResults(viewer: ClassViewer, classId: string, t
           countedInputs: found.countedInputs,
           agents: agents.map((entry) => ({ id: entry.id, label: labels.get(entry.id) ?? entry.name, thresholds: thresholdsFor(settings, entry.id), own: entry.thresholds !== null })),
           rows: matrix,
+          noAgents: usage.noAgents,
           attainment: matrixAttainment(matrix, ids),
           exportedAt,
         },

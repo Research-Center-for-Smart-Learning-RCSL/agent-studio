@@ -70,7 +70,12 @@ a.card:hover { border-color: var(--studio-accent); }
 .statusFilter { width: 260px; max-width: 100%; }
 /* An agent's name may be long; the column wraps it rather than growing, so more agents fit before scrolling. */
 .matrixHead { display: inline-block; max-width: 160px; white-space: normal; overflow-wrap: anywhere; }
-.matrixName { min-width: 96px; }
+/* Fixed beside the scrolling agents, so a long name must not take the narrow screen: it wraps within a cap instead. */
+.matrixName { display: inline-block; min-width: 64px; max-width: 120px; white-space: normal; overflow-wrap: anywhere; }
+.matrixNo { display: inline-block; max-width: 64px; white-space: normal; }
+@media (max-width: 480px) {
+  .matrixName { min-width: 48px; max-width: 72px; }
+}
 .agentThresholds { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .agentThreshold { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--studio-border); border-radius: 8px; }
 .agentThresholdHead > span { overflow-wrap: anywhere; }

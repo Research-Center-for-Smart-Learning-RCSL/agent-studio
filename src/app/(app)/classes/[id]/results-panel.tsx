@@ -26,7 +26,11 @@ export type StatusFilter = "all" | Light | "none";
 export type ResultsView = "table" | "matrix";
 
 /** The selector's value for the comparison; agent ids are `pmpt_...` or `agt_...` and never hold a colon. */
-const MATRIX_VALUE = "view:matrix";
+export const MATRIX_VALUE = "view:matrix";
+
+/** Where the selector's value leads: the overview (""), the comparison, or one agent. */
+export const scopeHref = (classId: string, value: string) =>
+  value === MATRIX_VALUE ? resultsHref(classId, null, "matrix") : resultsHref(classId, value === "" ? null : value);
 
 /** The rows the table shows: matching the search and the status filter. The page alone narrows them; the file keeps every student. */
 export function filterRows<R extends Pick<ReportRow, "studentNo" | "name" | "light">>(rows: readonly R[], query: string, status: StatusFilter): R[] {
@@ -124,7 +128,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
             value={matrix ? MATRIX_VALUE : (agentId ?? "")}
             loading={pending}
             onChange={(value: string) =>
-              startTransition(() => router.push(value === MATRIX_VALUE ? resultsHref(classId, null, "matrix") : resultsHref(classId, value === "" ? null : value)))
+              startTransition(() => router.push(scopeHref(classId, value)))
             }
             options={[
               { value: "", label: t("全部 Agent（總覽）") },
@@ -155,7 +159,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
             {agentId !== null && ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}`}
             {matrix && ownCount > 0 && ` ${t("（{0} 個 Agent 另有自訂門檻）", [ownCount])}`}
             {overall && ownCount > 0 && ` ${t("（{0} 個 Agent 另有自訂門檻，用於「達標 Agent」）", [ownCount])}`}{" "}
-            <Link href={agentId === null ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
+            <Link href={overall ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
           </dd>
         </div>
         {status === "ok" && !noAgents && !matrix && (
@@ -202,7 +206,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
             <ResultsDownloadButton classId={classId} agentId={agentId} view={matrix ? "matrix" : "table"} />
           </div>
           <p className={styles.note}>
-            <span role="status">{shownText}</span> {matrix ? t("下載的 Excel 包含全部學生，不套用搜尋。") : t("下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。")}
+            <span role="status">{shownText}</span> {matrix ? t("下載的 Excel 包含全部學生，不套用搜尋；最下面的達標率也一律算全班。") : t("下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。")}
           </p>
           {matrix ? (
             <MatrixTable agents={agents.map((agent) => ({ id: agent.id, label: labels.get(agent.id) ?? agent.name }))} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} />

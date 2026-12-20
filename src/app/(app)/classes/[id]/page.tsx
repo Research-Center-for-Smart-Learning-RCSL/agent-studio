@@ -33,7 +33,8 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
   const usage = tab === "results" ? await getClassUsage(user, row.id) : null;
   if (tab === "results" && !usage) notFound();
   const statsAgents = tab === "results" || tab === "settings" ? await listStatsAgents(user, row.id) : [];
-  const matrixView = search.view === "matrix";
+  // With no agent to compare there is no comparison, and no selector to leave it by: the overview stands in.
+  const matrixView = search.view === "matrix" && statsAgents.length > 0;
   // The comparison already holds every agent, so an agent named beside it is not a scope.
   const wantedAgent = !matrixView && typeof search.agent === "string" && search.agent !== "" ? search.agent : null;
   const scoped = wantedAgent === null ? null : (statsAgents.find((agent) => agent.id === wantedAgent) ?? null);
