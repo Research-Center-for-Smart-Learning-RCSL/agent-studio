@@ -3,9 +3,11 @@ import { CLASS_INPUT_KINDS } from "../src/lib/class-settings";
 import { lightCounts, lightOf, lightRanges, periodBounds, reportRows, type LightRange, type StudentCounts } from "../src/lib/class-report";
 
 const DEFAULTS = { countedInputs: CLASS_INPUT_KINDS, redThreshold: 3, yellowThreshold: 6 };
-const student = (over: Partial<StudentCounts> = {}): StudentCounts => ({
-  rosterId: "r1", studentNo: "1", name: "A", state: "ready", byKind: { text: 1, next_button: 5, touch: 0, attachment: 0 }, conversations: 2, lastUsed: "2026-12-09", byAgent: {}, ...over,
-});
+// A student who can be looked up always has at least one agent, as addUp gives it; the figures of that one are the totals.
+const student = (over: Partial<StudentCounts> = {}): StudentCounts => {
+  const figures = { byKind: { text: 1, next_button: 5, touch: 0, attachment: 0 }, conversations: 2, lastUsed: "2026-12-09", ...over };
+  return { rosterId: "r1", studentNo: "1", name: "A", state: "ready", ...figures, byAgent: { agt_1: { byKind: figures.byKind, conversations: figures.conversations, lastUsed: figures.lastUsed } }, ...over };
+};
 
 describe("the light", () => {
   it("is red below the red threshold, yellow below the yellow one, green from there", () => {

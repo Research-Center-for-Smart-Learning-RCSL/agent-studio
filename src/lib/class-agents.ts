@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { agents, auditEvents, classAgents, organizations, projects } from "@/db/schema";
 import { AGENT_PROBLEMS, agentIdSchema } from "./class-agent-input";
 import { ClassAdminError, lockClass, reachable, type Tx } from "./class-admin";
+import { pruneAgentThresholds } from "./class-stats-scope";
 import type { ClassViewer } from "./classes";
 
 export type AgentChoice = {
@@ -124,6 +125,7 @@ export async function unassignAgent(viewer: ClassViewer, classId: string, agentI
     if (current.archivedAt) throw new ClassAdminError(AGENT_PROBLEMS.archived);
     const deleted = await tx.delete(classAgents).where(and(eq(classAgents.classId, classId), eq(classAgents.agentId, id.data))).returning({ id: classAgents.agentId });
     if (deleted.length === 0) return { removed: false };
+    await pruneAgentThresholds(tx, classId);
     await tx.insert(auditEvents).values({ actor: viewer.email, action: "class.agent_remove", targetType: "class", targetId: classId, detail: { agent: id.data } });
     return { removed: true };
   });

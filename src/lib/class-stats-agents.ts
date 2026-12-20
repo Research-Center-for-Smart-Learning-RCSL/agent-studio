@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { agents, classAgents, classAgentThresholds, projects, roster, rosterAgents } from "@/db/schema";
+import { agents, classAgentThresholds, projects } from "@/db/schema";
 import { reachable } from "./class-admin";
+import { statsScope } from "./class-stats-scope";
 import type { Thresholds } from "./class-report";
 import type { ClassViewer } from "./classes";
 
@@ -29,18 +30,10 @@ export async function listStatsAgents(viewer: ClassViewer, classId: string): Pro
 
 /** listStatsAgents without the check, for callers that have made it. */
 export async function statsAgents(classId: string): Promise<StatsAgent[]> {
-  const [ofClass, ofStudents, overrides] = await Promise.all([
-    db.select({ agentId: classAgents.agentId }).from(classAgents).where(eq(classAgents.classId, classId)),
-    db
-      .select({ agentId: rosterAgents.agentId })
-      .from(rosterAgents)
-      .innerJoin(roster, eq(roster.id, rosterAgents.rosterId))
-      .where(and(eq(roster.classId, classId), isNull(roster.removedAt))),
+  const [{ classWide, students }, overrides] = await Promise.all([
+    statsScope(db, classId),
     db.select().from(classAgentThresholds).where(eq(classAgentThresholds.classId, classId)),
   ]);
-  const classWide = new Set(ofClass.map((row) => row.agentId));
-  const students = new Map<string, number>();
-  for (const row of ofStudents) students.set(row.agentId, (students.get(row.agentId) ?? 0) + 1);
   const ids = new Set([...classWide, ...students.keys()]);
   if (ids.size === 0) return [];
   const thresholds = new Map(overrides.map((row) => [row.agentId, { redThreshold: row.redThreshold, yellowThreshold: row.yellowThreshold }]));

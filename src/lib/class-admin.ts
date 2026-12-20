@@ -1,9 +1,10 @@
 import "server-only";
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, classAgents, classAgentThresholds, classes, roster, rosterAgents } from "@/db/schema";
+import { auditEvents, classAgentThresholds, classes } from "@/db/schema";
 import { newClassCode } from "./class-code";
 import { SETTINGS_PROBLEMS, type ClassSettingsInput } from "./class-settings-input";
+import { statsAgentIds } from "./class-stats-scope";
 import { getClass, type ClassViewer } from "./classes";
 import { ForbiddenError } from "./forbidden";
 
@@ -28,17 +29,6 @@ export async function lockClass(tx: Tx, classId: string) {
   return row;
 }
 
-/** The agents a class's statistics cover, read inside the transaction that holds the class. */
-async function statsAgentIds(tx: Tx, classId: string): Promise<Set<string>> {
-  const ofClass = await tx.select({ agentId: classAgents.agentId }).from(classAgents).where(eq(classAgents.classId, classId));
-  const ofStudents = await tx
-    .select({ agentId: rosterAgents.agentId })
-    .from(rosterAgents)
-    .innerJoin(roster, eq(roster.id, rosterAgents.rosterId))
-    .where(and(eq(roster.classId, classId), isNull(roster.removedAt)));
-  return new Set([...ofClass, ...ofStudents].map((row) => row.agentId));
-}
-
 const sameThresholds = (a: readonly { agentId: string; redThreshold: number; yellowThreshold: number }[], b: typeof a) => {
   const key = (rows: typeof a) => JSON.stringify([...rows].sort((x, y) => (x.agentId < y.agentId ? -1 : 1)).map((r) => [r.agentId, r.redThreshold, r.yellowThreshold]));
   return key(a) === key(b);
@@ -60,7 +50,8 @@ export async function updateClassSettings(viewer: ClassViewer, classId: string, 
     if (wanted) {
       const inClass = await statsAgentIds(tx, classId);
       if (wanted.some((entry) => !inClass.has(entry.agentId))) throw new ClassAdminError(SETTINGS_PROBLEMS.agentOutOfClass);
-      const stored = await tx.select().from(classAgentThresholds).where(eq(classAgentThresholds.classId, classId));
+      // Rows of an agent the class no longer covers are pruned when it leaves; any left from before that are not the teacher's change.
+      const stored = (await tx.select().from(classAgentThresholds).where(eq(classAgentThresholds.classId, classId))).filter((row) => inClass.has(row.agentId));
       thresholdsDiffer = !sameThresholds(stored, wanted);
     }
     const changed = (

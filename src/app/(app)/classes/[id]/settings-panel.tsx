@@ -5,12 +5,12 @@ import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Popover, S
 import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
-import { agentThresholdsInput, MAX_THRESHOLD, type AgentThresholdValues } from "@/lib/class-settings-input";
+import { agentThresholdFormValues, agentThresholdsInput, MAX_THRESHOLD, type AgentThresholdValues } from "@/lib/class-settings-input";
 import { rangesSummary } from "@/lib/class-status-text";
 import { useAct } from "../use-act";
 import { useRouter } from "next/navigation";
 import { addTeacherAction, archiveClassAction, removeTeacherAction, resetClassCodeAction, saveSettingsAction } from "./settings-actions";
-import { INTERACTION_SETTINGS_ANCHOR } from "./class-tabs";
+import { AGENT_THRESHOLDS_ANCHOR, INTERACTION_SETTINGS_ANCHOR } from "./class-tabs";
 import { RangesPreview, ZeroTargetWarning } from "./threshold-preview";
 import styles from "../classes.module.css";
 
@@ -44,28 +44,30 @@ function AgentThresholdRow({ agent, form, classRed, classYellow }: { agent: Sett
     : valid(classRed) && valid(classYellow) && classRed <= classYellow ? t("沿用班級門檻：{0}", [rangesSummary(classRed, classYellow, t)]) : t("沿用班級門檻");
   const titleId = `agent-threshold-${agent.id}`;
   return (
-    <li className={styles.agentThreshold} aria-labelledby={titleId}>
+    // A group named by the agent, so each field's name is heard with the agent it belongs to.
+    <li role="group" className={styles.agentThreshold} aria-labelledby={titleId}>
       <div className={styles.agentThresholdHead}>
         <span id={titleId}>
           {agent.name} <span className={styles.meta}>{agent.projectName} · {agent.classWide ? t("全班") : t("{0} 位學生", [agent.students])}</span>
         </span>
         <Form.Item name={[...base, "custom"]} valuePropName="checked" noStyle>
-          <Checkbox>{t("自訂門檻")}</Checkbox>
+          <Checkbox aria-label={t("{0}：自訂門檻", [agent.name])}>{t("自訂門檻")}</Checkbox>
         </Form.Item>
       </div>
       {custom && (
         <div className={styles.pair}>
           <Form.Item name={[...base, "redThreshold"]} label={t("持續觀察起點")} rules={[{ required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") }]}>
-            <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
+            <InputNumber aria-label={t("{0}：持續觀察起點", [agent.name])} mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
           </Form.Item>
           <Form.Item name={[...base, "yellowThreshold"]} label={t("達標次數")} dependencies={[[...base, "redThreshold"]]} rules={[
             { required: true, type: "number", min: 0, max: MAX_THRESHOLD, message: t("門檻必須是 0 到 1000 的整數") },
             ({ getFieldValue }) => ({ validator: (_, value) => (value === undefined || value === null || value >= getFieldValue([...base, "redThreshold"]) ? Promise.resolve() : Promise.reject(new Error(t("達標次數不能小於持續觀察起點")))) }),
           ]}>
-            <InputNumber mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
+            <InputNumber aria-label={t("{0}：達標次數", [agent.name])} mode="spinner" min={0} max={MAX_THRESHOLD} precision={0} suffix={t("次")} style={{ width: "100%" }} />
           </Form.Item>
         </div>
       )}
+      {custom && <ZeroTargetWarning red={red} yellow={yellow} />}
       {summary && <p className={styles.hint}>{summary}</p>}
     </li>
   );
@@ -130,10 +132,7 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
         ...settings,
         statsFrom: settings.statsFrom ?? "",
         statsTo: settings.statsTo ?? "",
-        // An agent without its own thresholds starts from the class's, so ticking the box begins from what it uses now.
-        agentThresholds: Object.fromEntries(
-          agents.map((agent) => [agent.id, { custom: agent.thresholds !== null, ...(agent.thresholds ?? { redThreshold: settings.redThreshold, yellowThreshold: settings.yellowThreshold }) }]),
-        ),
+        agentThresholds: agentThresholdFormValues(agents, settings),
       }}
     >
       <section className={styles.formSection} aria-labelledby="basics-title">
@@ -217,13 +216,14 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
           </Button>
         </fieldset>
 
-        <fieldset className={styles.group}>
+        <fieldset id={AGENT_THRESHOLDS_ANCHOR} className={`${styles.group} ${styles.anchored}`}>
           <legend className={styles.legend}>{t("各 Agent 的門檻")}</legend>
           <p className={styles.hint}>{t("查看單一 Agent 和計算「達標 Agent」時，用這個 Agent 的門檻；沒有自訂的 Agent 沿用上方的班級門檻。全部 Agent 的互動狀態仍看加總次數和班級門檻。")}</p>
           {agents.length === 0 ? (
             <p className={styles.hint}>{t("這個班還沒有指派 agent。")}</p>
           ) : (
-            <ul className={styles.agentThresholds}>
+            // role="list": Safari drops list semantics from a list styled without markers.
+            <ul role="list" className={styles.agentThresholds}>
               {agents.map((agent) => <AgentThresholdRow key={agent.id} agent={agent} form={form} classRed={red} classYellow={yellow} />)}
             </ul>
           )}

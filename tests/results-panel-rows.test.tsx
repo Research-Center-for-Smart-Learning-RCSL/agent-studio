@@ -26,12 +26,12 @@ describe("the rows of the results table", () => {
   const html = render("ok", [student("a", "ready", 9), student("b", "unbound"), student("c", "noAccount")]);
 
   it("shows the figures and a light for a student who can be looked up", () => {
-    expect(cells(html, "a")).toEqual(["a", "Name a", "9", "9", "0", "0", "0", "1", "9", "2026-12-02", "已達標", "1/1"]);
+    expect(cells(html, "a")).toEqual(["a", "Name a", "9", "9", "0", "0", "0", "1", "9", "2026-12-02", "已達標", "1/11 個 Agent 達標，共 1 個"]);
   });
 
   it("shows a dash, and no light, for a student who is not bound and for one whose account id is unknown, each saying which", () => {
-    expect(cells(html, "b")).toEqual(["b", "Name b", "–", "–", "–", "–", "–", "–", "–", "–", "未綁定", "–"]);
-    expect(cells(html, "c")).toEqual(["c", "Name c", "–", "–", "–", "–", "–", "–", "–", "–", "帳號未知", "–"]);
+    expect(cells(html, "b")).toEqual(["b", "Name b", "–", "–", "–", "–", "–", "–", "–", "–", "未綁定", "–無資料"]);
+    expect(cells(html, "c")).toEqual(["c", "Name c", "–", "–", "–", "–", "–", "–", "–", "–", "帳號未知", "–無資料"]);
   });
 
   it("counts only the lights there are in the class summary", () => {
@@ -92,7 +92,7 @@ describe("a class that was given no agent", () => {
   });
 
   it("lists the students all the same, with true zeros for a bound student and a dash for the rest", () => {
-    expect(cells(html, "a")).toEqual(["a", "Name a", "0", "0", "0", "0", "0", "0", "無", "未使用", "未指派 agent", "–"]);
+    expect(cells(html, "a")).toEqual(["a", "Name a", "0", "0", "0", "0", "0", "0", "無", "未使用", "未指派 agent", "–無資料"]);
     expect(cells(html, "b")[10]).toBe("未綁定");
   });
 });

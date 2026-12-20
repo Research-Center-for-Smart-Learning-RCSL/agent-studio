@@ -67,8 +67,10 @@ a.card:hover { border-color: var(--studio-accent); }
 .scopeSelect { width: 100%; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .search { width: 240px; max-width: 100%; }
+.statusFilter { width: 260px; max-width: 100%; }
 .agentThresholds { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .agentThreshold { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--studio-border); border-radius: 8px; }
+.agentThresholdHead > span { overflow-wrap: anywhere; }
 .agentThresholdHead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
 
 .archivedNote { margin: 0; padding: 10px 14px; color: #614700; background: #fff8e1; border: 1px solid #f1d98a; border-radius: 8px; }

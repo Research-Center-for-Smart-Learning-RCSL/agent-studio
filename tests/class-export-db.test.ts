@@ -105,8 +105,8 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     expect(rows[0].slice(0, 4)).toEqual(["學號", "姓名", "綁定狀態", "互動次數"]);
     // Next presses are not counted by this class, so Ann's valid interactions are her 5 typed turns.
     // 5 valid interactions is below the yellow threshold of 6; the 1 Next press is shown but not added.
-    expect(rows[1]).toEqual(["1", "Ann", "已綁定", 5, 5, 1, 0, 0, 2, 2.5, "2026-12-02", "持續觀察", "0/1"]);
-    expect(rows[2]).toEqual(["2", "Bob", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "需要關注", "0/1"]);
+    expect(rows[1]).toEqual(["1", "Ann", "已綁定", 5, 5, 1, 0, 0, 2, 2.5, "2026-12-02", "持續觀察", 0, 1]);
+    expect(rows[2]).toEqual(["2", "Bob", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "需要關注", 0, 1]);
     expect(result.fileName).toBe("Section A_互動統計_2026-12-13.xlsx");
     expect(grid(sheets[1])).toContainEqual(["匯出時間", "2026-12-13 09:05"]);
   });
@@ -119,8 +119,8 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
     await student(c, "3", "NoId", await bindable("s3@example.com", null));
     usageAnswer = () => json({ items: [item("sub-1", "a-p1", 3, 1)] });
     const rows = grid((await workbook(c)).sheets[0]);
-    expect(rows[2]).toEqual(["2", "Unbound", "未綁定", null, null, null, null, null, null, null, null, null, null]);
-    expect(rows[3]).toEqual(["3", "NoId", "帳號未知", null, null, null, null, null, null, null, null, null, null]);
+    expect(rows[2]).toEqual(["2", "Unbound", "未綁定", null, null, null, null, null, null, null, null, null, null, null]);
+    expect(rows[3]).toEqual(["3", "NoId", "帳號未知", null, null, null, null, null, null, null, null, null, null, null]);
   });
 
   describe("on one agent", () => {
@@ -141,11 +141,11 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
       if (result.status !== "ok") throw new Error(result.status);
       const [table, about] = readXlsx(result.bytes).sheets;
       const rows = grid(table);
-      expect(rows[0]).not.toContain("達標 Agent");
+      expect(rows[0]).not.toContain("達標 Agent 數");
       // Ann's 2 turns with her own agent reach its target of 2; Bob was never given it, so his 9 are not his.
       expect(rows[1]).toEqual(["1", "Ann", "已綁定", 2, 2, 1, 0, 0, 1, 2, "2026-12-02", "已達標"]);
       expect(rows[2]).toEqual(["2", "Bob", "未指派此 agent", null, null, null, null, null, null, null, null, null]);
-      expect(grid(about)).toContainEqual(["Agent", "Tutor/One（Proj One）"]);
+      expect(grid(about)).toContainEqual(["檢視範圍", "Tutor/One（Proj One）"]);
       expect(grid(about).find((row) => row[0] === "互動警示門檻")?.[1]).toContain("（此 Agent 自訂）");
       expect(result.fileName).toBe("Section A_互動統計_Tutor-One_2026-12-13.xlsx");
       expect((await audit()).at(-1)?.detail).toMatchObject({ rows: 2, ready: 1, notAssigned: 1, agent: "a-own" });
@@ -161,7 +161,8 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
       usageAnswer = () => json({ items: [item("sub-1", "a-p1", 5, 2), item("sub-1", "a-own", 2, 1)] });
       const rows = grid((await workbook(c)).sheets[0]);
       // a-p1 is Ann's twice, from the class and her own, and is one agent: 5 is below the class's 6, 2 reaches a-own's 2.
-      expect(rows[1].slice(-2)).toEqual(["已達標", "1/2"]);
+      expect(rows[1].slice(-3)).toEqual(["已達標", 1, 2]);
+      expect((await audit()).at(-1)?.detail).not.toHaveProperty("agent");
     });
 
     it("refuses an agent the class does not have, before asking Logs or recording anything", async () => {
@@ -171,8 +172,10 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
       const other = await make(t1, "Other");
       await giveClass(other, "a-else");
       for (const agent of ["a-else", "a-own", "nope"]) expect(await lib.exportClassResults(t1, c, t, agent, NOW)).toEqual({ status: "badAgent" });
-      // A stranger still learns nothing about the class, whichever agent they name.
+      // A stranger still learns nothing about the class, whichever agent they name, and no agent says a class exists.
       expect(await lib.exportClassResults(t2, c, t, "a-p1", NOW)).toEqual({ status: "notFound" });
+      expect(await lib.exportClassResults(t2, c, t, "nope", NOW)).toEqual({ status: "notFound" });
+      expect(await lib.exportClassResults(t1, "00000000-0000-4000-8000-000000000000", t, "a-p1", NOW)).toEqual({ status: "notFound" });
       expect(usageCalls).toBe(0);
       expect(await audit()).toEqual([]);
     });

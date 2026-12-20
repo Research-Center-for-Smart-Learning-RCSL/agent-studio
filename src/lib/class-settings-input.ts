@@ -73,6 +73,17 @@ export type ClassSettingsInput = z.output<typeof classSettingsSchema>;
 /** One agent's row of the settings form: whether the class sets its own thresholds for it, and what they are. */
 export type AgentThresholdValues = { custom: boolean; redThreshold: number | null; yellowThreshold: number | null };
 
+/**
+ * The per-agent rows the settings form opens with: ticked for an agent with its own thresholds, and for the rest the
+ * class's, so ticking the box begins from what the agent uses now.
+ */
+export function agentThresholdFormValues(
+  agents: readonly { id: string; thresholds: { redThreshold: number; yellowThreshold: number } | null }[],
+  classThresholds: { redThreshold: number; yellowThreshold: number },
+): Record<string, AgentThresholdValues> {
+  return Object.fromEntries(agents.map((agent) => [agent.id, { custom: agent.thresholds !== null, ...(agent.thresholds ?? classThresholds) }]));
+}
+
 /** The per-agent thresholds as saved: the agents whose box is ticked, in the order of the list. */
 export function agentThresholdsInput(agents: readonly { id: string }[], values: Record<string, AgentThresholdValues> | undefined) {
   return agents.flatMap((agent) => {

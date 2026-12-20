@@ -9,6 +9,11 @@ export const INTERACTION_SETTINGS_ANCHOR = "interaction-settings";
 
 export const interactionSettingsHref = (classId: string) => `/classes/${classId}?tab=settings#${INTERACTION_SETTINGS_ANCHOR}`;
 
+/** The id of the per-agent thresholds within those settings, which a view of one agent links to. */
+export const AGENT_THRESHOLDS_ANCHOR = "agent-thresholds";
+
+export const agentThresholdsHref = (classId: string) => `/classes/${classId}?tab=settings#${AGENT_THRESHOLDS_ANCHOR}`;
+
 /** The tab named in the address, or the first one when it is missing or not one of ours. */
 export function tabFrom(value: string | string[] | undefined): ClassTab {
   return CLASS_TABS.find((tab) => tab === value) ?? CLASS_TABS[0];

@@ -1,14 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { reportRows, type ReportSettings } from "../src/lib/class-report";
-import { reportFileName } from "../src/lib/class-report-sheet";
-import { agentThresholdsInput, classSettingsSchema } from "../src/lib/class-settings-input";
+import { classReportSheets, reportFileName } from "../src/lib/class-report-sheet";
+import { agentThresholdFormValues, agentThresholdsInput, classSettingsSchema } from "../src/lib/class-settings-input";
+import { xlsx } from "../src/lib/xlsx";
+import { grid, readXlsx } from "./support/read-xlsx";
 import { addUp, type UsageItem } from "../src/lib/class-usage-rules";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i: string) => String(values[Number(i)])) }) }));
 
-const { ResultsPanel, matchesStudent, resultsHref } = await import("../src/app/(app)/classes/[id]/results-panel");
+const { ResultsPanel, agentLabels, filterRows, matchesStudent, resultsHref } = await import("../src/app/(app)/classes/[id]/results-panel");
 
 const usage = (account: string, agent: string, text: number): UsageItem => ({ account, agent, turns: { text }, conversations: text > 0 ? 1 : 0, lastUsed: text > 0 ? "2026-12-02T10:00:00.000+08:00" : null });
 const student = (rosterId: string, sub: string | null = `sub-${rosterId}`) => ({ rosterId, studentNo: rosterId, name: `Student ${rosterId}`, boundEmail: sub === null ? null : `${rosterId}@example.com`, boundSub: sub });
@@ -164,7 +166,7 @@ describe("the settings of the per-agent thresholds", () => {
 
 describe("the statistics tab narrowed to one agent", () => {
   const classId = "11111111-1111-4111-8111-111111111111";
-  const agents = [{ id: "english", name: "English", projectName: "Lang", classWide: true, students: 0 }, { id: "private", name: "Tutor", projectName: "Lang", classWide: false, students: 2 }];
+  const agents = [{ id: "english", name: "English", projectName: "Lang", classWide: true, students: 0, own: false }, { id: "private", name: "Tutor", projectName: "Lang", classWide: false, students: 2, own: true }];
   const own = new Map([["B", new Set(["private"])]]);
   const counts = addUp([student("A"), student("B")], new Set(["english"]), own, [usage("sub-A", "english", 4), usage("sub-B", "private", 7)]);
   const render = (agentId: string | null, ownThresholds = false, unknownAgent = false) =>
@@ -186,7 +188,8 @@ describe("the statistics tab narrowed to one agent", () => {
   });
 
   it("shows the targets column on the overview", () => {
-    expect(render(null)).toContain("達標 Agent");
+    // The header cell, not the note under the facts, which names the column too.
+    expect(render(null)).toContain("達標 Agent</span>");
   });
 
   it("says whose thresholds the statuses use", () => {
@@ -220,5 +223,117 @@ describe("the file name of a report on one agent", () => {
     const t = (key: string) => key;
     expect(reportFileName("Section A", "2026-12-13 09:05", t, "English/Tutor")).toBe("Section A_互動統計_English-Tutor_2026-12-13.xlsx");
     expect(reportFileName("Section A", "2026-12-13 09:05", t)).toBe("Section A_互動統計_2026-12-13.xlsx");
+  });
+});
+
+describe("what review asked to pin down", () => {
+  const two = (account: string, agent: string, text: number, conversations: number, day: string): UsageItem => ({ account, agent, turns: { text }, conversations, lastUsed: `${day}T10:00:00.000+08:00` });
+
+  it("keeps a true zero for a student who was given the agent and did nothing, apart from one who was not given it", () => {
+    const own = new Map([["B", new Set(["private"])]]);
+    const counts = addUp([student("A"), student("B")], new Set(["english"]), own, [usage("sub-B", "private", 3)]);
+    const [a, b] = reportRows(counts, textOnly, "english");
+    expect(a).toMatchObject({ state: "ready", effective: 0, conversations: 0, lastUsed: null, light: "red" });
+    expect(b).toMatchObject({ state: "ready", effective: 0, light: "red" });
+    const [pa, pb] = reportRows(counts, textOnly, "private");
+    expect(pa).toMatchObject({ state: "notAssigned", light: null });
+    expect(pb).toMatchObject({ state: "ready", effective: 3, light: "yellow" });
+  });
+
+  it("takes conversations, average turns and last use from the agent, not from the student's total", () => {
+    const counts = addUp([student("A")], new Set(["english", "math"]), new Map(), [two("sub-A", "english", 8, 2, "2026-12-01"), two("sub-A", "math", 9, 3, "2026-12-09")]);
+    const [english] = reportRows(counts, textOnly, "english");
+    expect(english).toMatchObject({ effective: 8, conversations: 2, averageTurns: 4, lastUsed: "2026-12-01" });
+    const [all] = reportRows(counts, textOnly);
+    expect(all).toMatchObject({ effective: 17, conversations: 5, averageTurns: 3.4, lastUsed: "2026-12-09" });
+  });
+
+  it("keeps an unknown account and an unbound student as they are on one agent", () => {
+    const counts = addUp([student("U", null), { ...student("N"), boundSub: null }], new Set(["english"]), new Map(), []);
+    expect(reportRows(counts, textOnly, "english").map((row) => [row.state, row.light])).toEqual([["unbound", null], ["noAccount", null]]);
+  });
+
+  it("does not take a name the prototype has for an agent, in Logs' answer or in the report", () => {
+    const [row] = addUp([student("A")], new Set(["english"]), new Map(), [usage("sub-A", "toString", 9), usage("sub-A", "constructor", 9), usage("sub-A", "english", 1)]);
+    expect(row.byKind.text).toBe(1);
+    expect(Object.keys(row.byAgent)).toEqual(["english"]);
+    expect(reportRows([row], textOnly, "constructor")[0]).toMatchObject({ state: "notAssigned", effective: 0 });
+  });
+
+  it("sends nothing of the per-agent figures to the page", () => {
+    const counts = addUp([student("A")], new Set(["english"]), new Map(), [usage("sub-A", "english", 1)]);
+    expect(reportRows(counts, textOnly)[0]).not.toHaveProperty("byAgent");
+    expect(reportRows(counts, textOnly, "english")[0]).not.toHaveProperty("byAgent");
+  });
+
+  it("filters by status, including the students who have none", () => {
+    const own = new Map([["B", new Set(["private"])]]);
+    const counts = addUp([student("A"), student("B"), student("U", null)], new Set(["english"]), own, [usage("sub-A", "english", 9), usage("sub-B", "english", 1)]);
+    const rows = reportRows(counts, textOnly);
+    const ids = (status: Parameters<typeof filterRows>[2], query = "") => filterRows(rows, query, status).map((row) => row.rosterId);
+    expect(ids("all")).toEqual(["A", "B", "U"]);
+    expect(ids("green")).toEqual(["A"]);
+    expect(ids("red")).toEqual(["B"]);
+    expect(ids("yellow")).toEqual([]);
+    expect(ids("none")).toEqual(["U"]);
+    expect(ids("all", "b")).toEqual(["B"]);
+    expect(filterRows(reportRows(counts, textOnly, "private"), "", "none").map((row) => row.rosterId)).toEqual(["A", "U"]);
+  });
+
+  it("labels the selector's agents with text, and tells apart two that would read the same", () => {
+    const t = (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i: string) => String(values[Number(i)]));
+    const labels = agentLabels([{ id: "a1", name: "Quiz", projectName: "P" }, { id: "a2", name: "Quiz", projectName: "P" }, { id: "a3", name: "Quiz", projectName: "Q" }], t);
+    expect([...labels.values()]).toEqual(["Quiz（P） a1", "Quiz（P） a2", "Quiz（Q）"]);
+  });
+
+  it("opens the settings form with what is stored and, saved untouched, gives exactly that back", () => {
+    const agents = [{ id: "a", thresholds: { redThreshold: 1, yellowThreshold: 2 } }, { id: "b", thresholds: null }];
+    const form = agentThresholdFormValues(agents, { redThreshold: 3, yellowThreshold: 6 });
+    expect(form).toEqual({ a: { custom: true, redThreshold: 1, yellowThreshold: 2 }, b: { custom: false, redThreshold: 3, yellowThreshold: 6 } });
+    expect(agentThresholdsInput(agents, form)).toEqual([{ agentId: "a", redThreshold: 1, yellowThreshold: 2 }]);
+    // A ticked row whose fields were cleared is not sent; the form's own rules stop that save first.
+    expect(agentThresholdsInput(agents, { ...form, b: { custom: true, redThreshold: null, yellowThreshold: 6 } })).toEqual([{ agentId: "a", redThreshold: 1, yellowThreshold: 2 }]);
+  });
+
+  it("writes a one-agent workbook that names the agent and whose thresholds it uses", () => {
+    const own = new Map([["B", new Set(["private"])]]);
+    const counts = addUp([student("A"), student("B")], new Set(), own, [usage("sub-B", "private", 7)]);
+    const zh = (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i: string) => String(values[Number(i)]));
+    const sheets = (own: boolean) =>
+      readXlsx(xlsx(classReportSheets({ className: "C", statsFrom: null, statsTo: null, ...textOnly, agent: { name: "Tutor", projectName: "Lang", own }, rows: reportRows(counts, textOnly, "private"), noAgents: false, exportedAt: "2026-12-13 09:05" }, zh))).sheets;
+    const [table, about] = sheets(false);
+    const rows = grid(table);
+    expect(rows[0]).not.toContain("達標 Agent 數");
+    expect(rows[1].slice(0, 4)).toEqual(["A", "Student A", "未指派此 agent", null]);
+    expect(rows[2].slice(0, 4)).toEqual(["B", "Student B", "已綁定", 7]);
+    expect(grid(about)).toContainEqual(["檢視範圍", "Tutor（Lang）"]);
+    expect(grid(about).find((row) => row[0] === "互動警示門檻")?.[1]).toContain("（沿用班級門檻）");
+    expect(grid(sheets(true)[1]).find((row) => row[0] === "互動警示門檻")?.[1]).toContain("（此 Agent 自訂）");
+  });
+
+  it("shows no table, figures or download on one agent when Logs did not answer", () => {
+    for (const status of ["unavailable", "tooLarge", "unconfigured", "rejected"] as const) {
+      const html = renderToStaticMarkup(
+        <ResultsPanel classId="c" agents={[{ id: "english", name: "English", projectName: "Lang", classWide: true, students: 0, own: false }]} agentId="english" unknownAgent={false} ownThresholds={false}
+          status={status} noAgents={false} rows={[]} redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={["text"]} />,
+      );
+      expect(html, status).not.toContain("<table");
+      expect(html, status).not.toContain("/results");
+    }
+  });
+
+  it("says how many agents have their own thresholds on the overview, and counts those without the agent on one", () => {
+    const own = new Map([["B", new Set(["private"])]]);
+    const counts = addUp([student("A"), student("B")], new Set(), own, [usage("sub-B", "private", 7)]);
+    const agents = [{ id: "private", name: "Tutor", projectName: "Lang", classWide: false, students: 1, own: true }];
+    const render = (agentId: string | null) =>
+      renderToStaticMarkup(
+        <ResultsPanel classId="c" agents={agents} agentId={agentId} unknownAgent={false} ownThresholds={false} status="ok" noAgents={false}
+          rows={reportRows(counts, textOnly, agentId)} redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={["text"]} />,
+      );
+    expect(render(null)).toContain("1 個 Agent 另有自訂門檻");
+    expect(render("private")).toContain("未指派此 agent 1 位");
+    expect(render("private")).toContain("tab=settings#agent-thresholds");
+    expect(render(null)).toContain("tab=settings#interaction-settings");
   });
 });

@@ -47,7 +47,8 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
     t("平均輪次"),
     t("最後使用"),
     t("互動狀態"),
-    ...(overall ? [t("達標 Agent")] : []),
+    // Two number columns rather than "2/3", which a spreadsheet may read as a date and cannot sort.
+    ...(overall ? [t("達標 Agent 數"), t("指派 Agent 數")] : []),
   ];
   const body = input.rows.map((row): XlsxCell[] => {
     const known = row.state === "ready" || row.state === "noAgents";
@@ -61,7 +62,7 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
       known ? row.averageTurns : null,
       known ? row.lastUsed : null,
       row.light ? lightLabel[row.light] : null,
-      ...(overall ? [row.targets ? `${row.targets.met}/${row.targets.of}` : null] : []),
+      ...(overall ? [row.targets?.met ?? null, row.targets?.of ?? null] : []),
     ];
   });
 
@@ -70,7 +71,7 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
   const thresholds = rangesSummary(input.redThreshold, input.yellowThreshold, t);
   const about: XlsxCell[][] = [
     [t("班級"), input.className],
-    [t("Agent"), input.agent ? t("{0}（{1}）", [input.agent.name, input.agent.projectName]) : t("全部 Agent")],
+    [t("檢視範圍"), input.agent ? t("{0}（{1}）", [input.agent.name, input.agent.projectName]) : t("全部 Agent")],
     [t("統計期間"), period],
     [t("互動警示門檻"), input.agent ? `${thresholds} ${input.agent.own ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}` : thresholds],
     [t("計入的輸入"), countedText],
@@ -79,14 +80,14 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
     [t("說明"), t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")],
     [null, t("未綁定或帳號未知的學生沒有數字，空白不是 0。")],
     ...(overall
-      ? [[null, t("互動狀態看所有 agent 加起來的次數。達標 Agent 是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。")] as XlsxCell[]]
+      ? [[null, t("互動狀態看所有 agent 加起來的次數。達標 Agent 數是學生被指派的 agent 中，次數達到該 agent 達標次數的個數。")] as XlsxCell[]]
       : [[null, t("只計這個 agent 的互動。沒有被指派這個 agent 的學生沒有數字。")] as XlsxCell[]]),
     [null, t("門檻只決定這份報表和頁面上顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")],
   ];
   if (input.noAgents) about.push([null, t("這個班還沒有指派 agent，沒有用量可看。")]);
 
   return [
-    { name: t("互動統計"), rows: [heading, ...body], widths: [12, 16, 12, 12, 14, 12, 12, 10, 10, 10, 14, 10, ...(overall ? [12] : [])], headingRows: 1 },
+    { name: t("互動統計"), rows: [heading, ...body], widths: [12, 16, 12, 12, 14, 12, 12, 10, 10, 10, 14, 10, ...(overall ? [12, 12] : [])], headingRows: 1 },
     { name: t("說明"), rows: about, widths: [16, 80] },
   ];
 }

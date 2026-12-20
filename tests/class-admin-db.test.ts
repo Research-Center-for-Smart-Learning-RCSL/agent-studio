@@ -186,6 +186,41 @@ describe.skipIf(!url)("class administration", () => {
       expect((await lib.getClass(teacher, id))?.name).toBe("Section A");
     });
 
+    it("sees a change of values alone, and an agent swapped for another", async () => {
+      const id = await classWithAgents();
+      await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [{ agentId: "a-own", redThreshold: 1, yellowThreshold: 2 }] });
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [{ agentId: "a-own", redThreshold: 1, yellowThreshold: 3 }] })).changed).toEqual(["agentThresholds"]);
+      expect(await stored(id)).toEqual([["a-own", 1, 3]]);
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [{ agentId: "a-own", redThreshold: 0, yellowThreshold: 3 }] })).changed).toEqual(["agentThresholds"]);
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [{ agentId: "a-class", redThreshold: 0, yellowThreshold: 3 }] })).changed).toEqual(["agentThresholds"]);
+      expect(await stored(id)).toEqual([["a-class", 0, 3]]);
+    });
+
+    it("drops an agent's thresholds when it leaves the class, so they do not come back when it is given again", async () => {
+      const classAgentsLib = await import("../src/lib/class-agents");
+      const studentAgents = await import("../src/lib/class-student-agents");
+      const roster = await import("../src/lib/roster");
+      const id = await classWithAgents();
+      const [r1] = (await sql("select id from roster where class_id = $1 and removed_at is null", [id])).rows.map((row) => String(row.id));
+      const keep = [{ agentId: "a-class", redThreshold: 1, yellowThreshold: 2 }, { agentId: "a-own", redThreshold: 3, yellowThreshold: 4 }];
+      await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: keep });
+      // a-class is also r1's own, so taking it from the class leaves it covered and keeps its thresholds.
+      await classAgentsLib.unassignAgent(teacher, id, "a-class");
+      expect(await stored(id)).toEqual([["a-class", 1, 2], ["a-own", 3, 4]]);
+      await studentAgents.unassignStudentAgents(teacher, id, [r1], "a-own");
+      expect(await stored(id)).toEqual([["a-class", 1, 2]]);
+      await roster.removeStudent(teacher, id, r1);
+      expect(await stored(id)).toEqual([]);
+    });
+
+    it("does not call a left-over row of an agent the class no longer has a change of the teacher's", async () => {
+      const id = await classWithAgents();
+      await sql("insert into class_agent_thresholds (class_id, agent_id, red_threshold, yellow_threshold) values ($1, 'a-gone', 1, 2)", [id]);
+      expect((await admin_.updateClassSettings(teacher, id, { ...settings, agentThresholds: [] })).changed).toEqual([]);
+      expect(await audit("class.update")).toEqual([]);
+      expect((await stats.listStatsAgents(teacher, id)).every((agent) => agent.thresholds === null)).toBe(true);
+    });
+
     it("lets the database refuse thresholds out of order", async () => {
       const id = await classWithAgents();
       await expect(sql("insert into class_agent_thresholds (class_id, agent_id, red_threshold, yellow_threshold) values ($1, 'a-own', 5, 4)", [id])).rejects.toThrow(/class_agent_thresholds_ordered/);

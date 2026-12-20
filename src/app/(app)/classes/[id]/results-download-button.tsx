@@ -51,7 +51,7 @@ export function ResultsDownloadButton({ classId, agentId = null }: { classId: st
           if (!busy) void download();
         }}
       >
-        {t("下載 Excel")}
+        {agentId === null ? t("下載 Excel") : t("下載這個 Agent 的 Excel")}
       </Button>
       {failure && <Alert type="warning" showIcon closable title={messages[failure]} onClose={() => setFailure(null)} style={{ marginTop: 8 }} />}
     </>

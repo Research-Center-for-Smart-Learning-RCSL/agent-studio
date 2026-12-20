@@ -26,8 +26,8 @@ describe("the results workbook", () => {
 
   it("lists each student with the figures the tab shows", () => {
     const rows = grid(read(input([student()]))[0]);
-    expect(rows[0]).toEqual(["學號", "姓名", "綁定狀態", "互動次數", "文字輸入（含掃描、平板選項）", "Next 按鈕", "摸機器人", "附件", "對話數", "平均輪次", "最後使用", "互動狀態", "達標 Agent"]);
-    expect(rows[1]).toEqual(["41200001", "王小明", "已綁定", 7, 4, 2, 1, 0, 2, 3.5, "2026-12-02", "已達標", "1/1"]);
+    expect(rows[0]).toEqual(["學號", "姓名", "綁定狀態", "互動次數", "文字輸入（含掃描、平板選項）", "Next 按鈕", "摸機器人", "附件", "對話數", "平均輪次", "最後使用", "互動狀態", "達標 Agent 數", "指派 Agent 數"]);
+    expect(rows[1]).toEqual(["41200001", "王小明", "已綁定", 7, 4, 2, 1, 0, 2, 3.5, "2026-12-02", "已達標", 1, 1]);
   });
 
   it("keeps a student number as text, so leading zeros are not lost", () => {
@@ -37,10 +37,10 @@ describe("the results workbook", () => {
 
   it("leaves a student who cannot be looked up blank, listed and marked, with no zero and no light", () => {
     const rows = grid(read(input([student({ rosterId: "u", studentNo: "2", name: "未綁", state: "unbound", byKind: zero, conversations: 0, lastUsed: null }), student({ rosterId: "n", studentNo: "3", name: "無帳號", state: "noAccount", byKind: zero, conversations: 0, lastUsed: null }), student({ rosterId: "z", studentNo: "4", name: "真零", byKind: zero, conversations: 0, lastUsed: null, byAgent: { agt_1: { byKind: zero, conversations: 0, lastUsed: null } } })]))[0]);
-    expect(rows[1]).toEqual(["2", "未綁", "未綁定", null, null, null, null, null, null, null, null, null, null]);
-    expect(rows[2]).toEqual(["3", "無帳號", "帳號未知", null, null, null, null, null, null, null, null, null, null]);
+    expect(rows[1]).toEqual(["2", "未綁", "未綁定", null, null, null, null, null, null, null, null, null, null, null]);
+    expect(rows[2]).toEqual(["3", "無帳號", "帳號未知", null, null, null, null, null, null, null, null, null, null, null]);
     // A student who was looked up and did nothing really has zeros, and a red light.
-    expect(rows[3]).toEqual(["4", "真零", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "需要關注", "0/1"]);
+    expect(rows[3]).toEqual(["4", "真零", "已綁定", 0, 0, 0, 0, 0, 0, null, null, "需要關注", 0, 1]);
   });
 
   it("totals only the kinds the class counts and says which are not counted in the headings", () => {

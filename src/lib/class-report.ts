@@ -52,7 +52,8 @@ export type StudentCounts = Figures & {
   byAgent: Record<string, Figures>;
 };
 
-export type ReportRow = StudentCounts & {
+/** A row as the tab and the file show it. The per-agent figures stay on the server: `targets` already says what they mean. */
+export type ReportRow = Omit<StudentCounts, "byAgent"> & {
   /** The valid interactions the class counts: the kinds the teacher left ticked, added up. */
   effective: number;
   /** Valid interactions per conversation, one decimal; null when there is no conversation. */
@@ -95,11 +96,12 @@ const noFigures = (): Figures => ({ byKind: Object.fromEntries(CLASS_INPUT_KINDS
  * student who was not given that agent has neither figures nor light.
  */
 export function reportRows(students: readonly StudentCounts[], settings: ReportSettings, agentId: string | null = null): ReportRow[] {
-  return students.map((student) => {
-    let row: StudentCounts = student;
+  return students.map(({ byAgent, ...student }) => {
+    let row: Omit<StudentCounts, "byAgent"> = student;
     let thresholds: Thresholds = settings;
     if (agentId !== null) {
-      const figures = student.byAgent[agentId];
+      // An own property only: an id such as "constructor" must not find the prototype.
+      const figures = Object.hasOwn(byAgent, agentId) ? byAgent[agentId] : undefined;
       const assigned = student.state === "ready" && figures !== undefined;
       row = assigned
         ? { ...student, ...figures }
@@ -110,7 +112,7 @@ export function reportRows(students: readonly StudentCounts[], settings: ReportS
     const light = row.state === "ready" ? lightOf(effective, thresholds.redThreshold, thresholds.yellowThreshold) : null;
     let targets: ReportRow["targets"] = null;
     if (agentId === null && light !== null) {
-      const agents = Object.entries(student.byAgent);
+      const agents = Object.entries(byAgent);
       const met = agents.filter(([id, figures]) => countedOf(figures, settings.countedInputs) >= thresholdsFor(settings, id).yellowThreshold).length;
       targets = { met, of: agents.length };
     }

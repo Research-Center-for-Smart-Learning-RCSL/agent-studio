@@ -60,7 +60,7 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
       {tab === "results" && usage && (
         <ResultsPanel
           classId={row.id}
-          agents={statsAgents.map(({ id, name, projectName, classWide, students }) => ({ id, name, projectName, classWide, students }))}
+          agents={statsAgents.map(({ id, name, projectName, classWide, students, thresholds }) => ({ id, name, projectName, classWide, students, own: thresholds !== null }))}
           agentId={scoped?.id ?? null}
           unknownAgent={wantedAgent !== null && scoped === null}
           ownThresholds={scoped?.thresholds != null}

@@ -1,21 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Input, Select, Table, Tag } from "antd";
-import { MinusCircleOutlined } from "@ant-design/icons";
+import { MinusCircleOutlined, SearchOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
 import { lightCounts, type Light, type ReportRow } from "@/lib/class-report";
 import { rangesSummary, statusLabels } from "@/lib/class-status-text";
 import { ResultsDownloadButton } from "./results-download-button";
-import { interactionSettingsHref } from "./class-tabs";
+import { agentThresholdsHref, interactionSettingsHref } from "./class-tabs";
 import { StatusTag } from "./status-tag";
+import { useSettled } from "./threshold-preview";
 import styles from "../classes.module.css";
 
 /** An agent the statistics can be narrowed to, as the selector shows it. */
-export type ScopeAgent = { id: string; name: string; projectName: string; classWide: boolean; students: number };
+export type ScopeAgent = { id: string; name: string; projectName: string; classWide: boolean; students: number; /** The class set its own thresholds for it. */ own: boolean };
+
+/** What the status filter can keep: one status, or the students who have none (not bound, unknown account, not given the agent). */
+export type StatusFilter = "all" | Light | "none";
+
+/** The rows the table shows: matching the search and the status filter. The page alone narrows them; the file keeps every student. */
+export function filterRows(rows: readonly ReportRow[], query: string, status: StatusFilter): ReportRow[] {
+  return rows.filter((row) => matchesStudent(row, query) && (status === "all" || (status === "none" ? row.light === null : row.light === status)));
+}
+
+/**
+ * The selector's text for each agent: the name and the project, plus the id when two agents would read the same. A
+ * string, because the select announces a string label and otherwise reads out the value, the agent's id.
+ */
+export function agentLabels(agents: readonly Pick<ScopeAgent, "id" | "name" | "projectName">[], t: (key: string, values?: unknown[]) => string): Map<string, string> {
+  const base = (agent: (typeof agents)[number]) => t("{0}（{1}）", [agent.name, agent.projectName]);
+  const seen = new Map<string, number>();
+  for (const agent of agents) seen.set(base(agent), (seen.get(base(agent)) ?? 0) + 1);
+  return new Map(agents.map((agent) => [agent.id, (seen.get(base(agent)) ?? 0) > 1 ? `${base(agent)} ${agent.id}` : base(agent)]));
+}
 
 type Props = {
   classId: string;
@@ -58,10 +78,16 @@ export function matchesStudent(row: Pick<ReportRow, "studentNo" | "name">, query
 export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresholds, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
   const { t } = useI18n();
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const counts = lightCounts(rows);
-  const shown = rows.filter((row) => matchesStudent(row, query));
+  const shown = filterRows(rows, query, statusFilter);
   const overall = agentId === null;
+  const labels = agentLabels(agents, t);
+  const ownCount = agents.filter((agent) => agent.own).length;
+  const notAssigned = rows.filter((row) => row.state === "notAssigned").length;
+  const shownText = useSettled(t("顯示 {0} 位，共 {1} 位學生", [shown.length, rows.length]), 600);
   const lightLabel = statusLabels(t);
   const kindLabels: Record<ClassInputKind, string> = {
     text: t("文字輸入（含掃描、平板選項）"),
@@ -83,7 +109,7 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
             : null;
 
   return (
-    <div className={styles.results}>
+    <div className={styles.results} aria-busy={pending}>
       {problem && <Alert type="warning" showIcon title={problem} />}
       {unknownAgent && <Alert type="info" showIcon title={t("這個班級的統計沒有網址裡的 Agent，以下是全部 Agent 的總覽。")} />}
       {agents.length > 0 && (
@@ -92,21 +118,24 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
           <Select
             id="stats-scope"
             className={styles.scopeSelect}
-            showSearch={{ optionFilterProp: "search" }}
+            showSearch={{ optionFilterProp: "label" }}
             value={agentId ?? ""}
-            onChange={(value: string) => router.push(resultsHref(classId, value === "" ? null : value))}
+            loading={pending}
+            onChange={(value: string) => startTransition(() => router.push(resultsHref(classId, value === "" ? null : value)))}
             options={[
-              { value: "", label: t("全部 Agent（總覽）"), search: t("全部 Agent（總覽）") },
-              ...agents.map((agent) => ({
-                value: agent.id,
-                search: `${agent.name} ${agent.projectName}`,
-                label: (
-                  <span>
-                    {agent.name} <span className={styles.meta}>{agent.projectName} · {agent.classWide ? t("全班") : t("{0} 位學生", [agent.students])}</span>
-                  </span>
-                ),
-              })),
+              { value: "", label: t("全部 Agent（總覽）") },
+              ...agents.map((agent) => ({ value: agent.id, label: labels.get(agent.id) ?? agent.name })),
             ]}
+            optionRender={(option) => {
+              const agent = agents.find((entry) => entry.id === option.value);
+              return agent ? (
+                <span>
+                  {option.label} <span className={styles.meta}>{agent.classWide ? t("全班") : t("{0} 位學生", [agent.students])}</span>
+                </span>
+              ) : (
+                option.label
+              );
+            }}
           />
         </div>
       )}
@@ -117,17 +146,19 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
           <dt>{t("互動警示門檻")}</dt>
           <dd>
             {rangesSummary(redThreshold, yellowThreshold, t)}
-            {!overall && ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}`}{" "}
-            <Link href={interactionSettingsHref(classId)}>{t("統計設定")}</Link>
+            {!overall && ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}`}
+            {overall && ownCount > 0 && ` ${t("（{0} 個 Agent 另有自訂門檻，用於「達標 Agent」）", [ownCount])}`}{" "}
+            <Link href={overall ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
           </dd>
         </div>
         {status === "ok" && !noAgents && (
           <div>
-            <dt>{t("全班互動概況")}</dt>
+            <dt>{overall ? t("全班互動概況") : t("這個 Agent 的互動概況")}</dt>
             <dd className={styles.lightSummary}>
               {(["red", "yellow", "green"] as const).map((light) => (
                 <StatusTag key={light} light={light}>{t("{0} {1} 位", [lightLabel[light], counts[light]])}</StatusTag>
               ))}
+              {!overall && <Tag icon={<MinusCircleOutlined aria-hidden />}>{t("未指派此 agent {0} 位", [notAssigned])}</Tag>}
             </dd>
           </div>
         )}
@@ -143,10 +174,27 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
           <p className={styles.note}>{t("門檻只決定頁面和匯出檔裡顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")}</p>
           <div className={styles.tools}>
             <div className={styles.search}>
-              <Input.Search allowClear placeholder={t("搜尋學號或姓名")} aria-label={t("搜尋學號或姓名")} value={query} onChange={(event) => setQuery(event.target.value)} />
+              <Input allowClear prefix={<SearchOutlined aria-hidden />} placeholder={t("搜尋學號或姓名")} aria-label={t("搜尋學號或姓名")} value={query} onChange={(event) => setQuery(event.target.value)} />
             </div>
+            <Select<StatusFilter>
+              className={styles.statusFilter}
+              aria-label={t("依互動狀態篩選")}
+              popupMatchSelectWidth={false}
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: t("所有狀態") },
+                { value: "red", label: lightLabel.red },
+                { value: "yellow", label: lightLabel.yellow },
+                { value: "green", label: lightLabel.green },
+                { value: "none", label: t("沒有狀態（未綁定、帳號未知或未指派）") },
+              ]}
+            />
             <ResultsDownloadButton classId={classId} agentId={agentId} />
           </div>
+          <p className={styles.note}>
+            <span role="status">{shownText}</span> {t("下載的 Excel 包含全部學生，不套用搜尋和狀態篩選。")}
+          </p>
           <Table<ReportRow>
             size="middle"
             rowKey="rosterId"
@@ -172,8 +220,6 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
                 title: t("互動狀態"),
                 dataIndex: "light",
                 sorter: (a, b) => (a.light ? a.effective : -1) - (b.light ? b.effective : -1),
-                filters: (["red", "yellow", "green"] as const).map((light) => ({ text: lightLabel[light], value: light })),
-                onFilter: (value, row) => row.light === value,
                 render: (light: Light | null, row) =>
                   light ? (
                     <StatusTag light={light}>{lightLabel[light]}</StatusTag>
@@ -194,7 +240,18 @@ export function ResultsPanel({ classId, agents, agentId, unknownAgent, ownThresh
                       key: "targets",
                       align: "right" as const,
                       sorter: (a: ReportRow, b: ReportRow) => (a.targets ? a.targets.met / a.targets.of : -1) - (b.targets ? b.targets.met / b.targets.of : -1),
-                      render: (_: unknown, row: ReportRow) => (row.targets ? t("{0}/{1}", [row.targets.met, row.targets.of]) : "–"),
+                      render: (_: unknown, row: ReportRow) =>
+                        row.targets ? (
+                          <>
+                            <span aria-hidden>{t("{0}/{1}", [row.targets.met, row.targets.of])}</span>
+                            <span className={styles.srOnly}>{t("{0} 個 Agent 達標，共 {1} 個", [row.targets.met, row.targets.of])}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span aria-hidden>–</span>
+                            <span className={styles.srOnly}>{t("無資料")}</span>
+                          </>
+                        ),
                     },
                   ]
                 : []),
