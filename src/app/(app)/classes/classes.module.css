@@ -70,11 +70,24 @@ a.card:hover { border-color: var(--studio-accent); }
 .group { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
 .group .legend { width: 100%; padding: 0; margin-bottom: 8px; color: var(--studio-ink); font-size: 14px; font-weight: 600; border: 0; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.checks { display: grid; gap: 8px; }
-/* Doubled: antd lays a checkbox group out as a wrapping row, and this must stack the three environments. */
-.environments.environments { display: grid; gap: 12px; width: 100%; }
-.environment { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--studio-border); border-radius: 8px; }
-.environmentTitle { margin: 0; font-size: 14px; font-weight: 600; }
+/* Doubled: antd lays a checkbox group out as a wrapping row, and this must stack the kinds. */
+.kinds.kinds { display: grid; gap: 8px; width: 100%; }
+.envTags { white-space: nowrap; }
+.envTag { margin-inline-end: 4px; font-size: 12px; }
+.ranges { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; padding: 0; list-style: none; }
+.range { display: flex; align-items: center; gap: 4px; }
+.rangeOff { color: var(--studio-muted); }
+/* Unlike .block, sections of the settings form stretch their fields to the column's width. */
+.settingsForm { display: grid; gap: 28px; }
+.settingsForm > button { justify-self: start; }
+.formSection { display: grid; gap: 8px; padding-top: 20px; border-top: 1px solid var(--studio-border); }
+.formSection:first-child { padding-top: 0; border-top: 0; }
+.formSection > h3:focus { outline: none; }
+.formSection > h3:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+/* Clears the sticky header when the results tab links here by its hash. */
+.anchored { scroll-margin-top: 80px; }
+.subBlock { display: grid; gap: 8px; }
+.subTitle { margin: 0; font-size: 14px; font-weight: 600; }
 .infoButton { margin-left: 4px; color: var(--studio-muted); }
 .popover { max-width: 320px; margin: 0; }
 .block { display: grid; gap: 8px; justify-items: start; padding-top: 20px; border-top: 1px solid var(--studio-border); }

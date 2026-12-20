@@ -4,6 +4,11 @@ import styles from "../classes.module.css";
 export const CLASS_TABS = ["roster", "agents", "results", "settings"] as const;
 export type ClassTab = (typeof CLASS_TABS)[number];
 
+/** The id of the interaction statistics settings, which the statistics tab links to by hash. */
+export const INTERACTION_SETTINGS_ANCHOR = "interaction-settings";
+
+export const interactionSettingsHref = (classId: string) => `/classes/${classId}?tab=settings#${INTERACTION_SETTINGS_ANCHOR}`;
+
 /** The tab named in the address, or the first one when it is missing or not one of ours. */
 export function tabFrom(value: string | string[] | undefined): ClassTab {
   return CLASS_TABS.find((tab) => tab === value) ?? CLASS_TABS[0];

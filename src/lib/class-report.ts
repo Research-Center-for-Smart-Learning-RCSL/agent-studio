@@ -9,6 +9,21 @@ export function lightOf(effective: number, red: number, yellow: number): Light {
   return "green";
 }
 
+/** The interaction counts one status covers, both ends included; `to` is null for no upper end. */
+export type LightRange = { from: number; to: number | null };
+
+/**
+ * The counts each status covers under two thresholds, the same boundaries as lightOf. A status the thresholds leave
+ * empty is null: a red threshold of 0 has no "needs attention", equal thresholds no "keep watching".
+ */
+export function lightRanges(red: number, yellow: number): Record<Light, LightRange | null> {
+  return {
+    red: red > 0 ? { from: 0, to: red - 1 } : null,
+    yellow: yellow > red ? { from: red, to: yellow - 1 } : null,
+    green: { from: yellow, to: null },
+  };
+}
+
 /**
  * Logs can look up a row with a known Google account and an assigned agent. A row with no agent has zero
  * interactions and no light. Unbound rows and rows with an unknown account have no figures or light.

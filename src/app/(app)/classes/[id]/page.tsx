@@ -39,7 +39,7 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
         <div><dt>{t("學生")}</dt><dd>{t("{0} 位學生，已綁定 {1} 位", [row.students, row.bound])}</dd></div>
       </dl>
       {archived && <p className={styles.archivedNote} role="status">{t("這個班級已封存，名單與設定不能修改。可以在「設定」分頁恢復。")}</p>}
-      <ClassTabs classId={row.id} active={tab} labels={{ roster: t("名單"), agents: t("Agent 指派"), results: t("成果"), settings: t("班級設定") }} label={t("班級內容")} />
+      <ClassTabs classId={row.id} active={tab} labels={{ roster: t("名單"), agents: t("Agent 指派"), results: t("互動統計"), settings: t("班級設定") }} label={t("班級內容")} />
       {tab === "roster" && (
         <RosterPanel
           classId={row.id}

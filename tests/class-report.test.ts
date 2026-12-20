@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLASS_INPUT_KINDS } from "../src/lib/class-settings";
-import { lightCounts, lightOf, periodBounds, reportRows, type StudentCounts } from "../src/lib/class-report";
+import { lightCounts, lightOf, lightRanges, periodBounds, reportRows, type LightRange, type StudentCounts } from "../src/lib/class-report";
 
 const DEFAULTS = { countedInputs: CLASS_INPUT_KINDS, redThreshold: 3, yellowThreshold: 6 };
 const student = (over: Partial<StudentCounts> = {}): StudentCounts => ({
@@ -15,6 +15,29 @@ describe("the light", () => {
   it("is never red when the red threshold is zero, and never yellow when both thresholds are equal", () => {
     expect(lightOf(0, 0, 4)).toBe("yellow");
     expect([0, 4, 5].map((n) => lightOf(n, 4, 4))).toEqual(["red", "green", "green"]);
+  });
+});
+
+describe("the ranges of the statuses", () => {
+  it("covers the counts the issue lists for each pair of thresholds", () => {
+    expect(lightRanges(3, 6)).toEqual({ red: { from: 0, to: 2 }, yellow: { from: 3, to: 5 }, green: { from: 6, to: null } });
+    expect(lightRanges(5, 10)).toEqual({ red: { from: 0, to: 4 }, yellow: { from: 5, to: 9 }, green: { from: 10, to: null } });
+    expect(lightRanges(0, 6)).toEqual({ red: null, yellow: { from: 0, to: 5 }, green: { from: 6, to: null } });
+    expect(lightRanges(3, 3)).toEqual({ red: { from: 0, to: 2 }, yellow: null, green: { from: 3, to: null } });
+    expect(lightRanges(0, 0)).toEqual({ red: null, yellow: null, green: { from: 0, to: null } });
+  });
+
+  it("puts every count in the status lightOf gives it, at the exact cutoffs too", () => {
+    const inRange = (n: number, range: LightRange | null) => range !== null && n >= range.from && (range.to === null || n <= range.to);
+    for (let red = 0; red <= 8; red++) {
+      for (let yellow = red; yellow <= 8; yellow++) {
+        const ranges = lightRanges(red, yellow);
+        for (let n = 0; n <= 10; n++) {
+          const holders = (["red", "yellow", "green"] as const).filter((light) => inRange(n, ranges[light]));
+          expect(holders, `${n} under ${red}/${yellow}`).toEqual([lightOf(n, red, yellow)]);
+        }
+      }
+    }
   });
 });
 

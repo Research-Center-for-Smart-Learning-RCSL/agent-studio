@@ -25,7 +25,7 @@ describe("the rows of the results table", () => {
   const html = render("ok", [student("a", "ready", 9), student("b", "unbound"), student("c", "noAccount")]);
 
   it("shows the figures and a light for a student who can be looked up", () => {
-    expect(cells(html, "a")).toEqual(["a", "Name a", "9", "9", "0", "0", "0", "1", "9", "2026-12-02", "綠燈"]);
+    expect(cells(html, "a")).toEqual(["a", "Name a", "9", "9", "0", "0", "0", "1", "9", "2026-12-02", "已達標"]);
   });
 
   it("shows a dash, and no light, for a student who is not bound and for one whose account id is unknown, each saying which", () => {
@@ -34,8 +34,14 @@ describe("the rows of the results table", () => {
   });
 
   it("counts only the lights there are in the class summary", () => {
-    expect(html).toContain("綠燈 1 位");
-    expect(html).toContain("紅燈 0 位");
+    expect(html).toContain("已達標 1 位");
+    expect(html).toContain("需要關注 0 位");
+  });
+
+  it("states the range of each status and links to the settings that set them", () => {
+    expect(html).toContain("需要關注 0–2 次 · 持續觀察 3–5 次 · 已達標 6 次以上");
+    expect(html).toContain('href="/classes/11111111-1111-4111-8111-111111111111?tab=settings#interaction-settings"');
+    expect(html).toContain("不會發送任何通知");
   });
 
   it("sorts a row without a light below every row with one, whatever its figures", () => {
@@ -59,7 +65,7 @@ describe("when Logs gave no figures", () => {
     const html = render(status as Status, [student("a", "ready", 9)]);
     expect(html).toContain(message);
     expect(html).not.toContain("<table");
-    expect(html).not.toContain("全班燈號");
+    expect(html).not.toContain("全班互動概況");
     expect(html).not.toContain("下載 Excel");
   });
 
@@ -79,9 +85,9 @@ describe("a class that was given no agent", () => {
 
   it("says so, and gives no light and no light summary, since there is nothing to count", () => {
     expect(html).toContain("這個班還沒有指派 agent，沒有用量可看。");
-    expect(html).not.toContain("全班燈號");
-    expect(html).not.toMatch(/[紅黃綠]燈 \d+ 位/);
-    expect(html).not.toMatch(/ant-tag[^>]*>(<[^>]+>)*[紅黃綠]燈</);
+    expect(html).not.toContain("全班互動概況");
+    expect(html).not.toMatch(/(需要關注|持續觀察|已達標) \d+ 位/);
+    expect(html).not.toMatch(/ant-tag[^>]*>(<[^>]+>)*(需要關注|持續觀察|已達標)</);
   });
 
   it("lists the students all the same, with true zeros for a bound student and a dash for the rest", () => {

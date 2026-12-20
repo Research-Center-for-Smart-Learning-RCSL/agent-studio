@@ -1,5 +1,6 @@
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "./class-settings";
-import type { Light, ReportRow } from "./class-report";
+import type { ReportRow } from "./class-report";
+import { rangesSummary, statusLabels } from "./class-status-text";
 import { titleAsName } from "./logs-export";
 import type { XlsxCell, XlsxSheet } from "./xlsx";
 
@@ -20,13 +21,13 @@ export type ClassReportInput = {
 };
 
 /**
- * The workbook a teacher downloads from the results tab: the table the tab shows, and a sheet that says what it
+ * The workbook a teacher downloads from the interaction statistics tab: the table the tab shows, and a sheet that says what it
  * covers. A student who cannot be looked up has no figures and no light and is left blank, never 0, because 0 would say
  * the student used nothing when nobody asked.
  */
 export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSheet[] {
-  const lightLabel: Record<Light, string> = { red: t("紅燈"), yellow: t("黃燈"), green: t("綠燈") };
-  const kindLabel: Record<ClassInputKind, string> = { text: t("打字或說話"), next_button: t("Next 按鈕"), touch: t("摸機器人"), attachment: t("附件") };
+  const lightLabel = statusLabels(t);
+  const kindLabel: Record<ClassInputKind, string> = { text: t("文字輸入（含掃描、平板選項）"), next_button: t("Next 按鈕"), touch: t("摸機器人"), attachment: t("附件") };
   const counted = new Set<ClassInputKind>(input.countedInputs);
   const stateLabel = { ready: t("已綁定"), unbound: t("未綁定"), noAccount: t("帳號未知"), noAgents: t("未指派 agent") };
 
@@ -34,12 +35,12 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
     t("學號"),
     t("姓名"),
     t("綁定狀態"),
-    t("有效互動數"),
+    t("互動次數"),
     ...CLASS_INPUT_KINDS.map((kind) => (counted.has(kind) ? kindLabel[kind] : t("{0}（不計入）", [kindLabel[kind]]))),
     t("對話數"),
     t("平均輪次"),
     t("最後使用"),
-    t("燈號"),
+    t("互動狀態"),
   ];
   const body = input.rows.map((row): XlsxCell[] => {
     const known = row.state === "ready" || row.state === "noAgents";
@@ -61,17 +62,18 @@ export function classReportSheets(input: ClassReportInput, t: Translate): XlsxSh
   const about: XlsxCell[][] = [
     [t("班級"), input.className],
     [t("統計期間"), period],
-    [t("燈號門檻"), t("有效互動少於 {0} 為紅燈，少於 {1} 為黃燈", [input.redThreshold, input.yellowThreshold])],
+    [t("互動警示門檻"), rangesSummary(input.redThreshold, input.yellowThreshold, t)],
     [t("計入的輸入"), countedText],
     [t("匯出時間"), input.exportedAt],
     [null, null],
     [t("說明"), t("只計網頁上的互動，而且只計全班或該學生被指派的 agent。機器人上的互動尚未計入。")],
     [null, t("未綁定或帳號未知的學生沒有數字，空白不是 0。")],
+    [null, t("門檻只決定這份報表和頁面上顯示的互動狀態，不會發送任何通知。互動次數代表參與程度，不代表學習成效。")],
   ];
   if (input.noAgents) about.push([null, t("這個班還沒有指派 agent，沒有用量可看。")]);
 
   return [
-    { name: t("成果"), rows: [heading, ...body], widths: [12, 16, 12, 12, 14, 12, 12, 10, 10, 10, 14, 10], headingRows: 1 },
+    { name: t("互動統計"), rows: [heading, ...body], widths: [12, 16, 12, 12, 14, 12, 12, 10, 10, 10, 14, 10], headingRows: 1 },
     { name: t("說明"), rows: about, widths: [16, 80] },
   ];
 }
@@ -86,5 +88,5 @@ export function taipeiMinute(at: Date): string {
 /** The file's name: the class, what it is, and the day, made safe for a file system. */
 export function reportFileName(className: string, exportedAt: string, t: Translate): string {
   const base = titleAsName(className, "xlsx") || t("班級");
-  return `${base}_${t("成果")}_${exportedAt.slice(0, 10)}.xlsx`;
+  return `${base}_${t("互動統計")}_${exportedAt.slice(0, 10)}.xlsx`;
 }
