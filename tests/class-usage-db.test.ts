@@ -369,8 +369,16 @@ describe.skipIf(!url)("what a class did with its agents, from Logs", () => {
         expect(body.accounts.length).toBeLessThanOrEqual(1000);
         expect(body.agents.length).toBeLessThanOrEqual(1000);
       }
-      const pairs = new Set(usageCalls().flatMap((call) => { const b = call.body as { accounts: string[]; agents: string[] }; return b.accounts.flatMap((a) => b.agents.map((g) => `${a}|${g}`)); }));
-      expect(pairs.size).toBe(2050 * 1100);
+      // Every account meets every agent exactly once. Checked chunk by chunk, since listing the 2,255,000 pairs takes longer than the test may.
+      const bodies = usageCalls().map((call) => call.body as { accounts: string[]; agents: string[] });
+      const accountChunks = new Map<string, string[][]>();
+      for (const body of bodies) accountChunks.set(body.accounts.join(","), [...(accountChunks.get(body.accounts.join(",")) ?? []), body.agents]);
+      const accounts = [...accountChunks.keys()].flatMap((key) => key.split(","));
+      expect([accounts.length, new Set(accounts).size]).toEqual([2050, 2050]);
+      for (const agentChunks of accountChunks.values()) {
+        const agents = agentChunks.flat();
+        expect([agents.length, new Set(agents).size]).toEqual([1100, 1100]);
+      }
       if (result?.status !== "ok") throw new Error(JSON.stringify(result));
       expect(result.students).toHaveLength(2050);
       // Students 1, 1001 and 2001 each head a chunk of accounts and are asked about agents 1 and 1001: two turns each.
@@ -379,7 +387,8 @@ describe.skipIf(!url)("what a class did with its agents, from Logs", () => {
       expect(byNo.get("01001")?.byKind.text).toBe(2);
       expect(byNo.get("02001")?.byKind.text).toBe(2);
       expect(byNo.get("00002")?.byKind.text).toBe(0);
-    });
+      // Seeding 2,050 students alone takes seconds on a busy machine.
+    }, 20_000);
 
     it("says the class is too large, and asks Logs nothing, when it would take more than sixteen requests", async () => {
       // Five chunks of accounts by four of agents is twenty requests.

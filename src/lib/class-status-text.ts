@@ -24,3 +24,14 @@ export function rangesSummary(red: number, yellow: number, t: Translate): string
     t("已達標 {0}", [rangeText(ranges.green, t)]),
   ].join(" · ");
 }
+
+/**
+ * The selector's text for each agent: the name and the project, plus the id when two agents would read the same. A
+ * string, because the select announces a string label and otherwise reads out the value, the agent's id.
+ */
+export function agentLabels(agents: readonly { id: string; name: string; projectName: string }[], t: Translate): Map<string, string> {
+  const base = (agent: (typeof agents)[number]) => t("{0}（{1}）", [agent.name, agent.projectName]);
+  const seen = new Map<string, number>();
+  for (const agent of agents) seen.set(base(agent), (seen.get(base(agent)) ?? 0) + 1);
+  return new Map(agents.map((agent) => [agent.id, (seen.get(base(agent)) ?? 0) > 1 ? `${base(agent)} ${agent.id}` : base(agent)]));
+}

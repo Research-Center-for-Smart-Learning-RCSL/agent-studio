@@ -88,7 +88,8 @@ export function addUp(
       : "ready";
     const counts: StudentCounts = { rosterId: student.rosterId, studentNo: student.studentNo, name: student.name, state, ...emptyFigures(), byAgent: {} };
     if (state !== "ready" || student.boundSub === null) return counts;
-    for (const agent of [...classAgentIds, ...(own ?? [])]) counts.byAgent[agent] ??= emptyFigures();
+    // Defined, not assigned: an id is never "__proto__" today, but a key that is one must not reach the prototype.
+    counts.byAgent = Object.fromEntries([...new Set([...classAgentIds, ...(own ?? [])])].map((agent) => [agent, emptyFigures()]));
     for (const item of byAccount.get(student.boundSub) ?? []) {
       const ofAgent = Object.hasOwn(counts.byAgent, item.agent) ? counts.byAgent[item.agent] : undefined;
       if (!ofAgent) continue;

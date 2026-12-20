@@ -52,7 +52,7 @@ export type StudentCounts = Figures & {
   byAgent: Record<string, Figures>;
 };
 
-/** A row as the tab and the file show it. The per-agent figures stay on the server: `targets` already says what they mean. */
+/** A row as the tab and the file show it. It leaves the per-agent figures out, as `targets` already says what they mean; only the comparison (`MatrixRow`) carries them. */
 export type ReportRow = Omit<StudentCounts, "byAgent"> & {
   /** The valid interactions the class counts: the kinds the teacher left ticked, added up. */
   effective: number;
@@ -162,4 +162,51 @@ export function periodBounds(from: string | null, to: string | null): { since?: 
     bounds.until = `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}T00:00:00+08:00`;
   }
   return bounds;
+}
+
+/** One agent for one student in the comparison: that agent's count and its status, or null when the student was not given it. */
+export type MatrixCell = { effective: number; light: Light } | null;
+
+export type MatrixRow = Pick<ReportRow, "rosterId" | "studentNo" | "name" | "state" | "light" | "targets"> & {
+  /** For every agent compared, keyed by id. Empty for a student who cannot be looked up, who has no figures at all. */
+  cells: Record<string, MatrixCell>;
+};
+
+/**
+ * The comparison of every agent side by side (issue #97): one row per student, one cell per agent with that agent's count
+ * against its own thresholds. The row also keeps the overall status and the targets count of the overview, from the
+ * same rule, so the two views never disagree.
+ */
+export function matrixRows(students: readonly StudentCounts[], settings: ReportSettings, agentIds: readonly string[]): MatrixRow[] {
+  const overview = reportRows(students, settings);
+  return students.map((student, index) => {
+    const { rosterId, studentNo, name, state, light, targets } = overview[index];
+    const countable = state === "ready" || state === "noAgents";
+    // Built with fromEntries, which defines each key, so an id like "__proto__" stays a key and never a prototype.
+    const cells: Record<string, MatrixCell> = Object.fromEntries(
+      countable
+        ? agentIds.map((agentId): [string, MatrixCell] => {
+            const figures = state === "ready" && Object.hasOwn(student.byAgent, agentId) ? student.byAgent[agentId] : undefined;
+            if (!figures) return [agentId, null];
+            const effective = countedOf(figures, settings.countedInputs);
+            const { redThreshold, yellowThreshold } = thresholdsFor(settings, agentId);
+            return [agentId, { effective, light: lightOf(effective, redThreshold, yellowThreshold) }];
+          })
+        : [],
+    );
+    return { rosterId, studentNo, name, state, light, targets, cells };
+  });
+}
+
+/**
+ * For each agent, how many students reached its target out of those who were given it and can be counted. `of` is 0
+ * when nobody can be: the rate is then unknown, not 0%.
+ */
+export function matrixAttainment(rows: readonly MatrixRow[], agentIds: readonly string[]): Record<string, { met: number; of: number }> {
+  return Object.fromEntries(
+    agentIds.map((agentId) => {
+      const cells = rows.map((row) => (Object.hasOwn(row.cells, agentId) ? row.cells[agentId] : null)).filter((cell): cell is NonNullable<MatrixCell> => cell !== null);
+      return [agentId, { met: cells.filter((cell) => cell.light === "green").length, of: cells.length }];
+    }),
+  );
 }

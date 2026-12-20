@@ -64,6 +64,8 @@ export function sheetNames(names: readonly string[]): string[] {
 const STYLE_PLAIN = 0;
 const STYLE_QUOTED = 1;
 const STYLE_HEADING = 2;
+// Headings can hold text others wrote (an agent's name heads a column of the comparison), so they are guarded too.
+const STYLE_HEADING_QUOTED = 3;
 
 function sheetXml(sheet: XlsxSheet): string {
   if (sheet.rows.length > MAX_ROWS) throw new Error("too many rows for a worksheet");
@@ -86,7 +88,8 @@ function sheetXml(sheet: XlsxSheet): string {
         return [`<c r="${ref}"${r < headingRows ? ` s="${STYLE_HEADING}"` : ""}><v>${cell}</v></c>`];
       }
       const text = capText(cell.replace(NOT_XML, ""));
-      const style = r < headingRows ? STYLE_HEADING : FORMULA_START.test(text) ? STYLE_QUOTED : STYLE_PLAIN;
+      const quoted = FORMULA_START.test(text);
+      const style = r < headingRows ? (quoted ? STYLE_HEADING_QUOTED : STYLE_HEADING) : quoted ? STYLE_QUOTED : STYLE_PLAIN;
       return [`<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ""}><is><t xml:space="preserve">${xmlText(text)}</t></is></c>`];
     });
     return `<row r="${r + 1}">${cells.join("")}</row>`;
@@ -95,7 +98,7 @@ function sheetXml(sheet: XlsxSheet): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="${dimension}"/>${view}${cols}<sheetData>${rows.join("")}</sheetData></worksheet>`;
 }
 
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" quotePrefix="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" quotePrefix="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1" quotePrefix="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
 /** A workbook of one or more sheets as .xlsx bytes. Text goes in as strings only: there is no way to write a formula. */
 export function xlsx(sheets: readonly XlsxSheet[]): Uint8Array {

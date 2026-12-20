@@ -42,9 +42,13 @@ describe("xlsx", () => {
     const quoted = (ref: string) => /quotePrefix="1"/.test(xfs[sheet.cells.get(ref)!.style]);
     expect(quoted("A2")).toBe(true);
     expect(quoted("C2")).toBe(true);
+    // A heading may carry a name someone else typed: it is guarded and still bold.
+    expect(quoted("A1")).toBe(true);
+    expect(/fontId="1"/.test(xfs[sheet.cells.get("A1")!.style])).toBe(true);
     expect(/numFmtId="49"/.test(xfs[sheet.cells.get("A2")!.style])).toBe(true);
-    for (const ref of ["A1", "B1", "B2", "D2"]) expect(quoted(ref), ref).toBe(false);
-    expect(xfs.filter((xf) => /quotePrefix="1"/.test(xf))).toHaveLength(1);
+    for (const ref of ["B1", "B2", "D2"]) expect(quoted(ref), ref).toBe(false);
+    expect(/fontId="1"/.test(xfs[sheet.cells.get("B1")!.style])).toBe(true);
+    expect(xfs.filter((xf) => /quotePrefix="1"/.test(xf))).toHaveLength(2);
   });
 
   it("states the used range and one workbook view, which the sheet view refers to", () => {

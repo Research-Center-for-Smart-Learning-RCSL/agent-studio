@@ -77,7 +77,7 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
   const giveClass = (classId: string, agentId: string) => sql("insert into class_agents (class_id, agent_id) values ($1,$2)", [classId, agentId]);
 
   async function workbook(classId: string, viewer = t1) {
-    const result = await lib.exportClassResults(viewer, classId, t, null, NOW);
+    const result = await lib.exportClassResults(viewer, classId, t, {}, NOW);
     if (result.status !== "ok") throw new Error(`not ok: ${result.status}`);
     return { result, sheets: readXlsx(result.bytes).sheets };
   }
@@ -137,7 +137,7 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
       await sql("insert into roster_agents (roster_id, agent_id) values ($1, 'a-own')", [ann]);
       await sql("insert into class_agent_thresholds (class_id, agent_id, red_threshold, yellow_threshold) values ($1, 'a-own', 1, 2)", [c]);
       usageAnswer = () => json({ items: [item("sub-1", "a-p1", 5, 2), item("sub-1", "a-own", 2, 1), item("sub-2", "a-own", 9, 1)] });
-      const result = await lib.exportClassResults(t1, c, t, "a-own", NOW);
+      const result = await lib.exportClassResults(t1, c, t, { agentId: "a-own" }, NOW);
       if (result.status !== "ok") throw new Error(result.status);
       const [table, about] = readXlsx(result.bytes).sheets;
       const rows = grid(table);
@@ -165,17 +165,45 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
       expect((await audit()).at(-1)?.detail).not.toHaveProperty("agent");
     });
 
+    it("exports every agent side by side, with each agent's thresholds, and records the view", async () => {
+      const c = await make();
+      await sql("update classes set counted_inputs = '[\"text\"]' where id = $1", [c]);
+      await giveClass(c, "a-p1");
+      const ann = await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
+      await student(c, "2", "Bob", await bindable("s2@example.com", "sub-2"));
+      await student(c, "3", "Unbound");
+      await sql("insert into roster_agents (roster_id, agent_id) values ($1, 'a-own')", [ann]);
+      await sql("insert into class_agent_thresholds (class_id, agent_id, red_threshold, yellow_threshold) values ($1, 'a-own', 1, 2)", [c]);
+      usageAnswer = () => json({ items: [item("sub-1", "a-p1", 5, 2), item("sub-1", "a-own", 2, 1), item("sub-2", "a-own", 9, 1)] });
+      const result = await lib.exportClassResults(t1, c, t, { matrix: true, agentId: "a-own" }, NOW);
+      if (result.status !== "ok") throw new Error(result.status);
+      const [table, about] = readXlsx(result.bytes).sheets;
+      const rows = grid(table);
+      expect(rows[0]).toEqual(["學號", "姓名", "綁定狀態", "Alpha（Proj One）：互動次數", "Alpha（Proj One）：互動狀態", "Tutor/One（Proj One）：互動次數", "Tutor/One（Proj One）：互動狀態", "達標 Agent 數", "指派 Agent 數"]);
+      // Bob's 9 with a-own are not his: it is Ann's alone.
+      expect(rows[1]).toEqual(["1", "Ann", "已綁定", 5, "持續觀察", 2, "已達標", 1, 2]);
+      expect(rows[2]).toEqual(["2", "Bob", "已綁定", 0, "需要關注", null, "未指派", 0, 1]);
+      expect(rows[3]).toEqual(["3", "Unbound", "未綁定", null, null, null, null, null, null]);
+      const header = grid(about).findIndex((row) => row[0] === "Agent");
+      expect(grid(about)[header + 1]).toEqual(["Alpha（Proj One）", "需要關注 0–2 次 · 持續觀察 3–5 次 · 已達標 6 次以上 （沿用班級門檻）", 0, 2, "0/2"]);
+      expect(grid(about)[header + 2]).toEqual(["Tutor/One（Proj One）", "需要關注 0 次 · 持續觀察 1 次 · 已達標 2 次以上 （此 Agent 自訂）", 1, 1, "1/1"]);
+      expect(result.fileName).toBe("Section A_互動統計_Agent 比較_2026-12-13.xlsx");
+      // Counted on every agent, as the overview does, whatever agent was named beside the comparison.
+      expect((await audit()).at(-1)?.detail).toEqual({ rows: 3, ready: 2, unbound: 1, noAccount: 0, noAgents: 0, notAssigned: 0, view: "matrix" });
+      expect((await audit()).at(-1)?.detail).not.toHaveProperty("agent");
+    });
+
     it("refuses an agent the class does not have, before asking Logs or recording anything", async () => {
       const c = await make();
       await giveClass(c, "a-p1");
       await student(c, "1", "Ann", await bindable("s1@example.com", "sub-1"));
       const other = await make(t1, "Other");
       await giveClass(other, "a-else");
-      for (const agent of ["a-else", "a-own", "nope"]) expect(await lib.exportClassResults(t1, c, t, agent, NOW)).toEqual({ status: "badAgent" });
+      for (const agent of ["a-else", "a-own", "nope"]) expect(await lib.exportClassResults(t1, c, t, { agentId: agent }, NOW)).toEqual({ status: "badAgent" });
       // A stranger still learns nothing about the class, whichever agent they name, and no agent says a class exists.
-      expect(await lib.exportClassResults(t2, c, t, "a-p1", NOW)).toEqual({ status: "notFound" });
-      expect(await lib.exportClassResults(t2, c, t, "nope", NOW)).toEqual({ status: "notFound" });
-      expect(await lib.exportClassResults(t1, "00000000-0000-4000-8000-000000000000", t, "a-p1", NOW)).toEqual({ status: "notFound" });
+      expect(await lib.exportClassResults(t2, c, t, { agentId: "a-p1" }, NOW)).toEqual({ status: "notFound" });
+      expect(await lib.exportClassResults(t2, c, t, { agentId: "nope" }, NOW)).toEqual({ status: "notFound" });
+      expect(await lib.exportClassResults(t1, "00000000-0000-4000-8000-000000000000", t, { agentId: "a-p1" }, NOW)).toEqual({ status: "notFound" });
       expect(usageCalls).toBe(0);
       expect(await audit()).toEqual([]);
     });
@@ -213,12 +241,12 @@ describe.skipIf(!url)("the results of a class as a workbook", () => {
       throw new Error("audit down");
     });
     try {
-      await expect(lib.exportClassResults(t1, c, t, null, NOW)).rejects.toThrow("audit down");
+      await expect(lib.exportClassResults(t1, c, t, {}, NOW)).rejects.toThrow("audit down");
     } finally {
       spy.mockRestore();
     }
     expect(await audit()).toEqual([]);
-    expect((await lib.exportClassResults(t1, c, t, null, NOW)).status).toBe("ok");
+    expect((await lib.exportClassResults(t1, c, t, {}, NOW)).status).toBe("ok");
     expect(await audit()).toHaveLength(1);
   });
 

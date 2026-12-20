@@ -6,7 +6,7 @@ import { listAssignableAgents, listAssignedAgents } from "@/lib/class-agents";
 import { listStudentAgents } from "@/lib/class-student-agents";
 import { listTeachers } from "@/lib/class-teachers";
 import { getClass } from "@/lib/classes";
-import { agentThresholdMap, reportRows, thresholdsFor } from "@/lib/class-report";
+import { agentThresholdMap, matrixAttainment, matrixRows, reportRows, thresholdsFor } from "@/lib/class-report";
 import { listStatsAgents } from "@/lib/class-stats-agents";
 import { getClassUsage } from "@/lib/class-usage";
 import { getTranslator } from "@/lib/i18n-server";
@@ -33,10 +33,16 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
   const usage = tab === "results" ? await getClassUsage(user, row.id) : null;
   if (tab === "results" && !usage) notFound();
   const statsAgents = tab === "results" || tab === "settings" ? await listStatsAgents(user, row.id) : [];
-  const wantedAgent = typeof search.agent === "string" && search.agent !== "" ? search.agent : null;
+  // With no agent to compare there is no comparison, and no selector to leave it by: the overview stands in.
+  const matrixView = search.view === "matrix" && statsAgents.length > 0;
+  // The comparison already holds every agent, so an agent named beside it is not a scope.
+  const wantedAgent = !matrixView && typeof search.agent === "string" && search.agent !== "" ? search.agent : null;
   const scoped = wantedAgent === null ? null : (statsAgents.find((agent) => agent.id === wantedAgent) ?? null);
   const reportSettings = { ...row, agentThresholds: agentThresholdMap(statsAgents) };
   const shownThresholds = scoped ? thresholdsFor(reportSettings, scoped.id) : row;
+  const agentIds = statsAgents.map((agent) => agent.id);
+  const matrixRowsOk = matrixView && usage?.status === "ok" ? matrixRows(usage.students, reportSettings, agentIds) : null;
+  const matrixData = matrixView ? { rows: matrixRowsOk ?? [], attainment: matrixRowsOk ? matrixAttainment(matrixRowsOk, agentIds) : {} } : null;
   return (
     <section className={styles.page}>
       <Link className={styles.back} href="/classes">{t("返回班級列表")}</Link>
@@ -62,6 +68,7 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
           classId={row.id}
           agents={statsAgents.map(({ id, name, projectName, classWide, students, thresholds }) => ({ id, name, projectName, classWide, students, own: thresholds !== null }))}
           agentId={scoped?.id ?? null}
+          matrix={matrixData}
           unknownAgent={wantedAgent !== null && scoped === null}
           ownThresholds={scoped?.thresholds != null}
           status={usage.status}
