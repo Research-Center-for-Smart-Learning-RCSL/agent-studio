@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Table, Tag } from "antd";
 import { MinusCircleOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
@@ -16,7 +17,26 @@ type Props = {
   /** Every student, for the empty text. */
   total: number;
   attainment: Record<string, { met: number; of: number }>;
+  /** Where the heading and the rate row stay while the students scroll: below the page's own header, or inside a box of their own. */
+  sticky: { offsetHeader: number; getContainer?: () => HTMLElement | Window };
 };
+
+/**
+ * How tall the page's header is, for a table heading to stay just below it. The header wraps onto more lines on a narrow
+ * screen, so it is measured rather than assumed; 0 where it does not stay at the top.
+ */
+export function useStudioHeaderHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const header = document.querySelector(".studio-header");
+    if (!header) return;
+    const measure = () => setHeight(getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().height : 0);
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+  return height;
+}
 
 const cellOf = (row: MatrixRow, agentId: string): MatrixCell | undefined => (Object.hasOwn(row.cells, agentId) ? row.cells[agentId] : undefined);
 
@@ -25,7 +45,7 @@ const cellOf = (row: MatrixRow, agentId: string): MatrixCell | undefined => (Obj
  * scroll sideways. A cell is the count and status for that agent, "not given" when the student does not have it, and a
  * dash when the student cannot be looked up at all; the last two never enter the attainment row.
  */
-export function MatrixTable({ agents, rows, total, attainment }: Props) {
+export function MatrixTable({ agents, rows, total, attainment, sticky }: Props) {
   const { t } = useI18n();
   const lightLabel = statusLabels(t);
   const noFigures = (
@@ -43,6 +63,7 @@ export function MatrixTable({ agents, rows, total, attainment }: Props) {
       dataSource={rows}
       locale={{ emptyText: total === 0 ? t("名單還是空的。") : t("沒有符合的學生。") }}
       scroll={{ x: "max-content" }}
+      sticky={sticky}
       columns={[
         { title: <span className={styles.matrixNo}>{t("學號")}</span>, dataIndex: "studentNo", fixed: "left" },
         // The row's header, so a screen reader moving down an agent's column says whose count it is.

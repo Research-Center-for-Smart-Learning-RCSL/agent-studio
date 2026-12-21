@@ -9,7 +9,8 @@ import { grid, readXlsx } from "./support/read-xlsx";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("../src/lib/i18n-client", () => ({ useI18n: () => ({ t: (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i: string) => String(values[Number(i)])) }) }));
 
-const { MATRIX_VALUE, ResultsPanel, resultsHref, scopeHref } = await import("../src/app/(app)/classes/[id]/results-panel");
+const { MATRIX_VALUE, MatrixFullscreen, ResultsPanel, resultsHref, scopeHref } = await import("../src/app/(app)/classes/[id]/results-panel");
+const { MatrixTable } = await import("../src/app/(app)/classes/[id]/matrix-table");
 
 const t = (key: string, values: unknown[] = []) => key.replace(/\{(\d+)\}/g, (_, i: string) => String(values[Number(i)]));
 const usage = (account: string, agent: string, text: number): UsageItem => ({ account, agent, turns: { text }, conversations: text > 0 ? 1 : 0, lastUsed: text > 0 ? "2026-12-02T10:00:00.000+08:00" : null });
@@ -146,6 +147,33 @@ describe("the comparison on the tab", () => {
     expect(html).toContain("最下面的達標率也一律算全班");
     // The comparison is about each agent's thresholds, so its settings link goes to them.
     expect(html).toContain('href="/classes/c?tab=settings#agent-thresholds"');
+  });
+
+  it("keeps its heading below the page's header and its rate row at the bottom while the students scroll", () => {
+    const rows = matrixRows(counts, settings, ids);
+    const html = renderToStaticMarkup(
+      <MatrixTable agents={ids.map((id) => ({ id, label: id }))} rows={rows} total={rows.length} attainment={matrixAttainment(rows, ids)} sticky={{ offsetHeader: 68 }} />,
+    );
+    expect(html).toMatch(/<div style="[^"]*top:68px[^"]*" class="ant-table-header ant-table-sticky-holder"><table[^>]*>(?:(?!<\/table>)[\s\S])*<thead/);
+    expect(html).toMatch(/<div style="[^"]*bottom:0[^"]*" class="ant-table-summary ant-table-sticky-holder"><table[^>]*>(?:(?!<\/table>)[\s\S])*全班達標率/);
+  });
+
+  it("opens full screen from the comparison alone", () => {
+    expect(render()).toContain("全螢幕檢視");
+    const one = renderToStaticMarkup(
+      <ResultsPanel classId="c" agents={agents} agentId={null} unknownAgent={false} ownThresholds={false} status="ok" noAgents={false}
+        rows={reportRows(counts, settings)} redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={["text"]} />,
+    );
+    expect(one).not.toContain("全螢幕檢視");
+  });
+
+  it("puts the period line and the search above the students' own scrolling box in full screen", () => {
+    const html = renderToStaticMarkup(
+      <MatrixFullscreen line={<p>line</p>} search={<input aria-label="search" />} boxRef={() => {}}>
+        <table />
+      </MatrixFullscreen>,
+    );
+    expect(html).toMatch(/^<p>line<\/p><input aria-label="search"\/><div class="[^"]*fullscreenScroll[^"]*"><table><\/table><\/div>$/);
   });
 
   it("has an address of its own that drops any agent", () => {
