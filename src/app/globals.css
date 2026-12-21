@@ -245,9 +245,13 @@ a {
   padding-block-start: clamp(12px, 2vw, 22px);
 }
 
-.studio-main:has(.studio-logs),
-.studio-main:has(.class-detail) {
+.studio-main:has(.studio-logs) {
   padding-block-start: 6px;
+}
+
+/* A class's page opens with its name, which reads cramped right under the header or the announcement. */
+.studio-main:has(.class-detail) {
+  padding-block-start: 16px;
 }
 
 .studio-panel {
