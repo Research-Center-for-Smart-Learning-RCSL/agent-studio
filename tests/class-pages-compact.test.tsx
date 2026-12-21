@@ -76,7 +76,7 @@ describe("details behind an icon", () => {
     expectTip(settings, "說明：統計期間", ["以台北時間計，兩天都計入；留空表示不限。"]);
     expectTip(settings, "說明：哪些輸入算一次互動", [
       "一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。",
-      "只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：按下綠色的 Next 按鈕。其他輸入在網頁和實體機器人上都能用。",
+      "標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。",
       "只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。",
     ]);
     expectTip(settings, "說明：互動警示門檻", [
@@ -121,7 +121,7 @@ describe("details behind an icon", () => {
     for (const name of [["name"], ["redThreshold"], ["statsTo"]]) expect(isFoldedField(name), name[0]).toBe(false);
   });
 
-  it("list each agent's thresholds on one line, without tagging where each input works", () => {
+  it("list each agent's thresholds on one line", () => {
     const row = (name: string) => settings.match(new RegExp(`<li role="group"[^>]*>(?:(?!</li>)[\\s\\S])*${name}[\\s\\S]*?</li>`))![0];
     expect(row("English")).toContain("沿用班級門檻（3 與 6 次）");
     expect(row("English")).not.toContain("<input class=\"ant-input-number");
@@ -130,7 +130,18 @@ describe("details behind an icon", () => {
     expect(row("Tutor")).not.toContain("沿用班級");
     // The column names, for the eye only: each field already names its agent.
     expect(settings).toMatch(/<div class="[^"]*agentThresholdHeader[^"]*" aria-hidden="true"><span><\/span><span><\/span><span>持續觀察起點<\/span><span>達標次數<\/span><\/div>/);
-    expect(settings).not.toMatch(/ant-tag[^"]*"[^>]*>(網頁|機器人)</);
+  });
+
+  it("tag each input with where it can be used", () => {
+    const tagsOf = (label: string) => {
+      const box = settings.match(new RegExp(`<label[^>]*ant-checkbox-wrapper[^>]*>(?:(?!</label>)[\\s\\S])*${label}(?:(?!</label>)[\\s\\S])*</label>`));
+      if (!box) throw new Error(`no input ${label}`);
+      return [...box[0].matchAll(/ant-tag[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    };
+    expect(tagsOf("打字、說話")).toEqual(["網頁", "機器人"]);
+    expect(tagsOf("按下綠色的 Next 按鈕")).toEqual(["網頁"]);
+    expect(tagsOf("摸機器人的身體部位")).toEqual(["網頁", "機器人"]);
+    expect(tagsOf("傳送圖片或檔案")).toEqual(["網頁", "機器人"]);
   });
 
   it("put the co-teachers and archiving in a column beside the form", () => {

@@ -39,15 +39,20 @@ a.card:hover { border-color: var(--studio-accent); }
 .empty { padding: 28px 16px; text-align: center; color: var(--studio-muted); background: #fff; border: 1px dashed var(--studio-border); border-radius: 10px; }
 
 .back { color: var(--studio-muted); font-size: 14px; }
-.facts { display: grid; gap: 6px; margin: 0; }
-/* Facts side by side, so a few short values do not each take a line of the page. */
-.factsRow { display: flex; flex-wrap: wrap; gap: 6px 32px; }
-.facts dt { color: var(--studio-muted); font-size: 13px; }
-.facts dd { margin: 0; font-size: 16px; }
+/* The class's name and facts on one line; the facts wrap below the name only when the row runs out. */
+.classHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.classHead .back::before { content: "‹ "; }
+.classFacts { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; padding: 3px 4px; border: 1px solid var(--studio-border); border-radius: 8px; background: #fff; font-size: 14px; }
+.classFacts > div { display: flex; align-items: baseline; gap: 6px; padding: 0 10px; }
+.classFacts > div + div { border-inline-start: 1px solid var(--studio-border); }
+.classFacts dt { color: var(--studio-muted); font-size: 13px; }
+.classFacts dd { margin: 0; }
 
 .roster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 4px; }
 .sectionTitle { margin: 0; font-size: 18px; }
 .hint { margin: 0; color: var(--studio-muted); font-size: 14px; }
+.envTags { white-space: nowrap; }
+.envTag { margin-inline-end: 4px; font-size: 12px; }
 .selectionBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #f0f5ff; border: 1px solid #adc6ff; border-radius: 8px; }
 .previewBlock { display: grid; gap: 8px; margin-top: 12px; }
 .errorRow td { background: #fff1f0; }

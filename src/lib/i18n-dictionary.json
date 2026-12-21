@@ -1304,7 +1304,7 @@
     "{0} 個 Agent 自訂門檻": "Agents with custom thresholds: {0}",
     "各 Agent 沿用班級門檻": "Every agent uses the class thresholds",
     "一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。": "An interaction is one turn the Agent answered successfully in which the student's input was not empty; only the ticked inputs count.",
-    "只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：{0}。其他輸入在網頁和實體機器人上都能用。": "Only on the web (agent.rcsl.online in a browser): {0}. The other inputs work both on the web and on the physical robot.",
+    "標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。": "The tags show where an input can be used: the web (agent.rcsl.online in a browser) or the physical robot.",
     "每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：{0}": "Each agent uses its own thresholds; agents without custom thresholds use the class thresholds: {0}",
     "沿用班級門檻（{0} 與 {1} 次）": "Same as the class ({0} and {1})",
     "「沒有狀態」是未綁定、帳號未知或沒有被指派 agent 的學生。": "“No status” is a student who is not bound, whose account is unknown, or who was not given an agent."
@@ -2614,7 +2614,7 @@
     "{0} 個 Agent 自訂門檻": "Agenci z własnymi progami: {0}",
     "各 Agent 沿用班級門檻": "Wszyscy agenci używają progów klasy",
     "一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。": "Interakcja to jedna tura, na którą Agent odpowiedział pomyślnie i w której dane ucznia nie były puste; liczą się tylko zaznaczone rodzaje danych.",
-    "只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：{0}。其他輸入在網頁和實體機器人上都能用。": "Tylko na stronie internetowej (agent.rcsl.online w przeglądarce): {0}. Pozostałe rodzaje danych działają zarówno na stronie, jak i na fizycznym robocie.",
+    "標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。": "Etykiety pokazują, gdzie można ich użyć: na stronie internetowej (agent.rcsl.online w przeglądarce) lub na fizycznym robocie.",
     "每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：{0}": "Każdy agent używa własnych progów; agenci bez własnych progów używają progów klasy: {0}",
     "沿用班級門檻（{0} 與 {1} 次）": "Takie jak dla klasy ({0} i {1})",
     "「沒有狀態」是未綁定、帳號未知或沒有被指派 agent 的學生。": "„Bez statusu” to uczeń niepowiązany, z nieznanym kontem lub bez przydzielonego agenta."

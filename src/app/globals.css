@@ -245,7 +245,8 @@ a {
   padding-block-start: clamp(12px, 2vw, 22px);
 }
 
-.studio-main:has(.studio-logs) {
+.studio-main:has(.studio-logs),
+.studio-main:has(.class-detail) {
   padding-block-start: 6px;
 }
 
