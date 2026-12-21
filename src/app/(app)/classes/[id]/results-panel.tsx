@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, Input, Select, Table, Tag } from "antd";
-import { MinusCircleOutlined, SearchOutlined } from "@ant-design/icons";
+import { Alert, Button, Input, Modal, Select, Table, Tag } from "antd";
+import { FullscreenOutlined, MinusCircleOutlined, SearchOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
 import { lightCounts, type Light, type MatrixRow, type ReportRow } from "@/lib/class-report";
 import { agentLabels, rangesSummary, statusLabels } from "@/lib/class-status-text";
-import { MatrixTable } from "./matrix-table";
+import { MatrixTable, useStudioHeaderHeight, type MatrixSort } from "./matrix-table";
 import { ResultsDownloadButton } from "./results-download-button";
 import { agentThresholdsHref, interactionSettingsHref } from "./class-tabs";
 import { LIGHT_ICON, StatusTag } from "./status-tag";
@@ -123,12 +123,32 @@ export const rowExpansion = (countedInputs: readonly ClassInputKind[]) => ({
   expandedRowRender: (row: ReportRow) => <RowDetails row={row} countedInputs={countedInputs} />,
 });
 
+/** The comparison on its own over the whole window: the period and thresholds, the search, and the students scrolling under a fixed heading and rate row. */
+export function MatrixFullscreen({ line, search, boxRef, children }: { line: ReactNode; search: ReactNode; boxRef: (box: HTMLDivElement | null) => void; children: ReactNode }) {
+  return (
+    <>
+      {line}
+      {search}
+      <div ref={boxRef} className={styles.fullscreenScroll}>
+        {children}
+      </div>
+    </>
+  );
+}
+
 export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownAgent, ownThresholds, status, noAgents, rows, redThreshold, yellowThreshold, statsFrom, statsTo, countedInputs }: Props) {
   const { t } = useI18n();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [fullscreen, setFullscreen] = useState(false);
+  const [matrixSort, setMatrixSort] = useState<MatrixSort>(null);
+  // Back or forward can leave the comparison with the view open; coming back to it must not reopen it unasked.
+  if (fullscreen && !matrix) setFullscreen(false);
+  // A state, not a ref: the table must re-render once the box it scrolls in exists.
+  const [fullscreenBox, setFullscreenBox] = useState<HTMLDivElement | null>(null);
+  const headerHeight = useStudioHeaderHeight();
   const counts = cardCounts(rows);
   const shown = filterRows(rows, query, statusFilter);
   const overall = agentId === null && matrix === null;
@@ -148,6 +168,30 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
           : status === "rejected"
             ? t("Logs 拒絕了這次查詢，重新整理也不會改變，請通知管理員。")
             : null;
+
+  // Short and always in view: a teacher must not read the figures as covering the robot.
+  const statsLine = (
+    <p className={styles.statsLine}>
+      {period} · {t("只計網頁上、有指派的 Agent（機器人尚未計入）")} ·{" "}
+      {matrix
+        ? t("每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：{0}", [
+            rangesSummary(redThreshold, yellowThreshold, t) + (ownCount > 0 ? ` ${t("（{0} 個 Agent 另有自訂門檻）", [ownCount])}` : ""),
+          ])
+        : t("{0}：{1}", [
+            t("互動警示門檻"),
+            rangesSummary(redThreshold, yellowThreshold, t) +
+              (agentId !== null ? ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}` : "") +
+              (overall && ownCount > 0 ? ` ${t("（{0} 個 Agent 另有自訂門檻，用於「達標 Agent」）", [ownCount])}` : ""),
+          ])}{" "}
+      <Link href={overall ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
+    </p>
+  );
+  const search = (
+    <div className={styles.search}>
+      <Input allowClear prefix={<SearchOutlined aria-hidden />} placeholder={t("搜尋學號或姓名")} aria-label={t("搜尋學號或姓名")} value={query} onChange={(event) => setQuery(event.target.value)} />
+    </div>
+  );
+  const matrixAgents = agents.map((agent) => ({ id: agent.id, label: labels.get(agent.id) ?? agent.name }));
 
   return (
     <div className={styles.results} aria-busy={pending}>
@@ -209,28 +253,17 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
           </div>
         )}
       </div>
-      {/* Short and always in view: a teacher must not read the figures as covering the robot. */}
-      <p className={styles.statsLine}>
-        {period} · {t("只計網頁上、有指派的 Agent（機器人尚未計入）")} ·{" "}
-        {matrix
-          ? t("每個 Agent 用自己的門檻，沒有自訂的沿用班級門檻：{0}", [
-              rangesSummary(redThreshold, yellowThreshold, t) + (ownCount > 0 ? ` ${t("（{0} 個 Agent 另有自訂門檻）", [ownCount])}` : ""),
-            ])
-          : t("{0}：{1}", [
-              t("互動警示門檻"),
-              rangesSummary(redThreshold, yellowThreshold, t) +
-                (agentId !== null ? ` ${ownThresholds ? t("（此 Agent 自訂）") : t("（沿用班級門檻）")}` : "") +
-                (overall && ownCount > 0 ? ` ${t("（{0} 個 Agent 另有自訂門檻，用於「達標 Agent」）", [ownCount])}` : ""),
-            ])}{" "}
-        <Link href={overall ? interactionSettingsHref(classId) : agentThresholdsHref(classId)}>{t("統計設定")}</Link>
-      </p>
+      {statsLine}
       {status === "ok" && (
         <>
           <div className={styles.tools}>
-            <div className={styles.search}>
-              <Input allowClear prefix={<SearchOutlined aria-hidden />} placeholder={t("搜尋學號或姓名")} aria-label={t("搜尋學號或姓名")} value={query} onChange={(event) => setQuery(event.target.value)} />
-            </div>
+            {search}
             <ResultsDownloadButton classId={classId} agentId={agentId} view={matrix ? "matrix" : "table"} />
+            {matrix && matrix.rows.length > 0 && (
+              <Button icon={<FullscreenOutlined aria-hidden />} onClick={() => setFullscreen(true)}>
+                {t("全螢幕檢視")}
+              </Button>
+            )}
             <span className={styles.toolsNote}>
               <span role="status">{shownText}</span>
               <InfoTip
@@ -251,7 +284,25 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
             </span>
           </div>
           {matrix ? (
-            <MatrixTable agents={agents.map((agent) => ({ id: agent.id, label: labels.get(agent.id) ?? agent.name }))} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} />
+            <>
+              <MatrixTable agents={matrixAgents} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} sticky={{ offsetHeader: headerHeight }} sort={matrixSort} onSortChange={setMatrixSort} />
+              {/* Above the page's header and sidebar (z-index up to 1060); antd warns once its popups inside would pass 2100. */}
+              <Modal
+                open={fullscreen}
+                onCancel={() => setFullscreen(false)}
+                title={t("比較所有 Agent")}
+                footer={null}
+                width="calc(100vw - 24px)"
+                zIndex={1100}
+                destroyOnHidden
+                style={{ maxWidth: "none", top: 12 }}
+                classNames={{ container: styles.fullscreenContainer, body: styles.fullscreenBody, close: styles.fullscreenClose }}
+              >
+                <MatrixFullscreen line={statsLine} search={search} boxRef={setFullscreenBox}>
+                  <MatrixTable agents={matrixAgents} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} sticky={{ offsetHeader: 0, getContainer: () => fullscreenBox ?? window }} sort={matrixSort} onSortChange={setMatrixSort} />
+                </MatrixFullscreen>
+              </Modal>
+            </>
           ) : (
           <Table<ReportRow>
             className={styles.resultsTable}
