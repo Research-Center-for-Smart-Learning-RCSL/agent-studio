@@ -2577,7 +2577,7 @@
     "{0} 位達標，共 {1} 位": "Cel osiągnęło {0} z {1} uczniów",
     "下載矩陣 Excel": "Pobierz plik Excel z porównaniem",
     "比較所有 Agent（矩陣）": "Porównaj wszystkich agentów (tabela porównawcza)",
-    "比較所有 Agent": "Porównanie wszystkich agentów",
+    "比較所有 Agent": "Porównaj wszystkich agentów",
     "（{0} 個 Agent 另有自訂門檻）": "(agenci z własnymi progami: {0})",
     "每格是學生和這個 Agent 的互動次數與狀態，用這個 Agent 的門檻。「未指派」表示學生沒有這個 Agent，不算進最下面的達標率。": "Każda komórka to liczba interakcji ucznia z danym agentem i status według progów tego agenta. „Nie przydzielono” oznacza, że uczeń nie ma tego agenta; nie jest to wliczane do odsetka uczniów z osiągniętym celem na dole.",
     "{0}：互動次數": "{0}: interakcje",

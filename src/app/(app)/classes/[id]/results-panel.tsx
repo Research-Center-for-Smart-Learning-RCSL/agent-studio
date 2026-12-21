@@ -9,7 +9,7 @@ import { useI18n } from "@/lib/i18n-client";
 import { CLASS_INPUT_KINDS, type ClassInputKind } from "@/lib/class-settings";
 import { lightCounts, type Light, type MatrixRow, type ReportRow } from "@/lib/class-report";
 import { agentLabels, rangesSummary, statusLabels } from "@/lib/class-status-text";
-import { MatrixTable, useStudioHeaderHeight } from "./matrix-table";
+import { MatrixTable, useStudioHeaderHeight, type MatrixSort } from "./matrix-table";
 import { ResultsDownloadButton } from "./results-download-button";
 import { agentThresholdsHref, interactionSettingsHref } from "./class-tabs";
 import { LIGHT_ICON, StatusTag } from "./status-tag";
@@ -143,6 +143,9 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [fullscreen, setFullscreen] = useState(false);
+  const [matrixSort, setMatrixSort] = useState<MatrixSort>(null);
+  // Back or forward can leave the comparison with the view open; coming back to it must not reopen it unasked.
+  if (fullscreen && !matrix) setFullscreen(false);
   // A state, not a ref: the table must re-render once the box it scrolls in exists.
   const [fullscreenBox, setFullscreenBox] = useState<HTMLDivElement | null>(null);
   const headerHeight = useStudioHeaderHeight();
@@ -256,7 +259,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
           <div className={styles.tools}>
             {search}
             <ResultsDownloadButton classId={classId} agentId={agentId} view={matrix ? "matrix" : "table"} />
-            {matrix && (
+            {matrix && matrix.rows.length > 0 && (
               <Button icon={<FullscreenOutlined aria-hidden />} onClick={() => setFullscreen(true)}>
                 {t("全螢幕檢視")}
               </Button>
@@ -282,7 +285,7 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
           </div>
           {matrix ? (
             <>
-              <MatrixTable agents={matrixAgents} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} sticky={{ offsetHeader: headerHeight }} />
+              <MatrixTable agents={matrixAgents} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} sticky={{ offsetHeader: headerHeight }} sort={matrixSort} onSortChange={setMatrixSort} />
               {/* Above the page's header and sidebar (z-index up to 1060); antd warns once its popups inside would pass 2100. */}
               <Modal
                 open={fullscreen}
@@ -292,11 +295,11 @@ export function ResultsPanel({ classId, agents, agentId, matrix = null, unknownA
                 width="calc(100vw - 24px)"
                 zIndex={1100}
                 destroyOnHidden
-                style={{ maxWidth: "none", top: 12, paddingBottom: 0 }}
-                classNames={{ container: styles.fullscreenContainer, body: styles.fullscreenBody }}
+                style={{ maxWidth: "none", top: 12 }}
+                classNames={{ container: styles.fullscreenContainer, body: styles.fullscreenBody, close: styles.fullscreenClose }}
               >
                 <MatrixFullscreen line={statsLine} search={search} boxRef={setFullscreenBox}>
-                  <MatrixTable agents={matrixAgents} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} sticky={{ offsetHeader: 0, getContainer: () => fullscreenBox ?? window }} />
+                  <MatrixTable agents={matrixAgents} rows={shownMatrix} total={matrix.rows.length} attainment={matrix.attainment} sticky={{ offsetHeader: 0, getContainer: () => fullscreenBox ?? window }} sort={matrixSort} onSortChange={setMatrixSort} />
                 </MatrixFullscreen>
               </Modal>
             </>

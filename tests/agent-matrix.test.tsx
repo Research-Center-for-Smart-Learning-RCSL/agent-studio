@@ -103,31 +103,31 @@ describe("the comparison on the tab", () => {
 
   it("gives every cell its count and status, in words and in colour, and every student their targets", () => {
     const html = render();
-    expect(rowText(html, "A")).toBe("|A|Student A|18|18 次，已達標|0|0 次，需要關注|0|0 次，需要關注|1/3|1 個 Agent 達標，共 3 個|");
+    expect(rowText(html, "A")).toBe("|A|Student A|18|English（Lang）：18 次，已達標|0|Quiz（STEM） math：0 次，需要關注|0|Quiz（STEM） science：0 次，需要關注|1/3|1 個 Agent 達標，共 3 個|");
     expect(tagsOf(html, "A")).toEqual(["success", "error", "error"]);
-    expect(rowText(html, "C")).toBe("|C|Student C|4|4 次，持續觀察|4|4 次，持續觀察|4|4 次，持續觀察|0/3|0 個 Agent 達標，共 3 個|");
+    expect(rowText(html, "C")).toBe("|C|Student C|4|English（Lang）：4 次，持續觀察|4|Quiz（STEM） math：4 次，持續觀察|4|Quiz（STEM） science：4 次，持續觀察|0/3|0 個 Agent 達標，共 3 個|");
     expect(tagsOf(html, "C")).toEqual(["warning", "warning", "warning"]);
-    expect(rowText(html, "D")).toBe("|D|Student D|12|12 次，已達標|8|8 次，已達標|未指派|2/2|2 個 Agent 達標，共 2 個|");
+    expect(rowText(html, "D")).toBe("|D|Student D|12|English（Lang）：12 次，已達標|8|Quiz（STEM） math：8 次，已達標|未指派|Quiz（STEM） science：未指派|2/2|2 個 Agent 達標，共 2 個|");
   });
 
   it("tells a student who cannot be looked up, and one with no agent, from a zero", () => {
     const mixed = addUp([student("A"), student("U", null), { ...student("N"), boundSub: null }, student("E")], new Set(), new Map([["A", all]]), [usage("sub-A", "english", 0)]);
     const rows = matrixRows(mixed, settings, ids);
     const html = render(rows, matrixAttainment(rows, ids), reportRows(mixed, settings));
-    expect(rowText(html, "A")).toBe("|A|Student A|0|0 次，需要關注|0|0 次，需要關注|0|0 次，需要關注|0/3|0 個 Agent 達標，共 3 個|");
-    expect(rowText(html, "U")).toBe("|U|Student U|–|無資料|–|無資料|–|無資料|未綁定|");
-    expect(rowText(html, "N")).toBe("|N|Student N|–|無資料|–|無資料|–|無資料|帳號未知|");
-    expect(rowText(html, "E")).toBe("|E|Student E|未指派|未指派|未指派|未指派 agent|");
+    expect(rowText(html, "A")).toBe("|A|Student A|0|English（Lang）：0 次，需要關注|0|Quiz（STEM） math：0 次，需要關注|0|Quiz（STEM） science：0 次，需要關注|0/3|0 個 Agent 達標，共 3 個|");
+    expect(rowText(html, "U")).toBe("|U|Student U|–|English（Lang）：無資料|–|Quiz（STEM） math：無資料|–|Quiz（STEM） science：無資料|未綁定|");
+    expect(rowText(html, "N")).toBe("|N|Student N|–|English（Lang）：無資料|–|Quiz（STEM） math：無資料|–|Quiz（STEM） science：無資料|帳號未知|");
+    expect(rowText(html, "E")).toBe("|E|Student E|未指派|English（Lang）：未指派|未指派|Quiz（STEM） math：未指派|未指派|Quiz（STEM） science：未指派|未指派 agent|");
   });
 
   it("says each cell's status in words, the rate per agent, and unknown for an empty one", () => {
     const html = render();
     const summary = html.slice(html.indexOf("ant-table-summary"));
     expect(summary).toContain("全班達標率");
-    for (const [shown, said] of [["3/4", "3 位達標，共 4 位"], ["2/4", "2 位達標，共 4 位"], ["1/3", "1 位達標，共 3 位"]])
+    for (const [shown, said] of [["3/4", "English（Lang）：3 位達標，共 4 位"], ["2/4", "Quiz（STEM） math：2 位達標，共 4 位"], ["1/3", "Quiz（STEM） science：1 位達標，共 3 位"]])
       expect(summary).toContain(`<span aria-hidden="true">${shown}</span><span class="${summary.match(/class="([^"]*srOnly[^"]*)"/)![1]}">${said}</span>`);
     const empty = render(matrixRows(addUp([student("U", null)], all, new Map(), []), settings, ids));
-    expect(empty).toContain("無法計算");
+    expect(empty).toContain("English（Lang）：無法計算");
   });
 
   it("downloads the comparison, and leaves out the status filter and the overview's summary", () => {
@@ -152,10 +152,31 @@ describe("the comparison on the tab", () => {
   it("keeps its heading below the page's header and its rate row at the bottom while the students scroll", () => {
     const rows = matrixRows(counts, settings, ids);
     const html = renderToStaticMarkup(
-      <MatrixTable agents={ids.map((id) => ({ id, label: id }))} rows={rows} total={rows.length} attainment={matrixAttainment(rows, ids)} sticky={{ offsetHeader: 68 }} />,
+      <MatrixTable agents={ids.map((id) => ({ id, label: id }))} rows={rows} total={rows.length} attainment={matrixAttainment(rows, ids)} sticky={{ offsetHeader: 68 }} sort={null} onSortChange={() => {}} />,
     );
     expect(html).toMatch(/<div style="[^"]*top:68px[^"]*" class="ant-table-header ant-table-sticky-holder"><table[^>]*>(?:(?!<\/table>)[\s\S])*<thead/);
     expect(html).toMatch(/<div style="[^"]*bottom:0[^"]*" class="ant-table-summary ant-table-sticky-holder"><table[^>]*>(?:(?!<\/table>)[\s\S])*全班達標率/);
+  });
+
+  it("keeps the rates under their agents when no student is shown, by not fixing the rows apart", () => {
+    const rows = matrixRows(counts, settings, ids);
+    const table = (shown: typeof rows) =>
+      renderToStaticMarkup(
+        <MatrixTable agents={ids.map((id) => ({ id, label: id }))} rows={shown} total={rows.length} attainment={matrixAttainment(rows, ids)} sticky={{ offsetHeader: 68 }} sort={null} onSortChange={() => {}} />,
+      );
+    expect(table(rows)).toContain("ant-table-sticky-holder");
+    const none = table([]);
+    expect(none).not.toContain("ant-table-sticky-holder");
+    expect(none).toContain("全班達標率");
+  });
+
+  it("orders the students by the order the page keeps, so the full-screen view opens in it", () => {
+    const rows = matrixRows(counts, settings, ids);
+    const html = renderToStaticMarkup(
+      <MatrixTable agents={ids.map((id) => ({ id, label: id }))} rows={rows} total={rows.length} attainment={matrixAttainment(rows, ids)} sticky={{ offsetHeader: 0 }} sort={{ key: "english", order: "descend" }} onSortChange={() => {}} />,
+    );
+    expect([...html.matchAll(/data-row-key="([A-Z])"/g)].map((m) => m[1])).toEqual(["A", "D", "B", "C"]);
+    expect(html).toMatch(/<th[^>]*aria-sort="descending"[^>]*>(?:(?!<\/th>)[\s\S])*english/);
   });
 
   it("opens full screen from the comparison alone", () => {
@@ -165,6 +186,8 @@ describe("the comparison on the tab", () => {
         rows={reportRows(counts, settings)} redThreshold={3} yellowThreshold={6} statsFrom={null} statsTo={null} countedInputs={["text"]} />,
     );
     expect(one).not.toContain("全螢幕檢視");
+    // An empty roster has nothing to show full screen.
+    expect(render([], {}, [])).not.toContain("全螢幕檢視");
   });
 
   it("puts the period line and the search above the students' own scrolling box in full screen", () => {

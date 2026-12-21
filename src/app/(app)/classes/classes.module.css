@@ -184,5 +184,8 @@ a.card:hover { border-color: var(--studio-accent); }
 }
 /* The full-screen comparison: the window's height, the students scrolling in a box of their own under a fixed heading and rate row. */
 .fullscreenContainer { display: flex; flex-direction: column; height: calc(100dvh - 24px); }
-.fullscreenBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; }
-.fullscreenScroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* On a short screen the line and search scroll away with the body, so the students keep a usable box. */
+.fullscreenBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
+.fullscreenScroll { flex: 1 0 12rem; min-height: 12rem; overflow: auto; }
+/* The size of the page's other touch controls; tripled to pass antd's `.ant-modal .ant-modal-close`, which is injected later. */
+.fullscreenClose.fullscreenClose.fullscreenClose { width: 44px; height: 44px; }
