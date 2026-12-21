@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Space, type FormInstance } from "antd";
+import { App, Button, Checkbox, Form, Input, InputNumber, Popconfirm, Space, Tag, type FormInstance } from "antd";
 import { RightOutlined } from "@ant-design/icons";
 import { useI18n } from "@/lib/i18n-client";
-import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputKind } from "@/lib/class-settings";
+import { CLASS_INPUT_ENVIRONMENTS, CLASS_INPUT_KINDS, DEFAULT_RED_THRESHOLD, DEFAULT_YELLOW_THRESHOLD, type ClassInputEnvironment, type ClassInputKind } from "@/lib/class-settings";
 import { agentThresholdFormValues, agentThresholdsInput, MAX_THRESHOLD, type AgentThresholdValues } from "@/lib/class-settings-input";
 import { useAct } from "../use-act";
 import { useRouter } from "next/navigation";
@@ -122,7 +122,11 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
     touch: t("摸機器人的身體部位（網頁上點畫面中的機器人，或摸實體機器人）"),
     attachment: t("傳送圖片或檔案"),
   };
-  const webOnly = CLASS_INPUT_KINDS.filter((kind) => CLASS_INPUT_ENVIRONMENTS[kind] === "web").map((kind) => kindLabels[kind]);
+  const environmentTags: Record<ClassInputEnvironment, string[]> = {
+    both: [t("網頁"), t("機器人")],
+    web: [t("網頁")],
+    robot: [t("機器人")],
+  };
 
   const submit = async (values: FormValues) => {
     // Enter in a field submits the form again even while the button is loading.
@@ -250,7 +254,7 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
                   label={t("說明：哪些輸入算一次互動")}
                   texts={[
                     t("一次互動是 Agent 成功回覆、而且學生輸入不是空的一個回合；只有勾選的輸入會計入。"),
-                    ...(webOnly.length > 0 ? [t("只在網頁上（用瀏覽器開啟 agent.rcsl.online）才有：{0}。其他輸入在網頁和實體機器人上都能用。", [webOnly.join(" / ")])] : []),
+                    t("標籤表示這種輸入能在哪裡使用：網頁（用瀏覽器開啟 agent.rcsl.online）或實體機器人。"),
                     t("只列出學生自己選擇的輸入。Agent 回覆中的 [NEXT STEP] 標籤自動前進，以及逾時自動送出，都是事先設計好或自動發生的，不是學生的互動，一律不計入。"),
                   ]}
                 />
@@ -259,7 +263,12 @@ function BasicsForm({ classId, classCode, archived, settings, agents }: Pick<Pro
                 <Checkbox.Group className={styles.kinds}>
                   {CLASS_INPUT_KINDS.map((kind) => (
                     <Checkbox key={kind} value={kind}>
-                      {kindLabels[kind]}
+                      {kindLabels[kind]}{" "}
+                      <span className={styles.envTags}>
+                        {environmentTags[CLASS_INPUT_ENVIRONMENTS[kind]].map((tag) => (
+                          <Tag key={tag} className={styles.envTag}>{tag}</Tag>
+                        ))}
+                      </span>
                     </Checkbox>
                   ))}
                 </Checkbox.Group>

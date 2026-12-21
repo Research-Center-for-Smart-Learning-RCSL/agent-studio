@@ -44,13 +44,16 @@ export default async function ClassPage(props: PageProps<"/classes/[id]">) {
   const matrixRowsOk = matrixView && usage?.status === "ok" ? matrixRows(usage.students, reportSettings, agentIds) : null;
   const matrixData = matrixView ? { rows: matrixRowsOk ?? [], attainment: matrixRowsOk ? matrixAttainment(matrixRowsOk, agentIds) : {} } : null;
   return (
-    <section className={styles.page}>
-      <Link className={styles.back} href="/classes">{t("返回班級列表")}</Link>
-      <h1 className={styles.title}>{row.name}</h1>
-      <dl className={`${styles.facts} ${styles.factsRow}`}>
-        <div><dt>{t("班級代碼")}</dt><dd className={styles.code}>{row.classCode}</dd></div>
-        <div><dt>{t("學生")}</dt><dd>{t("{0} 位學生，已綁定 {1} 位", [row.students, row.bound])}</dd></div>
-      </dl>
+    <section className={`${styles.page} class-detail`}>
+      {/* One row, like the Logs page: the way back, the name, and its facts boxed apart from the name. */}
+      <div className={styles.classHead}>
+        <Link className={styles.back} href="/classes">{t("返回班級列表")}</Link>
+        <h1 className={styles.title}>{row.name}</h1>
+        <dl className={styles.classFacts}>
+          <div><dt>{t("班級代碼")}</dt><dd className={styles.code}>{row.classCode}</dd></div>
+          <div><dt>{t("學生")}</dt><dd>{t("{0} 位學生，已綁定 {1} 位", [row.students, row.bound])}</dd></div>
+        </dl>
+      </div>
       {archived && <p className={styles.archivedNote} role="status">{t("這個班級已封存，名單與設定不能修改。可以在「設定」分頁恢復。")}</p>}
       <ClassTabs classId={row.id} active={tab} labels={{ roster: t("名單"), agents: t("Agent 指派"), results: t("互動統計"), settings: t("班級設定") }} label={t("班級內容")} />
       {tab === "roster" && (
