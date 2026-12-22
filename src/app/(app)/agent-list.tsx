@@ -2,12 +2,14 @@
 import { formatTaipei } from "@/lib/format-time";
 import { useI18n } from "@/lib/i18n-client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App, Button, Empty, Form, Input, Modal, Select, Switch, Table } from "antd";
 import { createAgentAction } from "../actions";
+import { setAgentPinnedAction } from "./agent-pin-action";
 import { DirectoryRobot } from "./directory-robot";
+import { parseDirectorySort, sortDirectoryRows, type DirectorySort } from "./directory-sort";
 import { rememberDirectoryView, restoreDirectoryScroll, takeDirectoryView, type DirectoryContext, type DirectoryView } from "./directory-view";
 
 type Row = {
@@ -21,6 +23,7 @@ type Row = {
   latestVersion: number | null;
   updatedAt: string;
   archivedAt: string | null;
+  pinned: boolean;
 };
 
 type Project = { id: string; name: string; organizationId: string; organizationName: string };
@@ -51,15 +54,24 @@ export function AgentList({
   userEmail: string;
   logsEnabled: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [archivePending, startArchiveTransition] = useTransition();
   const [query, setQuery] = useState("");
   const [organization, setOrganization] = useState<string>();
   const [project, setProject] = useState<string>();
+  const [sort, setSort] = useState<DirectorySort>("newest");
   const [creating, setCreating] = useState(false);
   const [restoredView, setRestoredView] = useState<DirectoryView | null>(null);
   const storageKey = `agent-studio:scope:${userEmail}`;
+  const sortStorageKey = `agent-studio:directory-sort:${userEmail}`;
+
+  useEffect(() => {
+    try {
+      const saved = parseDirectorySort(localStorage.getItem(sortStorageKey));
+      queueMicrotask(() => setSort(saved));
+    } catch { /* Keep the current sort if storage is unavailable. */ }
+  }, [sortStorageKey]);
 
   useEffect(() => {
     let organizationId: string | undefined;
@@ -103,13 +115,15 @@ export function AgentList({
 
   const search = query.trim().toLowerCase();
   const hasFilters = Boolean(search || organization || project);
-  const filterKey = JSON.stringify([search, organization, project, includeArchived, restoredView !== null]);
-  const filtered = rows.filter(
-    (row) =>
+  const filterKey = JSON.stringify([search, organization, project, includeArchived, sort, restoredView !== null]);
+  const filtered = useMemo(() => sortDirectoryRows(
+    rows.filter((row) =>
       (!organization || row.organizationId === organization) &&
       (!project || row.projectId === project) &&
-      (!search || `${row.name} ${row.id} ${row.projectName} ${row.organizationName}`.toLowerCase().includes(search)),
-  );
+      (!search || `${row.name} ${row.id} ${row.projectName} ${row.organizationName}`.toLowerCase().includes(search))),
+    sort,
+    locale,
+  ), [rows, organization, project, search, sort, locale]);
 
   function clearFilters() {
     setQuery("");
@@ -161,6 +175,23 @@ export function AgentList({
                     <Button type="link" size="small" onClick={clearFilters}>{t("清除篩選")}</Button>
                   )}
                 </div>
+                <label className="directory-sort">
+                  {t("排序")}
+                  <select
+                    value={sort}
+                    onChange={(event) => {
+                      const nextSort = parseDirectorySort(event.target.value);
+                      setSort(nextSort);
+                      setRestoredView(null);
+                      try { localStorage.setItem(sortStorageKey, nextSort); } catch { /* Storage is optional. */ }
+                    }}
+                  >
+                    <option value="newest">{t("更新時間：最新優先")}</option>
+                    <option value="oldest">{t("更新時間：最舊優先")}</option>
+                    <option value="name-asc">{t("名稱：升冪")}</option>
+                    <option value="name-desc">{t("名稱：降冪")}</option>
+                  </select>
+                </label>
                 <label className="archive-toggle">
                   <Switch
                     size="small"
@@ -206,8 +237,11 @@ function AgentResults({ rows, hasFilters, restoredView, context, logsEnabled }: 
   restoredView: DirectoryView | null;
   context: DirectoryContext;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, error } = useI18n();
   const router = useRouter();
+  const { message } = App.useApp();
+  const [pinPending, startPinTransition] = useTransition();
+  const [pinningId, setPinningId] = useState<string>();
   const dateFormat = { format: (date: Date) => formatTaipei(date, locale, false) };
   const [visibleCount, setVisibleCount] = useState(() => {
     const anchorIndex = restoredView?.anchor ? rows.findIndex((row) => row.id === restoredView.anchor?.id) : -1;
@@ -219,6 +253,19 @@ function AgentResults({ rows, hasFilters, restoredView, context, logsEnabled }: 
   const loadMore = useCallback(() => {
     setVisibleCount((count) => count === visibleCount ? Math.min(count + agentsPerBatch, rows.length) : count);
   }, [rows.length, visibleCount]);
+
+  function togglePin(row: Row) {
+    setPinningId(row.id);
+    startPinTransition(async () => {
+      try {
+        const result = await setAgentPinnedAction(row.id, !row.pinned);
+        if (!result.ok) message.error(error(result.error));
+        else message.success(row.pinned ? t("已取消釘選 {0}", [row.name]) : t("已釘選 {0}", [row.name]));
+      } catch {
+        message.error(t("無法更新釘選，請稍後再試。"));
+      }
+    });
+  }
 
   useLayoutEffect(() => {
     if (!restoredView) return;
@@ -327,6 +374,18 @@ function AgentResults({ rows, hasFilters, restoredView, context, logsEnabled }: 
             className: "agent-open-column",
             render: (_, row) => (
               <div className="agent-open-links">
+                <Button
+                  className="agent-pin"
+                  size="small"
+                  type={row.pinned ? "primary" : "default"}
+                  aria-label={t("釘選 {0}", [row.name])}
+                  aria-pressed={row.pinned}
+                  loading={pinPending && pinningId === row.id}
+                  disabled={pinPending && pinningId !== row.id}
+                  onClick={() => togglePin(row)}
+                >
+                  {t("釘選")}
+                </Button>
                 <Link
                   className="agent-open"
                   href={`/agents/${row.id}`}

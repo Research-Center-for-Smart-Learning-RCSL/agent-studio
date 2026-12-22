@@ -135,6 +135,15 @@ export const agents = pgTable(
   (t) => [index("agents_project_idx").on(t.projectId)],
 );
 
+export const agentPins = pgTable(
+  "agent_pins",
+  {
+    userEmail: text("user_email").notNull().references(() => users.email, { onDelete: "cascade" }),
+    agentId: text("agent_id").notNull().references(() => agents.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.userEmail, t.agentId] }), index("agent_pins_agent_idx").on(t.agentId)],
+);
+
 /**
  * One Responses API input message. `content` is plain text unless the
  * imported prompt held non-text parts (images, files), which are kept as the
