@@ -27,6 +27,7 @@ export function TurnCard({ turn, highlight = false, query = "", showConversation
   const fromUser = turn.endpoint === "robot";
   const userMedia = fromUser ? turn.media : null;
   const replyMedia = fromUser ? null : turn.media;
+  const parts = turn.output_parts && turn.output_parts.length > 1 ? turn.output_parts : null;
   return (
     <article className={`${styles.turn}${highlight ? ` ${styles.highlight}` : ""}`} id={`turn-${turn.id}`}>
       <header className={styles.meta}>
@@ -49,13 +50,24 @@ export function TurnCard({ turn, highlight = false, query = "", showConversation
           <MediaList media={userMedia} />
         </div>
       )}
-      {(turn.output_text != null || hasMedia(replyMedia) || turn.control_labels.length > 0) && (
+      {parts && (
+        <>
+          {parts.map((part, i) => (
+            <div key={i} className={`${styles.bubble} ${styles.assistant}`}>
+              <span className={styles.who}>{t("助理")}<time className={styles.muted} dateTime={part.at}> {wallClock(part.at)}</time></span>
+              <MessageText text={part.text} query={query} />
+            </div>
+          ))}
+          <p className={styles.muted}>{t("機器人連續回覆了 {0} 段。各段之間若有觸碰等互動，目前不會被記錄。", [parts.length])}</p>
+        </>
+      )}
+      {((!parts && turn.output_text != null) || hasMedia(replyMedia) || turn.control_labels.length > 0) && (
         <div className={`${styles.bubble} ${styles.assistant}`}>
           <span className={styles.who}>
             {t("助理")}
             {turn.ended_at && <time className={styles.muted}> {wallClock(turn.ended_at)}</time>}
           </span>
-          {turn.output_text != null && <MessageText text={turn.output_text} query={query} />}
+          {!parts && turn.output_text != null && <MessageText text={turn.output_text} query={query} />}
           <MediaList media={replyMedia} />
           {turn.control_labels.length > 0 && (
             <div title={t("回覆帶有的控制標籤（例如 TTS OFF），傳送端會把它們從文字中移除")}>

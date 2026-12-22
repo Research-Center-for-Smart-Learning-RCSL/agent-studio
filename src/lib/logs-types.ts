@@ -49,6 +49,8 @@ export type Turn = {
   error_text: string | null;
   input_text: string | null;
   output_text: string | null;
+  /** A robot reply spoken in several messages, each with its time; `output_text` is their texts joined. Absent from an older Logs API. */
+  output_parts?: { at: string; text: string }[] | null;
   input_chars: number | null;
   output_chars: number | null;
   media: Record<string, unknown> | null;
