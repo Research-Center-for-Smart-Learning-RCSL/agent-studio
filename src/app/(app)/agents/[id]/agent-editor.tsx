@@ -18,11 +18,12 @@ import { Alert, App, Button, Card, Checkbox, Col, Collapse, Dropdown, Flex, Form
 import type { AgentSettings, InstructionMessage } from "@/db/schema";
 import { attachmentNames, maxToolFiles, maxToolUploadBytes, maxToolUploadCount, readToolJson, toolAttachments, toolFileId, toolVectorStoreId, withAttachmentNames, type ToolUploadAttachment } from "@/lib/tool-attachments";
 import { maxToolSkills, toolSkillId, toolSkills } from "@/lib/tool-skills";
-import { SkillManager, SkillVersionSelect } from "./skill-manager";
+import { SkillManager, SkillVersionSelect, type Skill } from "./skill-manager";
 import { removedAny, type RemovedResources as RemovedResourcesList } from "@/lib/agent-copy-tools";
 import { checkSettingsAction, copyAgentAction, publishVersionAction, saveVersionAction, setArchivedAction, updateAgentMetaAction } from "../../../actions";
 import type { SettingsCheck } from "@/lib/settings-check-result";
 import { formatPrice, pricingPageUrl } from "@/lib/model-price";
+import { settleSkill } from "@/lib/skill-settle";
 import { applyLimits, availability, fixedValues, limitViolations, limitsOf, problemWith, rangeText, type Availability, type Change, type Field } from "@/lib/model-limits";
 
 export type ToolTemplate = { key: string; tool: Record<string, unknown> };
@@ -1065,7 +1066,7 @@ function ToolsEditor(props: {
   }, [editing, text]);
   const attachments = tool ? toolAttachments(tool) : null;
   const skills = tool ? toolSkills(tool) : null;
-  const [projectSkills, setProjectSkills] = useState<{ id: string; name: string; description: string; defaultVersion: string }[] | null>(null);
+  const [projectSkills, setProjectSkills] = useState<Skill[] | null>(null);
   const [skillsError, setSkillsError] = useState<string>();
   const [managerOpen, setManagerOpen] = useState(false);
   const isFile = attachments?.kind === "file";
@@ -1081,9 +1082,9 @@ function ToolsEditor(props: {
     (async () => {
       try {
         const response = await fetch(skillsEndpoint, { signal: controller.signal });
-        const result = await readJson<{ skills: { id: string; name: string; description: string; defaultVersion: string }[]; error: string }>(response);
+        const result = await readJson<{ skills: Skill[]; error: string }>(response);
         if (!response.ok || !Array.isArray(result.skills)) throw new Error(result.error || "暫時無法讀取專案的 skills，仍可手動輸入 skill ID");
-        setProjectSkills(result.skills);
+        setProjectSkills(result.skills.map((skill) => settleSkill(skill)));
         setSkillsError(undefined);
       } catch (issue) {
         if (controller.signal.aborted) return;
@@ -1385,6 +1386,8 @@ function ToolsEditor(props: {
                           agentId={props.agentId}
                           skillId={id}
                           defaultVersion={known?.defaultVersion}
+                          latestVersion={known?.latestVersion}
+                          onRead={(read) => setProjectSkills((now) => now?.map((skill) => (skill.id === read.id ? { ...skill, ...read } : skill)) ?? null)}
                           value={skills.versions[id]}
                           canList={props.canUpload}
                           disabled={props.readOnly || uploading}
@@ -1427,7 +1430,7 @@ function ToolsEditor(props: {
             setText(JSON.stringify(skills.apply([...skills.ids, id]), null, 2));
             return true;
           }}
-          onChanged={() => setProjectSkills(null)}
+          onChanged={(skills) => setProjectSkills(skills ?? null)}
         />
       )}
     </>

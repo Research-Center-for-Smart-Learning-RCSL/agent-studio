@@ -6,8 +6,9 @@ import { DeleteOutlined, DownloadOutlined, EyeOutlined, UploadOutlined } from "@
 import { formatTaipei } from "@/lib/format-time";
 import { useI18n } from "@/lib/i18n-client";
 import { exampleSkillFilename, exampleSkillZip, inspectSkillZip, SkillPackageError, type SkillBundle, type SkillSummary } from "@/lib/skill-package";
+import { confirmSkill, forgetLatest, settleSkill } from "@/lib/skill-settle";
 
-type Skill = { id: string; name: string; description: string; defaultVersion: string; latestVersion: string; createdAt: number | null; unused?: boolean };
+export type Skill = { id: string; name: string; description: string; defaultVersion: string; latestVersion: string; createdAt: number | null; unused?: boolean };
 type Version = { version: string; createdAt: number | null };
 type SkillUser = { agentId: string; name: string; pins: (string | null)[] };
 type Detail = { skill: Skill; versions: Version[]; users: SkillUser[] };
@@ -20,6 +21,11 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 const skillsBase = (agentId: string) => `/api/agents/${encodeURIComponent(agentId)}/skills`;
+
+async function readDetail(agentId: string, skillId: string): Promise<Detail> {
+  const detail = await call<Detail>(`${skillsBase(agentId)}/${encodeURIComponent(skillId)}`);
+  return { ...detail, skill: settleSkill(detail.skill) };
+}
 
 /** Whether the agent ends up running this version, given what it pins. */
 const runsVersion = (user: SkillUser, skill: Skill, version: string) =>
@@ -193,6 +199,7 @@ function SkillDetail(props: { agentId: string; detail: Detail; busy: boolean; ru
                       disabled={props.busy}
                       onClick={() => void attempt(async () => {
                         await call(base, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defaultVersion: row.version }) }).catch(failTranslated);
+                        confirmSkill(skill.id, { defaultVersion: row.version });
                         message.success(t("已把 v{0} 設為預設版本", [row.version]));
                         await props.reload();
                       })}
@@ -207,6 +214,7 @@ function SkillDetail(props: { agentId: string; detail: Detail; busy: boolean; ru
                     disabled={isDefault || props.busy}
                     onConfirm={() => attempt(async () => {
                       await call(`${base}/versions/${encodeURIComponent(row.version)}`, { method: "DELETE" }).catch(failTranslated);
+                      forgetLatest(skill.id);
                       message.success(t("已刪除 v{0}", [row.version]));
                       await props.reload();
                     })}
@@ -231,6 +239,7 @@ function SkillDetail(props: { agentId: string; detail: Detail; busy: boolean; ru
             body.set("file", file);
             body.set("makeDefault", String(makeDefault));
             const result = await call<{ version: Version; ready: boolean; madeDefault: boolean }>(`${base}/versions`, { method: "POST", body }).catch(failTranslated);
+            confirmSkill(skill.id, { latestVersion: result.version.version, ...(result.madeDefault && { defaultVersion: result.version.version }) });
             if (!result.ready) message.warning(t("已上傳，但 OpenAI 還在處理這個版本，請稍後再重新整理。"));
             else if (makeDefault && !result.madeDefault) message.warning(t("已上傳 v{0}，但還沒有設為預設版本，請在清單中手動設定", [result.version.version]));
             else message.success(result.madeDefault ? t("已上傳 v{0} 並設為預設版本", [result.version.version]) : t("已上傳 v{0}", [result.version.version]));
@@ -265,7 +274,8 @@ export function SkillManager(props: {
   canAttach: boolean;
   onClose: () => void;
   onAttach: (skillId: string) => boolean;
-  onChanged: () => void;
+  /** Called after a change with the skills as read again, or undefined when they could not be read. */
+  onChanged: (skills: Skill[] | undefined) => void;
 }) {
   const { t, error: translate, locale } = useI18n();
   const { message } = App.useApp();
@@ -281,8 +291,10 @@ export function SkillManager(props: {
   const loadList = useCallback(async () => {
     try {
       const result = await call<{ skills: Skill[] }>(base);
-      setSkills(result.skills);
+      const settled = result.skills.map((skill) => settleSkill(skill));
+      setSkills(settled);
       setListError(undefined);
+      return settled;
     } catch (issue) {
       setListError(issue instanceof Error ? issue.message : "操作失敗，請稍後再試");
     }
@@ -290,12 +302,12 @@ export function SkillManager(props: {
 
   const loadDetail = useCallback(async (id: string) => {
     try {
-      const detail = await call<Detail>(`${base}/${encodeURIComponent(id)}`);
+      const detail = await readDetail(props.agentId, id);
       setDetails((now) => ({ ...now, [id]: detail }));
     } catch (issue) {
       setDetails((now) => ({ ...now, [id]: { error: issue instanceof Error ? issue.message : "操作失敗，請稍後再試" } }));
     }
-  }, [base]);
+  }, [props.agentId]);
 
   useEffect(() => {
     if (!props.open) return;
@@ -316,9 +328,9 @@ export function SkillManager(props: {
   }, []);
 
   const reloadAll = useCallback(async (ids: string[]) => {
-    await loadList();
+    const listed = await loadList();
     await Promise.all(ids.map((id) => loadDetail(id)));
-    onChanged();
+    onChanged(listed);
   }, [loadList, loadDetail, onChanged]);
 
   // A skill added to the open editor but not saved yet looks unused to the server, so it is left out.
@@ -457,19 +469,22 @@ export function SkillVersionSelect(props: {
   agentId: string;
   skillId: string;
   defaultVersion?: string;
+  latestVersion?: string;
   value: string | undefined;
   /** Whether the project's skills can be listed; without it only the default, latest and the current pin are offered. */
   canList: boolean;
   disabled: boolean;
   onChange: (version: string | undefined) => void;
+  /** Called with the skill as read when the list opens, so the versions named beside the choices are current. */
+  onRead: (skill: Skill) => void;
 }) {
   const { t, error: translate } = useI18n();
   const [versions, setVersions] = useState<string[]>();
   const [problem, setProblem] = useState<string>();
   const load = () => {
     if (!props.canList) return;
-    call<Detail>(`${skillsBase(props.agentId)}/${encodeURIComponent(props.skillId)}`)
-      .then((detail) => { setVersions(detail.versions.map((version) => version.version)); setProblem(undefined); }, (issue: Error) => setProblem(issue.message));
+    readDetail(props.agentId, props.skillId)
+      .then((detail) => { setVersions(detail.versions.map((version) => version.version)); setProblem(undefined); props.onRead(detail.skill); }, (issue: Error) => setProblem(issue.message));
   };
   const pinned = props.value && props.value !== "latest" ? [props.value] : [];
   const numbers = [...new Set([...(versions ?? []), ...pinned])].sort((a, b) => Number(b) - Number(a));
@@ -486,7 +501,7 @@ export function SkillVersionSelect(props: {
       onChange={(value) => props.onChange(value === "" ? undefined : value)}
       options={[
         { value: "", label: props.defaultVersion ? `${t("跟隨預設版本")} (v${props.defaultVersion})` : t("跟隨預設版本") },
-        { value: "latest", label: t("最新版") },
+        { value: "latest", label: props.latestVersion ? `${t("最新版")} (v${props.latestVersion})` : t("最新版") },
         ...numbers.map((version) => ({ value: version, label: `v${version}` })),
       ]}
     />
