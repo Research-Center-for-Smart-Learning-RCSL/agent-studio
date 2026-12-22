@@ -131,3 +131,33 @@ describe("robot rows", () => {
     for (const endpoint of ["chat_v2", "tablet", "", null, undefined]) expect(isRobotEndpoint(endpoint)).toBe(false);
   });
 });
+
+describe("a robot reply in several messages", () => {
+  const turn = {
+    id: "t1", started_at: "2026-12-21T20:18:47.921+08:00", ended_at: "2026-12-21T20:18:50.489+08:00", latency_ms: 2568, endpoint: "robot",
+    robot_serial: null, robot_name: null, prompt_id: null, status: "ok" as const, http_status: null, error_text: null,
+    input_text: "hello", output_text: "first\nsecond", input_chars: null, output_chars: null, media: null, conversation: null,
+    conversation_title: null, conversation_seq: null, conversation_turns: null, tags: [], control_labels: [], attachments: [],
+    org: null, project: null, agent: null,
+  };
+  const parts = [{ at: "2026-12-21T20:18:50.489+08:00", text: "first" }, { at: "2026-12-21T20:19:19.243+08:00", text: "second" }];
+  const note = "機器人連續回覆了";
+
+  it("shows each message once, in its own bubble with its own time", () => {
+    const html = renderToStaticMarkup(<TurnCard turn={{ ...turn, output_parts: parts }} />);
+    expect(html.match(/助理/g)).toHaveLength(2);
+    expect(html).toContain("2026-12-21 20:19:19");
+    expect(html.match(/first/g)).toHaveLength(1);
+    expect(html.match(/second/g)).toHaveLength(1);
+    expect(html).toContain(note);
+  });
+
+  it("shows the joined text when there are no parts, as from a Logs API that does not send them", () => {
+    for (const output_parts of [undefined, null, parts.slice(0, 1)]) {
+      const html = renderToStaticMarkup(<TurnCard turn={{ ...turn, output_parts }} />);
+      expect(html.match(/助理/g)).toHaveLength(1);
+      expect(html).toContain("first\nsecond");
+      expect(html).not.toContain(note);
+    }
+  });
+});
