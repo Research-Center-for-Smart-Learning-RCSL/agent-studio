@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App, Button, Empty, Form, Input, Modal, Select, Switch, Table } from "antd";
+import { PushpinFilled, PushpinOutlined } from "@ant-design/icons";
 import { createAgentAction } from "../actions";
 import { setAgentPinnedAction } from "./agent-pin-action";
 import { DirectoryRobot } from "./directory-robot";
@@ -313,6 +314,24 @@ function AgentResults({ rows, hasFilters, restoredView, context, logsEnabled }: 
         }}
         columns={[
           {
+            title: "",
+            key: "pin",
+            className: "agent-pin-column",
+            render: (_, row) => (
+              <Button
+                className="agent-pin"
+                type="text"
+                icon={row.pinned ? <PushpinFilled /> : <PushpinOutlined />}
+                title={row.pinned ? t("取消釘選") : t("釘選")}
+                aria-label={t("釘選 {0}", [row.name])}
+                aria-pressed={row.pinned}
+                loading={pinPending && pinningId === row.id}
+                disabled={pinPending && pinningId !== row.id}
+                onClick={() => togglePin(row)}
+              />
+            ),
+          },
+          {
             title: "Agent",
             dataIndex: "name",
             render: (name: string, row) => (
@@ -374,18 +393,6 @@ function AgentResults({ rows, hasFilters, restoredView, context, logsEnabled }: 
             className: "agent-open-column",
             render: (_, row) => (
               <div className="agent-open-links">
-                <Button
-                  className="agent-pin"
-                  size="small"
-                  type={row.pinned ? "primary" : "default"}
-                  aria-label={t("釘選 {0}", [row.name])}
-                  aria-pressed={row.pinned}
-                  loading={pinPending && pinningId === row.id}
-                  disabled={pinPending && pinningId !== row.id}
-                  onClick={() => togglePin(row)}
-                >
-                  {t("釘選")}
-                </Button>
                 <Link
                   className="agent-open"
                   href={`/agents/${row.id}`}
