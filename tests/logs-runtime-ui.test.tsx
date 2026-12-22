@@ -152,6 +152,18 @@ describe("a robot reply in several messages", () => {
     expect(html).toContain(note);
   });
 
+  it("places touches between the replies by time, also when there is one reply", () => {
+    const touch = { at: "2026-12-21T20:19:15.000+08:00", text: "BELLY TOUCHED" };
+    const order = (html: string) => html.match(/first|second|BELLY TOUCHED/g);
+    const html = renderToStaticMarkup(<TurnCard turn={{ ...turn, output_parts: parts, touches: [touch] }} />);
+    expect(order(html)).toEqual(["first", "BELLY TOUCHED", "second"]);
+    expect(html).toContain("2026-12-21 20:19:15");
+    expect(html).toContain("觸碰依時間排列");
+    expect(html).not.toContain(note);
+    const single = renderToStaticMarkup(<TurnCard turn={{ ...turn, output_text: "first", touches: [{ ...touch, at: "2026-12-21T20:18:49.000+08:00" }] }} />);
+    expect(order(single)).toEqual(["BELLY TOUCHED", "first"]);
+  });
+
   it("shows the joined text when there are no parts, as from a Logs API that does not send them", () => {
     for (const output_parts of [undefined, null, parts.slice(0, 1)]) {
       const html = renderToStaticMarkup(<TurnCard turn={{ ...turn, output_parts }} />);

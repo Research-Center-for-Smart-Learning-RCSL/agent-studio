@@ -51,6 +51,8 @@ export type Turn = {
   output_text: string | null;
   /** A robot reply spoken in several messages, each with its time; `output_text` is their texts joined. Absent from an older Logs API. */
   output_parts?: { at: string; text: string }[] | null;
+  /** Touches of the robot's body that its replies followed, such as "BELLY TOUCHED". Absent from an older Logs API. */
+  touches?: { at: string; text: string }[] | null;
   input_chars: number | null;
   output_chars: number | null;
   media: Record<string, unknown> | null;

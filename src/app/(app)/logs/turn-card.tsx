@@ -27,7 +27,14 @@ export function TurnCard({ turn, highlight = false, query = "", showConversation
   const fromUser = turn.endpoint === "robot";
   const userMedia = fromUser ? turn.media : null;
   const replyMedia = fromUser ? null : turn.media;
-  const parts = turn.output_parts && turn.output_parts.length > 1 ? turn.output_parts : null;
+  const touches = turn.touches ?? [];
+  const replies = turn.output_parts && turn.output_parts.length > 1
+    ? turn.output_parts
+    : turn.output_text != null && turn.ended_at ? [{ at: turn.ended_at, text: turn.output_text }] : [];
+  const timeline = replies.length > 1 || (touches.length > 0 && replies.length > 0)
+    ? [...touches.map((x) => ({ ...x, touch: true })), ...replies.map((x) => ({ ...x, touch: false }))]
+        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    : null;
   return (
     <article className={`${styles.turn}${highlight ? ` ${styles.highlight}` : ""}`} id={`turn-${turn.id}`}>
       <header className={styles.meta}>
@@ -50,24 +57,28 @@ export function TurnCard({ turn, highlight = false, query = "", showConversation
           <MediaList media={userMedia} />
         </div>
       )}
-      {parts && (
+      {timeline && (
         <>
-          {parts.map((part, i) => (
-            <div key={i} className={`${styles.bubble} ${styles.assistant}`}>
-              <span className={styles.who}>{t("助理")}<time className={styles.muted} dateTime={part.at}> {wallClock(part.at)}</time></span>
-              <MessageText text={part.text} query={query} />
+          {timeline.map((item, i) => (
+            <div key={i} className={`${styles.bubble} ${item.touch ? styles.user : styles.assistant}`}>
+              <span className={styles.who}>{item.touch ? t("觸碰") : t("助理")}<time className={styles.muted} dateTime={item.at}> {wallClock(item.at)}</time></span>
+              <MessageText text={item.text} query={item.touch ? "" : query} />
             </div>
           ))}
-          <p className={styles.muted}>{t("機器人連續回覆了 {0} 段。各段之間若有觸碰等互動，目前不會被記錄。", [parts.length])}</p>
+          <p className={styles.muted}>
+            {touches.length > 0
+              ? t("觸碰依時間排列，不一定是後面那段回覆的原因。")
+              : t("機器人連續回覆了 {0} 段，期間沒有觸碰紀錄。較早的對話不會有觸碰紀錄。", [replies.length])}
+          </p>
         </>
       )}
-      {((!parts && turn.output_text != null) || hasMedia(replyMedia) || turn.control_labels.length > 0) && (
+      {((!timeline && turn.output_text != null) || hasMedia(replyMedia) || turn.control_labels.length > 0) && (
         <div className={`${styles.bubble} ${styles.assistant}`}>
           <span className={styles.who}>
             {t("助理")}
             {turn.ended_at && <time className={styles.muted}> {wallClock(turn.ended_at)}</time>}
           </span>
-          {!parts && turn.output_text != null && <MessageText text={turn.output_text} query={query} />}
+          {!timeline && turn.output_text != null && <MessageText text={turn.output_text} query={query} />}
           <MediaList media={replyMedia} />
           {turn.control_labels.length > 0 && (
             <div title={t("回覆帶有的控制標籤（例如 TTS OFF），傳送端會把它們從文字中移除")}>
