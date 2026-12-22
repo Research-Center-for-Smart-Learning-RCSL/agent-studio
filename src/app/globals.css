@@ -443,6 +443,7 @@ a {
 
 .directory-summary,
 .directory-results,
+.directory-sort,
 .archive-toggle {
   display: flex;
   align-items: center;
@@ -460,6 +461,16 @@ a {
 .directory-results {
   flex-wrap: wrap;
   font-weight: 650;
+}
+
+.directory-sort select {
+  min-height: 32px;
+  padding-inline: 8px;
+  border: 1px solid var(--studio-border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--studio-ink);
+  font: inherit;
 }
 
 .archive-toggle {
@@ -526,6 +537,7 @@ a {
 
 .agent-open-links {
   display: inline-flex;
+  align-items: center;
   gap: 6px;
 }
 
@@ -750,6 +762,7 @@ a {
   .directory-panel .agent-open-column { padding-inline-end: 0; text-align: start; }
   .agent-open-links { display: flex; flex-wrap: wrap; }
   .agent-open { min-height: 44px; min-width: 44px; justify-content: center; padding-inline: 16px; }
+  .agent-open-links .agent-pin { min-height: 44px; min-width: 44px; }
   .agent-id { width: auto; min-width: 0; }
   .agent-name { width: auto; }
 }
