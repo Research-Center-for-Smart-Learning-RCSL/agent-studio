@@ -564,11 +564,18 @@ a {
 
 .directory-panel .ant-table-thead > tr > th.agent-pin-column,
 .directory-panel .ant-table-tbody > tr > td.agent-pin-column {
-  width: 52px;
-  padding-inline: 12px 0;
+  width: 36px;
+  padding-inline: 8px 0;
 }
 
-.agent-pin.ant-btn {
+.directory-panel .ant-table-thead > tr > th.agent-pin-column + th,
+.directory-panel .ant-table-tbody > tr > td.agent-pin-column + td {
+  padding-inline-start: 4px;
+}
+
+.directory-panel .agent-pin.ant-btn {
+  width: 28px;
+  min-width: 28px;
   color: var(--studio-muted);
 }
 
@@ -756,8 +763,8 @@ a {
   .directory-panel .ant-table-tbody > tr.agent-row {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr);
-    gap: 8px;
-    padding: 12px 12px 12px 4px;
+    gap: 8px 0;
+    padding: 12px 12px 12px 0;
     border-block-end: 1px solid var(--studio-border);
   }
 
@@ -772,13 +779,14 @@ a {
   }
 
   .directory-panel .ant-table-tbody > tr.agent-row > td.agent-pin-column { grid-column: 1; padding-inline-start: 0; }
+  .directory-panel .ant-table-tbody > tr.agent-row > td.agent-pin-column + td { padding-inline-start: 0; }
   /* The identity cell already carries the project, organization and update time. */
   .directory-panel .ant-table-tbody > tr.agent-row > td.agent-scope-column,
   .directory-panel .ant-table-tbody > tr.agent-row > td.agent-updated-column { display: none; }
   .directory-panel .agent-open-column { padding-inline-end: 0; text-align: start; }
   .agent-open-links { display: flex; flex-wrap: wrap; }
   .agent-open { min-height: 44px; min-width: 44px; justify-content: center; padding-inline: 16px; }
-  .agent-pin.ant-btn { min-width: 44px; height: 44px; }
+  .directory-panel .agent-pin.ant-btn { min-width: 44px; height: 44px; }
   .agent-id { width: auto; min-width: 0; }
   .agent-name { width: auto; }
 }
